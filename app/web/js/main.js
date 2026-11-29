@@ -60,6 +60,7 @@ const PAGES = [
   { id: "announcements", icon: "megaphone", group: "school", need: "online", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
   { id: "messages", icon: "mail", group: "school", need: "online", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
   { id: "followup", icon: "tasks", group: "school", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
+  { id: "classtt", icon: "timetable", group: "school", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
   { id: "help", icon: "info", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
@@ -259,7 +260,7 @@ let shownPage = null;
 const SEED = {
   today: ["/api/tasks", "/api/log/last", "/api/log"], tasks: ["/api/tasks", "/api/weekly"],
   tools: ["/api/tools"], library: ["/api/library", "/api/publications"], chat: ["/api/chats"],
-  announcements: ["/api/announcements"], followup: ["/api/cloud"], map: ["/api/map", "/api/structure"],
+  announcements: ["/api/announcements"], followup: ["/api/cloud"], classtt: ["/api/class-timetables"], map: ["/api/map", "/api/structure"],
   timetable: ["/api/timetable", "/api/structure"], calendar: ["/api/calendar", "/api/school-calendar", "/api/overview"], classes: ["/api/structure"],
 };
 const prepare = (id) => { const own = readsFor(id); warm(own.length ? own : (SEED[id] || [])); };

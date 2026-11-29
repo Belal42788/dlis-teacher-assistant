@@ -47,5 +47,5 @@ document.addEventListener("click", (e) => {
 export function leaveRow(el) {
   if (!el || !motionOn()) return Promise.resolve();
   el.classList.add("row-out");
-  return new Promise((resolve) => setTimeout(resolve, 230));
+  return new Promise((resolve) => setTimeout(resolve, 160));
 }

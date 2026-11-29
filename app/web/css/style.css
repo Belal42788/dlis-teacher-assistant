@@ -715,7 +715,9 @@ html[dir="ltr"] .btn { white-space: normal; }
 .ann.old { opacity: .6; }
 .ann p { margin: 0; }
 .ann-list { display: grid; gap: .1rem; }
-.ann-img { max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; justify-self: start; }
+.ann-img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.ann-title { display: flex; gap: .5rem; align-items: center; padding: .4rem .2rem; color: inherit; text-decoration: none; border-bottom: 1px solid #e3eef4; font-weight: 600; }
+.ann-title:last-child { border-bottom: 0; }
 .pub-row { display: grid; gap: .3rem; background: #fff; border: 1px solid #d6e8f1; border-radius: 12px; padding: .7rem .9rem; margin-bottom: .6rem; }
 .pub-row.wait { border-inline-start: 5px solid #e8a317; } .pub-row.live { border-inline-start: 5px solid #5aa33b; }
 .fb-btn { position: fixed; bottom: 14px; inset-inline-end: 14px; z-index: 30; background: #fff; border: 1px solid #c9dfeb; color: #2a5f86; border-radius: 99px; padding: .3rem .9rem; font-size: .8rem; opacity: .85; cursor: pointer; box-shadow: 0 2px 8px rgba(20,40,80,.12); }
@@ -1246,7 +1248,7 @@ html.still *, html.still *::before, html.still *::after { animation: none !impor
   .btn.working { position: relative; overflow: hidden; }
   .btn.working::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, transparent 0%, var(--blue) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: working 1.1s ease-in-out infinite; }
   @keyframes working { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-  .row-out { opacity: 0; transform: translateX(-24px); transition: opacity .2s ease, transform .22s ease; }
+  .row-out { opacity: 0; transform: translateX(-24px); transition: opacity .15s ease, transform .15s ease; }
   [dir="rtl"] .row-out { transform: translateX(24px); }
   .leaving { overflow: hidden; opacity: 0; margin-block: 0 !important; padding-block: 0 !important; border-width: 0 !important; transition: height .26s ease, opacity .2s ease, margin .26s ease, padding .26s ease; }
 }
@@ -1323,3 +1325,18 @@ html.still *, html.still *::before, html.still *::after { animation: none !impor
 .si-table { width: 100%; border-collapse: collapse; margin-block: .5rem; }
 .si-table th, .si-table td { padding: .3rem .6rem; text-align: start; border-bottom: 1px solid var(--line, #dfe3ee); }
 .si-table th { color: var(--ink-2); font-weight: 600; font-size: .85rem; }
+
+/* ---------- Class timetables (administration): subject on top, teacher small underneath ---------- */
+.ctt-bar { align-items: end; gap: 1rem; margin-bottom: .8rem; }
+.ctt-bar .field { min-width: 16rem; margin: 0; }
+table.grid.ctt td.ctt-cell { padding: .3rem; vertical-align: top; min-width: 7.5rem; }
+table.grid.ctt td.ctt-cell input { width: 100%; box-sizing: border-box; border: 1px solid #e3ebf2; border-radius: 8px; background: #fff; }
+table.grid.ctt td.ctt-cell .ctt-sub { min-height: 40px; font-weight: 700; font-size: 1rem; margin-bottom: .25rem; border-inline-start: 6px solid transparent; }
+table.grid.ctt td.ctt-cell.on .ctt-sub { border-inline-start-color: var(--blue); }
+table.grid.ctt td.ctt-cell .ctt-tch { min-height: 30px; font-size: .8rem; color: var(--muted); }
+.page.full table.grid.ctt { height: auto; }
+.tt-wrap.ctt-scroll { overflow-x: auto; }
+table.grid.ctt { min-width: 62rem; table-layout: auto; }
+table.grid.ctt th.p { min-width: 7rem; }
+table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
+.gr-table th { white-space: nowrap; }

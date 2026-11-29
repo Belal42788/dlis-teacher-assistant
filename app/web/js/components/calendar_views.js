@@ -9,7 +9,6 @@ const DAY = 86400000;
 const toMs = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };
 export const daysBetween = (a, b) => Math.round((toMs(b) - toMs(a)) / DAY);
 const dow = (iso) => new Date(toMs(iso)).getUTCDay();
-const isoOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // "in 17 days" / "tomorrow" / "now"
 export const inDays = (n) => (n <= 0 ? t("cal_now") : n === 1 ? t("cal_tomorrow") : t("cal_in_days", { n }));

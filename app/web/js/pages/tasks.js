@@ -1,6 +1,6 @@
 import { dateField } from "../components/date3.js";
 import { hubTabs } from "../components/hubtabs.js";
-import { h, icon, toast } from "../dom.js";
+import { h, icon } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { tasksTable } from "../components/tasks_table.js";
@@ -21,7 +21,7 @@ export async function renderTasks(root) {
     if (r) { const before = new Set(data.tasks.map((x) => x.id)); data = r; title.value = ""; deadline.value = ""; fresh = (r.tasks.find((x) => !before.has(x.id)) || {}).id || ""; draw(); fresh = ""; }
   }
   function draw() {
-    list.replaceChildren(tasksTable(data, { showDone: true, freshId: fresh, onChange: (r) => { data = r; draw(); } }));
+    list.replaceChildren(tasksTable(data, { showDone: true, freshId: fresh, getData: () => data, onChange: (r) => { data = r; draw(); } }));
   }
 
   draw();   // the list is filled before the page is shown, so nothing jumps afterwards

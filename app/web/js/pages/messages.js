@@ -31,16 +31,16 @@ export async function renderMessages(root) {
     }
     if (mode === "reports") return drawReports();
     const list = h("div", { class: "ms-list" }), pane = h("div", { class: "ms-pane" });
-    page.replaceChildren(head(), h("div", { class: "ms-wrap" + (sel ? " open" : "") }, h("div", { class: "ms-side panel" }, data.role === "admin" ? null : h("button", { class: "btn primary", onClick: () => { sel = null; newTalk(pane); markOpen(); } }, icon("plus"), t("ms_new")), list), pane));
+    page.replaceChildren(head(), h("div", { class: "ms-wrap" + (sel ? " open" : "") }, h("div", { class: "ms-side panel" }, h("button", { class: "btn primary", onClick: () => { sel = null; newTalk(pane); markOpen(); } }, icon("plus"), t("ms_new")), list), pane));
     fillList(list, pane);
-    if (sel) openTalk(pane); else if (!data.threads.length) pane.append(emptyBox()); else pane.append(h("div", { class: "empty-note" }, icon("mail"), t("ms_pick")));
+    if (sel) openTalk(pane); else if (!data.threads.length) pane.append(emptyBox()); else pane.append(h("div", { class: "empty-note panel" }, icon("mail"), t("ms_pick")));
     timer = setInterval(async () => {
       if (!alive()) return stop();
       try { data = await api.get("/api/messages"); fillList(list, pane); badge(); } catch { /* the next round tries again */ }
     }, 15000);
   }
   const markOpen = () => page.querySelector(".ms-wrap")?.classList.toggle("open", true);
-  const emptyBox = () => h("div", { class: "empty-note" }, icon("mail"), h("b", {}, t("ms_none")), h("span", {}, data.role === "admin" ? t("ms_none_admin") : t("ms_none_text")));
+  const emptyBox = () => h("div", { class: "empty-note panel" }, icon("mail"), h("b", {}, t("ms_none")), h("span", {}, data.role === "admin" ? t("ms_none_admin") : t("ms_none_text")));
 
   function fillList(list, pane) {
     list.replaceChildren(...data.threads.map((th) => h("button", { class: "ms-item" + (th.unread ? " unread" : "") + (th.id === sel ? " on" : ""), onClick: () => { sel = th.id; page.querySelector(".ms-wrap")?.classList.add("open"); fillList(list, pane); openTalk(pane); } },
@@ -54,7 +54,7 @@ export async function renderMessages(root) {
   async function newTalk(pane) {
     stop();
     const d = await api.get("/api/messages/students");
-    if (!d.classes.length) return pane.replaceChildren(h("div", { class: "empty-note" }, h("b", {}, t("ms_no_classes")), h("span", {}, t("ms_no_classes_text"))));
+    if (!d.classes.length) return pane.replaceChildren(h("div", { class: "empty-note panel" }, h("b", {}, t("ms_no_classes")), h("span", {}, t("ms_no_classes_text"))));
     const cls = h("select", {}, d.classes.map((c) => h("option", { value: c.class_id }, c.name))), stu = h("select", {});
     let kind = "parent_teacher";
     const cards = h("div", { class: "ms-for" });
@@ -78,7 +78,7 @@ export async function renderMessages(root) {
 
   // ---- one conversation, refreshed every few seconds while it is open
   async function openTalk(pane) {
-    const th = data.threads.find((x) => x.id === sel); if (!th) return pane.replaceChildren(h("div", { class: "empty-note" }, icon("mail"), t("ms_pick")));
+    const th = data.threads.find((x) => x.id === sel); if (!th) return pane.replaceChildren(h("div", { class: "empty-note panel" }, icon("mail"), t("ms_pick")));
     const my = ++openLoad, log = h("div", { class: "ms-log", "aria-live": "polite" }), seen = new Map();
     const canWrite = !!th.mine;
     const text = h("textarea", { rows: 2, maxlength: 1000, placeholder: t("ms_write"), "aria-label": t("ms_write") });
@@ -95,7 +95,7 @@ export async function renderMessages(root) {
         const d = await api.get(`/api/messages/${th.id}`);
         if (my !== openLoad) return;
         const fresh = add(d.messages);
-        if (!rows.size && !log.firstChild) log.replaceChildren(h("div", { class: "empty-note" }, t("ms_no_msgs")));
+        if (!rows.size && !log.firstChild) log.replaceChildren(h("div", { class: "empty-note panel" }, t("ms_no_msgs")));
         if (fresh && th.mine) { await api.post("/api/messages/read", { thread_id: th.id }); th.unread = false; data.unread = data.threads.filter((x) => x.unread).length; badge(); }
       } catch { /* try again on the next round */ }
     };
@@ -110,7 +110,7 @@ export async function renderMessages(root) {
         h("div", { class: "grow" }, h("b", {}, th.student_name || "—"), h("small", {}, [th.class_name, data.role === "admin" ? th.teacher_name : ""].filter(Boolean).join(" · "))), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindName(th.kind))),
       h("div", { class: "banner info ms-note" }, icon("info"), th.kind === "parent_teacher" ? t("ms_parent_note") : t("ms_student_note")),
       log, canWrite ? h("div", { class: "ms-compose" }, text, h("button", { class: "btn primary", onClick: send }, icon("send"), t("ms_send"))) : h("div", { class: "banner info ms-note" }, icon("info"), t("ms_readonly"))));
-    log.append(h("div", { class: "empty-note" }, t("ms_loading")));
+    log.append(h("div", { class: "empty-note panel" }, t("ms_loading")));
     await pull();
     stop(); timer = setInterval(pull, 4000);
     const list = setInterval(async () => { if (my !== openLoad || !alive()) return clearInterval(list); try { data = await api.get("/api/messages"); fillList(page.querySelector(".ms-list"), pane); badge(); } catch { /* later */ } }, 15000);

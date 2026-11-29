@@ -190,18 +190,24 @@ class DataStore:
         with self._lock:
             if not self._stamped and path != self.version_path():
                 self._stamp()
-            path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_name(path.name + ".tmp")
-            with open(tmp, "wb") as f:
-                f.write(content)
-                f.flush()
-                os.fsync(f.fileno())
-            if path.exists():
-                try:
-                    self._backup(path)
-                except OSError:
-                    pass  # a missing backup must never stop the teacher's save
-            self._replace(tmp, path)
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(tmp, "wb") as f:
+                    f.write(content)
+                    f.flush()
+                    os.fsync(f.fileno())
+                if path.exists():
+                    try:
+                        self._backup(path)
+                    except OSError:
+                        pass  # a missing backup must never stop the teacher's save
+                self._replace(tmp, path)
+            except AppError:
+                raise
+            except OSError as e:  # disk full, folder read-only, drive unplugged: the old file is still there, untouched
+                tmp.unlink(missing_ok=True)
+                raise AppError("disk_error", f"Could not save {path.name} ({e.strerror or e}). The previous version is untouched.", status=507) from e
 
     def write_json(self, path: Path, data: Any) -> None:
         text = json.dumps(data, ensure_ascii=False, indent=2)

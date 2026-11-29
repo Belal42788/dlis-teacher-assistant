@@ -321,7 +321,7 @@ def replace_text_with_fonts(layers):
     G = "/usr/share/fonts/truetype/google-fonts/"
     spec = {
         "navy": (G + "Poppins-Light.ttf", "DLIS", None),
-        "green": (G + "Poppins-SemiBold.ttf" if False else G + "Poppins-Medium.ttf", "American Division", None),
+        "green": (G + "Poppins-Medium.ttf", "American Division", None),
         "brown": ("/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf", "Brilliant Education", None),
     }
     colors = {r: next(l["color"] for l in layers if l.get("role") == r) for r in spec}

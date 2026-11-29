@@ -98,6 +98,14 @@ class TestMessages(unittest.TestCase):
                 self.svc.msg_send(bad)
         self.assertFalse([s for s in Fake.seen if s[0] == "POST" and "/messages" in s[1]])
 
+    def test_the_administration_writes_to_its_own_students_only(self):
+        """The administration also teaches: it starts conversations with the classes it teaches, because the server lets nobody write to students that are not his."""
+        cfg = self.svc._cloud_cfg(); cfg["role"] = "admin"; self.svc._cloud_save(cfg)
+        Fake.seen.clear()
+        self.svc.msg_students()
+        asked = [p for m, p, *_ in Fake.seen if m == "GET" and "/rest/v1/teacher_classes?select=class_id,subject" in p]
+        self.assertTrue(asked and all("teacher_id=eq." in p for p in asked), asked)
+
     def test_start_a_conversation_for_the_student_or_the_parents(self):
         d = self.svc.msg_students()
         cls = {c["class_id"]: c for c in d["classes"]}

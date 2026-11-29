@@ -97,7 +97,7 @@ with sync_playwright() as p:
         # the administration
         state["role"] = "admin"; pg.reload(); pg.wait_for_timeout(900)
         pg.evaluate("location.hash='#/messages'"); pg.wait_for_selector(".ms-item")
-        check(pg.locator("text=New message").count() == 0, "the administration does not start conversations")
+        check(pg.locator("text=New message").count() == 1, "the administration can start conversations too")
         pg.click(".ms-item"); pg.wait_for_selector(".ms-bubble")
         check(pg.locator(".ms-compose").count() == 0, "the administration cannot write in a conversation")
         pg.click(".ms-bubble >> nth=0 >> text=Hide"); pg.wait_for_selector(".ms-bubble.hidden-msg")

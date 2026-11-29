@@ -1,17 +1,18 @@
 "use strict";
 // The family portal: sign in, then Home / Study / Talk. One page, no build step.
-import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, SIZES, getSize, setSize, lastEmail } from "./core.js";
+import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, getSize, setSize, lastEmail } from "./core.js";
 import "./i18n.js";
 import { S, kid, kidName, kidShort, loadAccount, forget, refreshUnread } from "./data.js";
 import { viewHome, viewWeek, viewFiles, viewGrades, viewNews } from "./study.js";
 import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
+import { viewTimetable } from "./timetable.js";
 import { lastSeen, isNew } from "./fresh.js";
 import { pubs, news } from "./data.js";
 
 const app = document.getElementById("app");
 const NAV = [["home", "home"], ["study", "study"], ["talk", "talk"]];
-const SUBS = { study: [["week", "week"], ["files", "folder"], ["grades", "grades"], ["calendar", "cal"]], talk: [["messages", "mail"], ["news", "news"]] };
+const SUBS = { study: [["week", "week"], ["timetable", "timetable"], ["files", "folder"], ["grades", "grades"], ["calendar", "cal"]], talk: [["messages", "mail"], ["news", "news"]] };
 const route = { tab: "home", sub: { study: "week", talk: "messages" } };
 let leave = [], poll = null;
 const onLeave = (fn) => leave.push(fn);
@@ -127,7 +128,7 @@ async function render() {
     const ctx = { onLeave, badge: paintBadge };
     if (route.tab === "account") return account(body);
     if (route.tab === "home") { await refreshUnread(); paintBadge(); await viewHome(body, go); return paintNew(); }
-    const view = { week: viewWeek, files: viewFiles, grades: viewGrades, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
+    const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
     await view(body, ctx); paintNew();
   } catch (e) {
     if (e.message === "signedout") return loginScreen(false);

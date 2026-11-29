@@ -4,7 +4,7 @@ import { t } from "../i18n.js";
 import { state } from "../state.js";
 import { calendarEditor } from "../components/calendar_editor.js";
 import { weeksLine, termCard, monthView, upcoming, calendarIndex } from "../components/calendar_views.js";
-import { fmtDate, addDays } from "../labels.js";
+import { fmtDate } from "../labels.js";
 
 // The calendar page is a picture of the school year first (weeks line + month); the dates are edited behind the "Edit" button.
 export async function renderCalendar(root, edit = false) {

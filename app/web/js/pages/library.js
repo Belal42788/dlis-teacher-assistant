@@ -40,7 +40,6 @@ export async function renderLibrary(root) {
   const all = () => lib.items.flatMap((f) => f.places.map((p) => ({ f, p })));
   const inGrade = (p, gid) => (gid === "none" ? !p.g : p.g === gid || p.g === "*");
   const isOn = (p) => !!(p.shared && p.shared.public);
-  const hasKey = (gid, key) => all().some(({ p }) => inGrade(p, gid) && wkKey(p.t, p.w) === key);
   function defaultKey(gid) {
     if (curKey) return curKey;
     const mine = all().filter(({ p }) => inGrade(p, gid) && p.t !== null);

@@ -42,9 +42,13 @@ export async function renderToday(root) {
   }
 
   function tasksSection(data) {
-    return h("div", { class: "today-tasks" },
-      h("h3", { class: "sec" }, icon("tasks"), t("nav_tasks"), data.overdue ? h("span", { class: "tag" }, t("tasks_late_n", { n: data.overdue })) : null),
-      tasksTable(data, { limit: 3, onChange: () => load() }));
+    // only this box is redrawn when a task is ticked, not the whole page
+    const box = h("div", { class: "today-tasks" });
+    const draw = (cur) => box.replaceChildren(
+      h("h3", { class: "sec" }, icon("tasks"), t("nav_tasks"), cur.overdue ? h("span", { class: "tag" }, t("tasks_late_n", { n: cur.overdue })) : null),
+      tasksTable(cur, { limit: 3, getData: () => data, onChange: (r) => { data = r; draw(r); } }));
+    draw(data);
+    return box;
   }
 
   const logged = (s) => logInfo.today.find((e) => e.room_id === s.room_id && String(e.period) === String(s.period));

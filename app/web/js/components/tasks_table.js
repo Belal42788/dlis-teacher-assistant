@@ -13,9 +13,21 @@ function sortedOpen(data) {
 }
 
 // One tidy table, used by the Tasks page and the Today page.
-// opts: { limit, showDone, onChange(newData) }
+// opts: { limit, showDone, getData() (the newest data, when it changed after this table was drawn), onChange(newData) }
+let queue = Promise.resolve();   // saves go one after the other, in the order the person ticked
 export function tasksTable(data, opts = {}) {
-  const act = async (fn, rowEl) => { if (rowEl) await leaveRow(rowEl); const r = await guarded(fn); if (r) opts.onChange && opts.onChange(r); else rowEl && rowEl.classList.remove("row-out"); };
+  // The screen changes at once (the task slides away and the list is redrawn from what we already know); the save runs behind it, one request after the other.
+  // If a save fails the list is read again from the program, so the screen never keeps a change that was not saved.
+  const recount = (d) => {
+    const all = [...d.tasks, ...d.auto].filter((x) => !x.done);
+    return { ...d, open: all.length, overdue: all.filter((x) => x.deadline && x.deadline < d.today).length };
+  };
+  const act = async (fn, rowEl, local) => {
+    const saved = (queue = queue.then(() => guarded(fn)));
+    if (rowEl) await leaveRow(rowEl);
+    opts.onChange && opts.onChange(recount(local(opts.getData ? opts.getData() : data)));
+    if (!(await saved)) { const r = await guarded(() => api.get("/api/tasks")); if (r && opts.onChange) opts.onChange(r); }
+  };
   const when = (x) => {
     if (x.done || !x.deadline) return h("span", { class: "muted small" }, x.done ? "" : t("t_no_deadline"));
     const diff = Math.round((new Date(x.deadline + "T00:00:00Z") - new Date(data.today + "T00:00:00Z")) / 86400000);
@@ -33,12 +45,12 @@ export function tasksTable(data, opts = {}) {
         h("td", {}, badge(x.importance)), h("td", {}, when(x)),
         h("td", { class: "c-act" }, h("div", { class: "c-act-in" },
           h("a", { class: "btn small primary", href: `#/docs?grade=${x.grade_id}&tri=${x.trimester}&week=${x.week}` }, t("t_write")),
-          h("button", { class: "btn small ghost", onClick: (e) => act(() => api.post("/api/tasks/dismiss", { id: x.id }), e.currentTarget.closest("tr")) }, t("t_skip")))));
+          h("button", { class: "btn small ghost", onClick: (e) => act(() => api.post("/api/tasks/dismiss", { id: x.id }), e.currentTarget.closest("tr"), (d) => ({ ...d, auto: d.auto.filter((y) => y.id !== x.id) })) }, t("t_skip")))));
     }
     return h("tr", { class: `${x.done ? "done" : ""}${late ? " late-row" : ""}${opts.freshId && opts.freshId === x.id ? " fresh" : ""}` },
-      h("td", { class: "c-chk" }, h("input", { type: "checkbox", checked: x.done, "aria-label": t("t_done"), onChange: (e) => act(() => api.post(`/api/tasks/${x.id}/update`, { done: e.target.checked }), e.target.closest("tr")) })),
+      h("td", { class: "c-chk" }, h("input", { type: "checkbox", checked: x.done, "aria-label": t("t_done"), onChange: (e) => { const done = e.target.checked; act(() => api.post(`/api/tasks/${x.id}/update`, { done }), e.target.closest("tr"), (d) => ({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, done } : y)) })); } })),
       h("td", {}, h("b", {}, x.title)), h("td", {}, badge(x.importance)), h("td", {}, when(x)),
-      h("td", { class: "c-act" }, h("button", { class: "btn icon ghost", "aria-label": t("remove"), onClick: (e) => act(() => api.post(`/api/tasks/${x.id}/delete`, {}), e.currentTarget.closest("tr")) }, icon("trash"))));
+      h("td", { class: "c-act" }, h("button", { class: "btn icon ghost", "aria-label": t("remove"), onClick: (e) => act(() => api.post(`/api/tasks/${x.id}/delete`, {}), e.currentTarget.closest("tr"), (d) => ({ ...d, tasks: d.tasks.filter((y) => y.id !== x.id) })) }, icon("trash"))));
   };
 
   const table = (rows) => h("div", { class: "paper" }, h("table", { class: "tasks-table" },

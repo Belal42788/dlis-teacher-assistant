@@ -348,3 +348,17 @@ create index if not exists i_ps_student on parent_students (student_code);
 create index if not exists i_codes_student on activation_codes (student_code);
 create index if not exists i_wp_class on week_plans (class_id, trimester desc, week desc);
 create index if not exists i_ann_dates on announcements (starts_on desc);
+
+-- ============================================================ the classes' own timetables
+-- Written by the administration (one row per class, day and period); read by the staff and by the families of that class.
+create table if not exists class_timetable (
+  class_id text not null, day text not null, period text not null,
+  subject text not null default '', teacher text not null default '',
+  start_time text not null default '', end_time text not null default '',
+  primary key (class_id, day, period)
+);
+alter table class_timetable enable row level security;
+drop policy if exists p_ctt_read on class_timetable;
+create policy p_ctt_read on class_timetable for select using (my_role() in ('admin','teacher') or class_id in (select my_classes()));
+drop policy if exists p_ctt_write on class_timetable;
+create policy p_ctt_write on class_timetable for all using (my_role() = 'admin') with check (my_role() = 'admin');

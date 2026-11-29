@@ -19,7 +19,7 @@ from .service import Service
 MAX_BODY = 40 * 1024 * 1024
 # What the page may load or run: only our own files. Even if some text from outside (a web page the teacher imported, an AI answer)
 # slipped into the page as code, the browser would refuse to run it or to send anything to another website.
-_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; "
+_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; "
         "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 _COMPRESSIBLE = {"text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml"}
 _gzip_cache: dict[str, bytes] = {}
@@ -37,7 +37,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|backup)|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/publications|/api/library/|/api/codes/prepare|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|backup)|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/prepare|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -141,10 +141,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(e.status, e.to_dict())
         except (BrokenPipeError, ConnectionResetError):
             pass
-        except (ValueError, TypeError, IndexError, KeyError, OverflowError) as e:  # a request with strange values
+        except (ValueError, TypeError, IndexError, KeyError, OverflowError):  # a request with strange values
             paths.log_error(traceback.format_exc())
             try:
-                self._json(400, {"error": "bad_request", "message": f"{type(e).__name__}: {e}"})
+                self._json(400, {"error": "bad_request", "message": "A value in the request is not valid."})   # the Python text stays in the log, not on the screen
             except OSError:
                 pass
         except Exception as e:  # never show a stack trace to a teacher; keep it in the console
@@ -330,6 +330,9 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/yearend", lambda m, b: svc.yearend_preview()),
             ("POST", r"/api/yearend", lambda m, b: svc.yearend_run(b)),
             ("POST", r"/api/yearend/server", lambda m, b: svc.yearend_server_run(b)),
+            ("GET", r"/api/class-timetables", lambda m, b: svc.class_timetables_overview()),
+            ("GET", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_get(m.group(1))),
+            ("PUT", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_save(m.group(1), b)),
             ("POST", r"/api/students/import-all/preview", lambda m, b: svc.students_all_preview(b)),
             ("POST", r"/api/students/import-all", lambda m, b: svc.students_all_import(b)),
             ("POST", r"/api/students/export", lambda m, b: svc.export_students(str(b.get("room_id", "")))),

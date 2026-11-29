@@ -2,7 +2,7 @@ import { h, icon } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
-import { roomLabel, triName, fmtShort } from "../labels.js";
+import { roomLabel, triName } from "../labels.js";
 
 const memo = { room: "", tri: null };
 const tone = (v) => (v === null ? "none" : v >= 85 ? "good" : v >= 60 ? "ok" : "low");

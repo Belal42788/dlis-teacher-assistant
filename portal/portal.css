@@ -243,3 +243,17 @@ select.bare { border: 0; background: transparent; color: inherit; font: inherit;
 .lg { display: inline-block; width: .9rem; height: .9rem; border-radius: 4px; border: 1px solid #bcd9e9; background: var(--blue-wash); } .lg.now { background: var(--green); border-color: #2f7541; } .lg.past { background: #eef1f6; border-color: var(--rule); }
 @media (max-width: 1000px) { .card.mo-wrap { grid-template-columns: 1fr; } }
 h1 { font-size: clamp(1.25rem, 4.5vw, 1.55rem); }
+
+/* ---------- class timetable: one day as a list, or the whole week as a table ---------- */
+.tt-day { padding: .3rem .8rem; }
+.tt-row { display: flex; align-items: center; gap: .8rem; padding: .6rem .2rem; border-bottom: 1px solid var(--rule); }
+.tt-row:last-child { border-bottom: 0; }
+.tt-no { flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--blue-wash); color: var(--blue); font-weight: 700; display: grid; place-items: center; }
+.tt-body { flex: 1; min-width: 0; } .tt-body b { display: block; } .tt-body small, .tt-time small { color: var(--muted); display: block; }
+.tt-time { text-align: end; flex: none; }
+.tt-row.free .tt-body b { color: var(--muted); font-weight: 500; } .tt-row.free .tt-no { background: #eef1f4; color: var(--muted); }
+.tt-row.now { background: #eaf4e6; border-radius: 10px; padding-inline: .5rem; } .tt-row.now .tt-no { background: var(--green, #3f8f5a); color: #fff; }
+table.tt-week th, table.tt-week td { white-space: normal; vertical-align: middle; min-width: 4.2rem; }
+table.tt-week td small { display: block; color: var(--muted); font-size: .72rem; font-weight: 400; }
+table.tt-week td.free { color: #b3bfcb; } table.tt-week th.today, table.tt-week td.today { background: var(--blue-wash); }
+table.tt-week td:first-child { min-width: 4.8rem; }

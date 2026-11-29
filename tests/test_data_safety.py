@@ -35,6 +35,23 @@ class TestRobustness(unittest.TestCase):
         self.assertEqual(json.loads(store.config_path().read_text(encoding="utf-8"))["teacher_name"], "T")  # healthy file is back
         self.assertEqual(self.svc.bootstrap()["problems"][0]["file"], "config.json")
 
+    def test_a_full_disk_keeps_the_old_file_and_says_so_plainly(self):
+        """No space left (or a read-only folder) while saving: the previous file stays byte-identical, no half-written .tmp is left, and the teacher gets a clear message, not a raw OS error."""
+        import errno
+        from unittest import mock
+        store = self.svc.store
+        path = store.config_path()
+        before = path.read_bytes()
+        for broken in ("os.replace", "os.fsync"):
+            with mock.patch(broken, side_effect=OSError(errno.ENOSPC, "No space left on device")):
+                with self.assertRaises(AppError) as c:
+                    self.svc.put_settings({"teacher_name": "Changed", "subject": "ICT"})
+            self.assertEqual(c.exception.code, "disk_error", broken)
+            self.assertEqual(path.read_bytes(), before, broken)
+            self.assertEqual(list(path.parent.glob("*.tmp")), [], broken)
+        self.svc.put_settings({"teacher_name": "Changed", "subject": "ICT"})       # and the next save works once there is room again
+        self.assertIn("Changed", path.read_text(encoding="utf-8"))
+
     def test_wrong_shape_and_no_backup_never_crashes(self):
         import shutil
         store = self.svc.store

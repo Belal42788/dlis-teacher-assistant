@@ -1,7 +1,6 @@
-import { h, icon } from "../dom.js";
+import { h } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
-import { triName } from "../labels.js";
 
 // For the administration: who has finished the week's papers (numbers only, never the files).
 export async function renderFollowup(root) {

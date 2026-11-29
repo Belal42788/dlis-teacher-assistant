@@ -14,12 +14,19 @@ except ImportError:
     HAVE = False
 
 
+def run_check(case, script, ok_word):
+    """Runs one of the browser check scripts. A machine without Playwright's browser skips it (that is not a defect of the program); any other failure is a real failure."""
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / script)], cwd=ROOT, capture_output=True, text=True, timeout=280)
+    if out.returncode != 0 and "Executable doesn't exist" in out.stderr:
+        case.skipTest("Playwright's browser is not installed here (run: playwright install chromium)")
+    case.assertEqual(out.returncode, 0, out.stdout[-1500:] + out.stderr[-2500:])
+    case.assertIn(ok_word, out.stdout)
+
+
 class TestPortal(unittest.TestCase):
     @unittest.skipUnless(HAVE, "playwright is not installed")
     def test_portal_in_a_browser(self):
-        out = subprocess.run([sys.executable, str(ROOT / "scripts/portal_check.py")], cwd=ROOT, capture_output=True, text=True, timeout=280)
-        self.assertEqual(out.returncode, 0, out.stdout[-1500:] + out.stderr[-2500:])
-        self.assertIn("portal ok", out.stdout)
+        run_check(self, "portal_check.py", "portal ok")
 
     def test_portal_files_are_all_there(self):
         for rel in ("index.html", "portal.css", "config.js", "js/main.js", "js/core.js", "js/data.js", "js/study.js", "js/talk.js", "js/i18n.js", "js/calendar.js", "js/fresh.js", "calendar.json",
@@ -51,6 +58,12 @@ class TestPortal(unittest.TestCase):
         self.assertFalse([e for e in cal["events"] if "staff" in e["en"].lower()], "staff-only days must not reach the parents")
         self.assertTrue(all(h["ar"] for h in cal["holidays"]))
 
+class TestClassTimetablePage(unittest.TestCase):
+    @unittest.skipUnless(HAVE, "playwright is not installed")
+    def test_class_timetables_in_a_browser(self):
+        run_check(self, "class_timetable_check.py", "class timetable ok")
+
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -59,22 +72,16 @@ if __name__ == "__main__":
 class TestMessagesPage(unittest.TestCase):
     @unittest.skipUnless(HAVE, "playwright is not installed")
     def test_messages_page_in_a_browser(self):
-        out = subprocess.run([sys.executable, str(ROOT / "scripts/messages_check.py")], cwd=ROOT, capture_output=True, text=True, timeout=280)
-        self.assertEqual(out.returncode, 0, out.stdout[-1500:] + out.stderr[-2500:])
-        self.assertIn("messages ok", out.stdout)
+        run_check(self, "messages_check.py", "messages ok")
 
 
 class TestYearEndPage(unittest.TestCase):
     @unittest.skipUnless(HAVE, "playwright is not installed")
     def test_year_end_in_a_browser(self):
-        out = subprocess.run([sys.executable, str(ROOT / "scripts/yearend_check.py")], cwd=ROOT, capture_output=True, text=True, timeout=280)
-        self.assertEqual(out.returncode, 0, out.stdout[-1500:] + out.stderr[-2500:])
-        self.assertIn("yearend ok", out.stdout)
+        run_check(self, "yearend_check.py", "yearend ok")
 
 
 class TestSchoolImportPage(unittest.TestCase):
     @unittest.skipUnless(HAVE, "playwright is not installed")
     def test_school_import_in_a_browser(self):
-        out = subprocess.run([sys.executable, str(ROOT / "scripts/school_import_check.py")], cwd=ROOT, capture_output=True, text=True, timeout=280)
-        self.assertEqual(out.returncode, 0, out.stdout[-1500:] + out.stderr[-2500:])
-        self.assertIn("school import ok", out.stdout)
+        run_check(self, "school_import_check.py", "school import ok")

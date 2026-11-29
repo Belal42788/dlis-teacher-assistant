@@ -36,19 +36,21 @@ export function yearEndPanel({ reloadApp }) {
 
   // Step 2, the administration only: the school server follows (students move up there, those who left are removed, old marks and files are cleared).
   function serverCard(srv) {
-    const card = h("div", { class: "panel ye-server" });
+    const card = h("div", { class: "panel ye-server", hidden: true });      // it shows only when it has something to say: never an empty white box
     if (!srv || (!srv.pending && !srv.done)) return card;
+    const show = (...kids) => { card.hidden = false; card.replaceChildren(...kids); };
     api.get("/api/cloud").then((c) => {
-      if (c.role !== "admin") return;
-      if (srv.done) return card.replaceChildren(h("div", { class: "banner ok" }, icon("check"), h("div", {}, t("ye_srv_done"))));
+      if (!c.signed_in) return show(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ye_srv_offline"))));
+      if (c.role !== "admin") return show(h("div", { class: "banner info" }, icon("info"), h("div", {}, t("ye_srv_admin_only"))));
+      if (srv.done) return show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, t("ye_srv_done"))));
       const ok = h("input", { type: "checkbox" });
-      card.replaceChildren(h("h3", {}, t("ye_srv_title")), h("p", { class: "muted small" }, t("ye_srv_lead", { moved: srv.moved, removed: srv.removed })),
+      show(h("h3", {}, t("ye_srv_title")), h("p", { class: "muted small" }, t("ye_srv_lead", { moved: srv.moved, removed: srv.removed })),
         h("label", { class: "row small" }, ok, h("span", {}, t("ye_srv_confirm"))),
         h("div", { class: "row" }, h("button", { class: "btn primary", onClick: async () => {
           if (!ok.checked) return toast(t("ye_tick"), "error");
           if (!(await confirmBox(t("ye_srv_sure"), { okLabel: t("ye_srv_start") }))) return;
           const r = await guarded(() => api.post("/api/yearend/server", { confirm: true }));
-          if (r) card.replaceChildren(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
+          if (r) show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
             h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files }))),
             h("p", { class: "small dir-ltr" }, `Backup: ${r.backup_path}`))));
         } }, icon("check"), t("ye_srv_start"))));

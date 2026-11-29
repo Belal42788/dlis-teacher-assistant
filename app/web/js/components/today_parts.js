@@ -1,7 +1,6 @@
 import { h, icon } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
-import { announceCard } from "./announce_list.js";
 import { fmtShort, fmtDay, triName, localName, fmt12 } from "../labels.js";
 
 // Pieces of the Today page that do not depend on which day is shown.
@@ -28,11 +27,11 @@ export function sideBoxes(isToday) {
         h("div", { class: "grow" }, h("b", {}, done ? t("pw_all_ready") : t("pw_status", { a: r.ready, b: r.total })), done ? null : h("div", { class: "small muted" }, (() => { const m = r.grades.filter((g) => !g.has_plan); return m.slice(0, 5).map((g) => g.name + (g.topic ? ` (${g.topic})` : "")).join(" · ") + (m.length > 5 ? ` +${m.length - 5}` : ""); })())),
         done ? null : h("a", { class: "btn small primary", href: "#/docs" }, icon("spark"), t("pw_go")))); }).catch(() => {});
     if (isToday) Promise.all([api.get("/api/announcements"), api.get("/api/cloud").catch(() => ({}))]).then(([a, c]) => {
-      const live = (a.items || []).filter((x) => x.active).slice(0, 3), admin = c.role === "admin";
+      const live = (a.items || []).filter((x) => x.active).slice(0, 2), admin = c.role === "admin";
       if (live.length || admin) annBox.append(h("div", { class: "panel", style: { marginTop: ".9rem" } },
         h("div", { class: "row" }, h("h3", { style: { margin: 0 } }, t("an_today")), h("span", { class: "grow" }),
           admin ? h("a", { class: "btn small primary", href: "#/announcements" }, icon("plus"), t("an_add_short")) : null),
-        ...live.map((x) => announceCard(x)))); }).catch(() => {});
+        ...live.map((x) => h("a", { class: "ann-title", href: "#/announcements" }, icon("megaphone"), h("span", {}, x.title))))); }).catch(() => {});
   return { aiBox, prepBox, annBox };
 }
 

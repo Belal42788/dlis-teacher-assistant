@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -20,9 +21,11 @@ def clean_url(u: str) -> str:
 
 
 class Cloud:
-    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12):
+    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12, on_refresh=None):
         self.url, self.key, self.refresh, self.timeout = clean_url(url), (anon_key or "").strip(), refresh_token, timeout
         self.access, self.access_until, self.user = "", 0.0, {}
+        self.on_refresh = on_refresh                  # called with every new refresh token: the server throws the old one away each time, so it must be saved at once
+        self._lock = threading.RLock()                # two requests must never use the same refresh token at the same moment
 
     def _call(self, method: str, path: str, body=None, token: str = "", extra: dict | None = None):
         if not self.url or not self.key:
@@ -59,23 +62,31 @@ class Cloud:
             raise AppError("cloud_offline", "Could not reach the server. Check the internet and the server address.", status=502) from None
         return json.loads(raw) if raw else None
 
-    def _take(self, j: dict) -> None:
+    def _take(self, j: dict, notify: bool = True) -> None:
         self.access = j.get("access_token", "")
         self.access_until = time.time() + int(j.get("expires_in") or 3000) - 60
-        self.refresh = j.get("refresh_token", self.refresh)
+        before, self.refresh = self.refresh, j.get("refresh_token", self.refresh)
         self.user = j.get("user") or self.user
+        if notify and self.on_refresh and self.refresh != before:
+            self.on_refresh(self.refresh)
 
     def sign_in(self, email: str, password: str) -> dict:
-        self._take(self._call("POST", "/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}))
+        self._take(self._call("POST", "/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}), notify=False)   # the caller decides what a sign-in saves (a parent's is never kept)
         return self.user
 
     def _token(self) -> str:
-        if self.access and time.time() < self.access_until:
+        with self._lock:
+            if self.access and time.time() < self.access_until:
+                return self.access
+            if not self.refresh:
+                raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+            try:
+                self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}))
+            except AppError as e:
+                if e.code == "cloud_bad_login":       # the saved sign-in ran out: that is not a wrong password, the person only has to sign in again
+                    raise AppError("cloud_session_expired", "Your sign-in to the school server ended. Sign in again with your email and password.", status=401) from None
+                raise
             return self.access
-        if not self.refresh:
-            raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
-        self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}))
-        return self.access
 
     def role(self) -> str:
         rows = self.select("profiles", "select=role,full_name&limit=1")

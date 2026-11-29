@@ -117,7 +117,6 @@ class TestDocsAndTasks(unittest.TestCase):
         self.assertNotIn("No session", days[0]); self.assertIn("Warm up", days[0])
         self.assertTrue(all("No session" in d for d in days[1:]), days)
         self.assertIn("Term 1 Week 8", doc.paragraphs[0].text)
-        self.assertIn("Term 1", doc.paragraphs[0].text.replace("\t", "").replace("  ", " ") if False else "Term 1")
         r = self.svc.make_trimester_plan({"grade_id": "g4", "trimester": 0, "lessons": ["L1", "L2"]})
         txt = " ".join(c.text for t in Document(r["path"]).tables for row in t.rows for c in row.cells)
         self.assertIn("From 06/09 to 10/09", txt); self.assertIn("L2", txt); self.assertIn("Week 12", txt)

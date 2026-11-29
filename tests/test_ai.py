@@ -253,7 +253,6 @@ class TestAi(AiCase):
         self.reply = '```json\n{"topic":"Hardware","objectives":["a","b"],"sunday":"x","monday":"y","friday":"no"}\n```'
         c = self.svc.ai_generate_lesson({"grade_id": "g4", "trimester": 0, "week": 8, "topic": "Hardware"})["content"]
         self.assertEqual(c["objectives"], "- a\n- b"); self.assertEqual(c["sunday"], "x"); self.assertEqual(c["tuesday"], "")
-        self.assertIn("monday, tuesday", "")  if False else None
         self.assertNotIn("tuesday", self.sent[-1][3]["messages"][-1]["content"].lower().split("teaching days this week:")[1].split("\n")[0])
         self.reply = '{"lessons": ["L1", "L2"]}'
         out = self.svc.ai_generate_trimester({"grade_id": "g4", "trimester": 0})["lessons"]

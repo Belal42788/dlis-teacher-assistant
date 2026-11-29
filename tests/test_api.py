@@ -205,8 +205,15 @@ class ApiTests(unittest.TestCase):
         self.call("POST", "/api/fs/mkdir", {"parent": self.data, "name": "a/b"}, expect=400)
 
     def test_04_unknown(self):
-        self.call("GET", "/api/nothing", expect=404)
+        self.assertEqual(self.call("GET", "/api/nothing", expect=404)["error"], "not_found")
         self.call("POST", "/api/bootstrap", {}, expect=405)
+
+    def test_04b_a_junk_value_in_the_link_gets_a_clean_message(self):
+        """A stale tab or a pasted link can send text where a number goes: the answer is 400 with a plain message, never Python's own words."""
+        r = self.call("GET", "/api/grades?room=g4-a&tri=abc", expect=400)
+        self.assertEqual(r["error"], "bad_request")
+        for word in ("ValueError", "int()", "Traceback", "literal"):
+            self.assertNotIn(word, r["message"])
 
     def test_05_health_and_restore(self):
         h = self.call("GET", "/api/health")

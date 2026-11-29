@@ -176,7 +176,6 @@ try:
         page.fill(".bl input[aria-label='عدد الحصص']", "6"); page.dispatch_event(".bl input[aria-label='عدد الحصص']", "change"); page.fill(".bl input[aria-label='مدة الحصة (بالدقيقة)']", "45")
         page.click("button:has-text('رتّب الأوقات')"); page.wait_for_function("document.querySelectorAll('.bl-row').length >= 6")
         page.click(".modal footer .btn.primary")
-        page.wait_for_selector(".overlay >> text=هتختفي", timeout=3000) if False else None
         if page.locator(".overlay >> text=هتختفي").count(): page.click(".overlay:has-text('هتختفي') footer .btn.primary")
         page.wait_for_function(f"document.querySelectorAll('table.grid thead th.p').length < {n0}"); shot("09a_school_day")
         page.click("button:has-text('اليوم الدراسي')"); page.wait_for_selector(".bl .banner.info"); page.click("button:has-text('ارجع لأوقات المدرسة')"); page.click(".overlay:has-text('الأصلية') footer .btn.primary")
@@ -294,7 +293,7 @@ try:
         page.wait_for_function("!document.querySelector('.fx-box .btn.primary')", timeout=20000)
         shot("17m_sources")
         page.click(".nav a[data-page=docs]"); wait_docs(page); pick_kind(page, "rv"); page.wait_for_selector(".src-pick select >> visible=true")
-        page.select_option(".panel:has(h3:text('ملف المراجعة')) .src-pick select", label=re.compile(r'nlm')) if False else page.select_option(".panel:has(h3:text('ملف المراجعة')) .src-pick select", value=page.eval_on_selector(".panel:has(h3:text('ملف المراجعة')) .src-pick select", "s => [...s.options].find(o => o.textContent.includes('nlm')).value")); page.click("text=املا من سلايداتي")
+        page.select_option(".panel:has(h3:text('ملف المراجعة')) .src-pick select", value=page.eval_on_selector(".panel:has(h3:text('ملف المراجعة')) .src-pick select", "s => [...s.options].find(o => o.textContent.includes('nlm')).value")); page.click("text=املا من سلايداتي")
         page.wait_for_function("[...document.querySelectorAll('textarea')].some(t => t.value === 'Mouse: points and clicks')")
         # certificates: a file for the whole class, in Arabic
         page.click(".nav a[data-page=docs]"); wait_docs(page); pick_kind(page, "ct")
@@ -536,7 +535,6 @@ try:
         page.click(".nav a[data-page=today]"); page.wait_for_selector(".overlay"); shot("12_unsaved_guard")
         page.click(".modal footer .btn >> nth=0")  # cancel -> stay
         assert page.locator("table.grid").count() == 1
-        page.click(".nav a[data-page=timetable]") if False else None
         page.click("text=Save"); page.wait_for_selector(".toast.ok")
         for name, sel in (("today", ".week-badge"), ("classes", ".split"), ("calendar", ".wk-line")):
             page.click(f".nav a[data-page={name}]"); page.wait_for_selector(sel); page.wait_for_timeout(250); shot(f"13_{name}_en")

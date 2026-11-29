@@ -18,6 +18,9 @@ DB = {
     "week_plans": [{"trimester": 0, "week": 8, "subject": "ICT", "homework": ["Page 12", "Exercise 4"], "material": [{"title": "Site", "url": "https://x.org"}], "quiz_alerts": ["Quiz on Sunday"]}],
     "announcements": [{"title": "School trip", "body": "Bring food", "starts_on": "2026-11-28", "image_path": "", "created_at": "2026-11-28T07:00:00Z"}],
     "teacher_classes": [{"teacher_id": TEACHER, "subject": "ICT", "teacher_name": "Mr Ahmed"}, {"teacher_id": "u-t2", "subject": "Math", "teacher_name": "Ms Mona"}],
+    "class_timetable": [{"day": d, "period": pe, "subject": sb, "teacher": tc, "start_time": a, "end_time": e} for d, pe, sb, tc, a, e in (
+        ("Sunday", "1", "Math", "Mr Ahmed", "08:15", "08:55"), ("Sunday", "2", "English", "", "08:55", "09:35"),
+        ("Monday", "1", "Arabic", "", "08:15", "08:55"), ("Monday", "3", "Science", "Ms Mona", "09:35", "10:15"), ("Monday", "5", "ICT", "Mr Ahmed", "11:35", "12:15"))],
     "threads": [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}],
     "messages": [{"id": "m1", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "Ali did well today", "created_at": "2026-11-20T10:00:00Z"}],
     "thread_reads": [],
@@ -96,6 +99,9 @@ with sync_playwright() as p:
     pg.click(".tree >> text=الأسبوع 6"); pg.wait_for_selector("text=Quiz 3"); assert not pg.is_visible("text=Video lesson")
     pg.click(".tree >> text=ملفات عامة"); pg.wait_for_selector("text=Term books list")
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); pg.wait_for_selector("h2:has-text('Math')"); shot(pg, "05-grades")
+    sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row.now >> text=Science"); assert pg.locator(".tt-row").count() == 4, "the day shows every period of the class, free ones too"
+    assert pg.is_visible(".tt-row.free >> text=فاضية") and pg.is_visible(".tt-row >> text=Ms Mona"), "free periods and the teacher must show"; shot(pg, "05a-timetable")
+    pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week td >> text=English"); assert pg.is_visible("table.tt-week th.today"), "today's column is marked"; shot(pg, "05a-timetable-week")
     sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 1"); pg.wait_for_selector(".mo-wk >> text=1"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")
@@ -127,6 +133,8 @@ with sync_playwright() as p:
     pg.evaluate("window.scrollTo(0, 400)"); assert pg.evaluate("document.querySelector('.sticky').getBoundingClientRect().top") == 0, "the top bar must stay put when the page scrolls"; pg.evaluate("window.scrollTo(0, 0)")
     nav(pg, "الدراسة"); sub(pg, "الملفات"); pg.wait_for_selector("text=Video lesson"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (files)"; shot(pg, "11-phone-files")
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (grades)"
+    sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable day)"; shot(pg, "11a-phone-timetable")
+    pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable week)"; shot(pg, "11a-phone-timetable-week")
     sub(pg, "التقويم"); pg.wait_for_selector(".mo-grid"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (calendar)"; shot(pg, "11b-phone-calendar")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('30'))"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector(".compose"); assert not pg.is_visible(".threads"); shot(pg, "12-phone-chat")
@@ -162,12 +170,13 @@ with sync_playwright() as p:
     pg.fill(".card input[dir=ltr]", "LOCK-0000"); pg.click("text=إضافة"); pg.wait_for_selector("text=اتقفل")
     # ------------------------------------------------ a new family with nothing published yet: the cards say what will appear, the loading screen is the app's
     ROLE.update(v="parent", nokids=False)
-    for name in ("publications", "week_plans", "announcements", "threads", "messages"): DB[name] = []
+    for name in ("publications", "week_plans", "announcements", "threads", "messages", "class_timetable"): DB[name] = []
     pg, errs = fresh(b, 1920)
     assert pg.is_visible(".boot img[src='img/logo-mark.png']") or pg.query_selector(".boot") is None, "the first screen must be the same logo loading screen as the app"
     pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
     pg.wait_for_selector(".hollow"); assert pg.locator(".hollow").count() == 4, "each empty card must say what will appear there"; shot(pg, "15-empty-home")
     assert pg.is_visible(".hero-chips .chip.green"), "the home page says which term and week it is"
+    nav(pg, "الدراسة"); sub(pg, "جدول الحصص"); pg.wait_for_selector("text=جدول الفصل لسه مش موجود"); nav(pg, "الرئيسية")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on a wide screen"
     assert not errs, errs; pg.context.close()
     b.close()

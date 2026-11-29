@@ -79,6 +79,52 @@ class TestCloud(unittest.TestCase):
         finally:
             srv.shutdown()
 
+    def test_the_rotating_refresh_token_is_kept_so_a_restart_stays_signed_in(self):
+        """Supabase throws a refresh token away the moment it is used and hands out a new one. Whatever the app does with the server, the newest one must be on disk."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from app.server.service import Service
+        live = {"tok": "R0"}                      # the only refresh token the server still accepts
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _go(self, body=None):
+                out, code = [], 200
+                if self.path.startswith("/auth/v1/token?grant_type=password"):
+                    out = {"access_token": "AT", "refresh_token": live["tok"], "expires_in": 1, "user": {"id": "u1"}}      # expires at once: every call refreshes
+                elif self.path.startswith("/auth/v1/token?grant_type=refresh_token"):
+                    if body.get("refresh_token") != live["tok"]:
+                        out, code = {"error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}, 400
+                    else:
+                        live["tok"] = "R" + str(int(live["tok"][1:]) + 1)
+                        out = {"access_token": "AT" + live["tok"], "refresh_token": live["tok"], "expires_in": 1}
+                elif self.path.startswith("/rest/v1/profiles"):
+                    out = [{"role": "teacher", "full_name": "T"}]
+                raw = json.dumps(out).encode()
+                self.send_response(code); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            def do_GET(self): self._go()
+            def do_POST(self): self._go(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"))
+
+        srv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                svc = Service(); svc.store = DataStore(d)
+                svc.put_cloud({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON"})
+                svc.cloud_login({"email": "a@b.c", "password": "good"})
+                for _ in range(3):
+                    svc._cloud_client().select("announcements")               # each one refreshes and rotates the token; none of them is cloud_login or cloud_test
+                self.assertEqual(svc._cloud_cfg()["refresh"], live["tok"])
+                svc2 = Service(); svc2.store = DataStore(d)                    # the app is closed and opened again
+                self.assertTrue(svc2.cloud_test()["ok"])
+                # a sign-in that really ran out says so, and it is not called a wrong password
+                live["tok"] = "R99"
+                svc3 = Service(); svc3.store = DataStore(d)
+                with self.assertRaises(AppError) as cm:
+                    svc3.cloud_test()
+                self.assertEqual(cm.exception.code, "cloud_session_expired")
+        finally:
+            srv.shutdown()
+
     def test_school_code_round_trip(self):
         from app.server.service import Service
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:

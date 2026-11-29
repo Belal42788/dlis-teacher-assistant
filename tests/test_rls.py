@@ -273,6 +273,20 @@ class TestServerRules(unittest.TestCase):
             self.assertEqual(got, want, who[-2:])
         self.assertEqual(self.count(T1, "storage.objects"), 3)
 
+    def test_09_class_timetables_only_the_administration_writes(self):
+        self.ok(ADMIN, "insert into class_timetable (class_id, day, period, subject, teacher) values ('c1','Sunday','1','Math','Mr A'),('c2','Sunday','1','Art','');")
+        self.assertEqual(self.count(P1, "class_timetable"), 1)          # a family reads their own class's timetable, not the other class's
+        self.assertEqual(self.count(S1, "class_timetable", "class_id = 'c1'"), 1)
+        self.assertEqual(self.count(P2, "class_timetable", "class_id = 'c1'"), 0)
+        self.assertEqual(self.count(P3, "class_timetable"), 0)
+        self.assertEqual(self.count(T2, "class_timetable"), 2)         # the staff read every class
+        self.no(T1, "insert into class_timetable (class_id, day, period) values ('c1','Monday','1');")
+        self.no(P1, "insert into class_timetable (class_id, day, period) values ('c1','Monday','1');")
+        self.untouched(P1, "update class_timetable set subject = 'x';")
+        self.untouched(T1, "delete from class_timetable;")
+        self.assertEqual(self.count(ADMIN, "class_timetable"), 2)
+        self.run_sql("delete from class_timetable;")
+
 
 if __name__ == "__main__":
     unittest.main()

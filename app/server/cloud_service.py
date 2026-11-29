@@ -61,8 +61,15 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         c = getattr(self, "_cloud_live", None)
         if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]):
-            c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"])
+            c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh)
         return c
+
+    def _cloud_keep_refresh(self, token: str) -> None:
+        """The server gives a new refresh token every time the old one is used. Keep the newest one, or the next start finds a dead one and asks for the password again."""
+        cfg = self._cloud_cfg()
+        if cfg["refresh"] != token:
+            cfg["refresh"] = token
+            self._cloud_save(cfg)
 
     def get_cloud(self) -> dict:
         cfg = self._cloud_cfg()
@@ -185,7 +192,7 @@ class CloudMixin:
         out.parent.mkdir(parents=True, exist_ok=True)
         counts = {}
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for t in ("profiles", "classes", "students", "activation_codes", "parent_students", "grades", "publications", "week_plans", "announcements"):
+            for t in ("profiles", "classes", "students", "activation_codes", "parent_students", "grades", "publications", "week_plans", "announcements", "class_timetable"):
                 rows, off = [], 0
                 while True:
                     part = c.select(t, f"select=*&limit=1000&offset={off}")
@@ -207,7 +214,7 @@ class CloudMixin:
             c = self._cloud_client()
             rows = c.select("announcements", "select=id,title,body,audience,starts_on,ends_on,created_at,image_path&order=starts_on.desc,created_at.desc&limit=100")
         except AppError as e:
-            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login"):
+            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
                 return {"connected": False, "role": cfg["role"], "items": [], "problem": e.code}
             raise
         today = date.today().isoformat()
@@ -298,7 +305,7 @@ class CloudMixin:
         try:
             rows = self._cloud_client().select("publications", "select=id,class_id,kind,title,url,file_path,approved,visible_from,visible_until,created_at,note,trimester,week,body&order=created_at.desc&limit=500")
         except AppError as e:
-            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login"):
+            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
                 return {"connected": False, "role": cfg["role"], "items": [], "problem": e.code}
             raise
         return {"connected": True, "role": cfg["role"], "items": rows}

@@ -1,0 +1,103 @@
+import { h, icon, toast, confirmBox } from "../dom.js";
+import { api, guarded } from "../api.js";
+import { t } from "../i18n.js";
+import { state } from "../state.js";
+import { dayName, fmt12 } from "../labels.js";
+
+// The administration writes the timetable of every class here: choose the class, write the subject (and the teacher if wanted) in each period, save.
+// Parents and students then see it in the school's family site. Only an administration account can open this page.
+export async function renderClassTimetables(root) {
+  let ov;
+  try { ov = await api.get("/api/class-timetables"); }
+  catch (e) {
+    const msg = e.code === "cloud_admin_only" || e.code === "cloud_signed_out" ? t("ctt_admin_only") : e.friendly || t("err_internal");
+    root.replaceChildren(h("div", { class: "page" }, h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")))), h("div", { class: "banner warn" }, icon("warn"), h("div", {}, msg))));
+    return;
+  }
+  let cur = "", dirty = false;
+  const cells = new Map();          // "Day|period" -> { subject: input, teacher: input }
+  const status = h("span", { class: "saved" });
+  const saveBtn = h("button", { class: "btn primary", disabled: true, onClick: save }, t("save"));
+  const pick = h("select", { "aria-label": t("ctt_class"), onChange: () => choose(pick.value) },
+    h("option", { value: "" }, t("ctt_choose")), ov.classes.map((c) => h("option", { value: c.id, "data-n": c.id }, label(c))));
+  const copyFrom = h("select", { "aria-label": t("ctt_copy_from") });
+  const area = h("div", {});
+  state.isDirty = () => dirty;
+
+  function label(c) { return c.lessons ? `${c.name} · ${t("ctt_lessons", { n: c.lessons })}` : `${c.name} · ${t("ctt_empty")}`; }
+  const mark = () => { dirty = true; saveBtn.disabled = false; status.textContent = ""; };
+
+  function fill(grid) {
+    for (const [key, pair] of cells) {
+      const [day, period] = key.split("|");
+      const c = (grid[day] || {})[period] || { subject: "", teacher: "" };
+      pair.subject.value = c.subject || ""; pair.teacher.value = c.teacher || "";
+      pair.subject.closest("td").classList.toggle("on", !!pair.subject.value);
+    }
+  }
+
+  const subjectList = h("datalist", { id: "ctt-subjects" }, ov.subjects.map((s) => h("option", { value: s })));
+  const teacherList = h("datalist", { id: "ctt-teachers" }, ov.teachers.map((s) => h("option", { value: s })));
+
+  function cell(day, p) {
+    const subject = h("input", { type: "text", list: "ctt-subjects", maxlength: 60, class: "ctt-sub", placeholder: "—", "aria-label": `${dayName(day)} - ${t("period_n", { n: p.name })}` });
+    const teacher = h("input", { type: "text", list: "ctt-teachers", maxlength: 60, class: "ctt-tch", placeholder: t("ctt_teacher"), "aria-label": `${dayName(day)} - ${t("period_n", { n: p.name })} - ${t("ctt_teacher")}` });
+    const td = h("td", { class: "ctt-cell" }, subject, teacher);
+    subject.addEventListener("input", () => { td.classList.toggle("on", !!subject.value.trim()); mark(); });
+    teacher.addEventListener("input", mark);
+    cells.set(`${day}|${p.name}`, { subject, teacher });
+    return td;
+  }
+
+  function drawGrid() {
+    cells.clear();
+    const head = ov.periods.map((p) => h("th", { class: "p", scope: "col" }, h("div", { class: "pn" }, t("period_n", { n: p.name })),
+      h("div", { class: "times" }, h("span", { class: "dir-ltr" }, fmt12(p.start)), h("span", { class: "dir-ltr" }, fmt12(p.end)))));
+    const table = h("table", { class: "grid ctt" }, h("thead", {}, h("tr", {}, h("th", { class: "d" }, t("day")), head)),
+      h("tbody", {}, ov.days.map((d) => h("tr", {}, h("th", { class: "d", scope: "row" }, dayName(d)), ov.periods.map((p) => cell(d, p))))));
+    area.replaceChildren(h("p", { class: "muted small", style: { margin: "0 0 .6rem" } }, icon("clock"), " ", t("ctt_note")), h("div", { class: "tt-wrap ctt-scroll" }, table), subjectList, teacherList);
+  }
+
+  async function choose(id) {
+    if (dirty && !(await confirmBox(t("ctt_discard"), { okLabel: t("ctt_discard_ok") }))) { pick.value = cur; return; }
+    cur = id; dirty = false; saveBtn.disabled = true; status.textContent = "";
+    if (!id) { area.replaceChildren(h("p", { class: "muted" }, t("ctt_pick_first"))); copyBox.hidden = true; return; }
+    drawGrid();
+    const d = await guarded(() => api.get(`/api/class-timetables/${id}`));
+    if (!d || cur !== id) return;
+    fill(d.grid);
+    copyBox.hidden = false;
+    copyFrom.replaceChildren(h("option", { value: "" }, t("ctt_copy_pick")), ov.classes.filter((c) => c.id !== id && c.lessons).map((c) => h("option", { value: c.id }, label(c))));
+  }
+
+  async function copy() {
+    const from = copyFrom.value;
+    if (!from) return toast(t("ctt_copy_pick"), "error");
+    const had = [...cells.values()].some((p) => p.subject.value.trim());
+    if (had && !(await confirmBox(t("ctt_copy_replace"), { okLabel: t("ctt_copy_go") }))) return;
+    const d = await guarded(() => api.get(`/api/class-timetables/${from}`));
+    if (!d) return;
+    fill(d.grid); mark(); toast(t("ctt_copied"));
+  }
+
+  async function save() {
+    if (!cur) return;
+    const grid = {};
+    for (const [key, p] of cells) {
+      const [day, period] = key.split("|");
+      const subject = p.subject.value.trim();
+      if (subject) (grid[day] ||= {})[period] = { subject, teacher: p.teacher.value.trim() };
+    }
+    const r = await guarded(() => api.put(`/api/class-timetables/${cur}`, { grid }));
+    if (!r) return;
+    dirty = false; saveBtn.disabled = true; status.textContent = "✓ " + t("saved"); toast(t("saved"));
+    const c = ov.classes.find((x) => x.id === cur);
+    if (c) { c.lessons = r.saved; [...pick.options].find((o) => o.value === cur).textContent = label(c); }
+  }
+
+  const copyBox = h("div", { class: "row", hidden: true }, copyFrom, h("button", { class: "btn", onClick: copy }, icon("copy"), t("ctt_copy_go")));
+  root.replaceChildren(h("div", { class: "page full" },
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, saveBtn)),
+    h("div", { class: "panel" }, h("div", { class: "row ctt-bar" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ctt_class")), pick), copyBox), area)));
+  area.replaceChildren(h("p", { class: "muted" }, ov.classes.length ? t("ctt_pick_first") : t("ctt_no_classes")));
+}

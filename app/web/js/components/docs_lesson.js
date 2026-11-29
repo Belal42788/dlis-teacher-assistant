@@ -1,5 +1,5 @@
 import { showProblems } from "./validate.js";
-import { h, icon, toast } from "../dom.js";
+import { h, icon } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { sourcePicker } from "./source_pick.js";

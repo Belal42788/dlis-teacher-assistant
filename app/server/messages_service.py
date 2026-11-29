@@ -73,7 +73,7 @@ class MessagesMixin:
         try:
             return {"connected": True, **self._msg_load()}
         except AppError as e:
-            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login"):
+            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
                 return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "problem": e.code}
             raise
 
@@ -112,7 +112,7 @@ class MessagesMixin:
                 self.cloud_sync_classes()              # the classes of today's timetable, not the ones of the last sign-in
             except Exception:
                 pass
-        mine = c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{_Q(cfg['uid'])}") if cfg["role"] == "teacher" else c.select("teacher_classes", "select=class_id,subject&limit=500")
+        mine = c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{_Q(cfg['uid'])}")      # the classes this person teaches, administration included (the server only lets a teacher write to his own students)
         ids = sorted({r["class_id"] for r in mine})
         if not ids:
             return {"classes": []}

@@ -42,6 +42,7 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 105 |
 | `BellMixin` | `app/server/bell_service.py` | 97 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
 | `HealthMixin` | `app/server/health_service.py` | 61 |
@@ -55,7 +56,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 594 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 483 |
+| `CloudMixin` | `app/server/cloud_service.py` | 490 |
 | `MessagesMixin` | `app/server/messages_service.py` | 168 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -77,7 +78,7 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `announcements`, `messages`, `followup`, `map`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `announcements`, `messages`, `followup`, `classtt`, `map`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -244,6 +245,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/yearend` | `yearend_preview` |
 | POST | `/api/yearend` | `yearend_run` |
 | POST | `/api/yearend/server` | `yearend_server_run` |
+| GET | `/api/class-timetables` | `class_timetables_overview` |
+| GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_get` |
+| PUT | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_save` |
 | POST | `/api/students/import-all/preview` | `students_all_preview` |
 | POST | `/api/students/import-all` | `students_all_import` |
 | POST | `/api/students/export` | `export_students` |
