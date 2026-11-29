@@ -46,9 +46,30 @@ jobs:
           JAVA
       - name: Put the portal into the app
         run: npx cap sync android
-      - name: Build the APK
+      # An Android phone only updates an app when the new APK is signed with the SAME key as the installed one. A fresh key on every run
+      # (what happens without the secrets below) makes the phone refuse the update, and the old app must be deleted first.
+      - name: Number this build (a phone only accepts an update that is not older)
         working-directory: android_app/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          grep -q "versionCode 1" app/build.gradle && sed -i "s/versionCode 1/versionCode ${GITHUB_RUN_NUMBER}/" app/build.gradle
+          grep -n "versionCode" app/build.gradle
+      - name: Build the APK, signed with the school's own key when it is set
+        working-directory: android_app/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/dlis.jks"
+            ./gradlew assembleDebug --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/dlis.jks" -Pandroid.injected.signing.store.password="$KS_PASS" \
+              -Pandroid.injected.signing.key.alias=dlis -Pandroid.injected.signing.key.password="$KS_PASS"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD are not set: this APK has a new random key, so a phone that has the app must delete it before installing this one."
+            ./gradlew assembleDebug --no-daemon
+          fi
+      - name: Which key signed it (the same line on every build means phones can update)
+        run: keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA256"
       - uses: actions/upload-artifact@v7
         with:
           name: DLIS-Android-APK

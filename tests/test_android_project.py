@@ -29,6 +29,8 @@ class TestAndroidProject(unittest.TestCase):
         self.assertIn("assembleDebug", runs)
         self.assertIn("setTextZoom(100)", runs, "the phone's font size must not change the page's text size")
         self.assertIn("--splashBackgroundColor", runs)
+        self.assertIn("ANDROID_KEYSTORE_B64", yaml.safe_dump(wf), "builds must be signed with one fixed key so phones can update in place")
+        self.assertIn("versionCode", runs)
         self.assertTrue(any(s.get("uses", "").startswith("actions/upload-artifact") for s in steps))
 
     def test_nothing_generated_is_committed(self):
