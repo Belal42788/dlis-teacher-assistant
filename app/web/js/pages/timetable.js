@@ -1,4 +1,4 @@
-import { h, icon, toast, confirmBox } from "../dom.js";
+import { h, icon, toast, confirmBox, modal } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
@@ -24,12 +24,33 @@ export async function renderTimetable(root) {
   const shape = () => openBellEditor({ usedCells, beforeSave: async () => { if (dirty) await save(); }, onSaved: () => { dirty = false; renderTimetable(root); } });
 
   // The administration writes the classes' timetables (with the teachers' names); this takes the lessons that carry this teacher's name.
+  // The sheet may spell the name differently («Belal» / «Bilal»): when nothing matches, the teacher picks their name from the list.
+  function pickName(list, typed) {
+    return new Promise((resolve) => {
+      const sel = h("select", { class: "input" }, list.map((n) => h("option", { value: n }, n)));
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      modal({
+        title: t("tt_school_pick_title"), onClose: () => finish(""),
+        body: h("div", {}, h("p", {}, t("tt_school_none", { name: typed || "—" })), h("p", { class: "muted" }, t("tt_school_pick_lead")), h("label", { class: "field" }, h("span", { class: "label" }, t("tt_school_pick_label")), sel)),
+        actions: [{ label: t("cancel"), onClick: () => finish("") }, { label: t("tt_school_pick_go"), kind: "primary", onClick: () => finish(sel.value) }],
+      });
+    });
+  }
   async function fromSchool() {
-    const f = await guarded(() => api.get("/api/timetable/from-school"));
+    let f = await guarded(() => api.get("/api/timetable/from-school"));
     if (!f) return;
-    if (!f.lessons) return toast(t("tt_school_none", { name: f.name || "—" }), "error");
+    let pick = "";
+    if (!f.lessons) {
+      if (!(f.candidates || []).length) return toast(t("tt_school_none", { name: f.name || "—" }), "error");
+      pick = await pickName(f.candidates, f.name);
+      if (!pick) return;
+      f = await guarded(() => api.post("/api/timetable/from-school-preview", { name: pick }));
+      if (!f) return;
+      if (!f.lessons) return toast(t("tt_school_none", { name: pick }), "error");
+    }
     if (!(await confirmBox(t("tt_school_confirm", { n: f.lessons, name: f.matched[0] || f.name }), { okLabel: t("tt_school_go"), danger: true }))) return;
-    const r = await guarded(() => api.post("/api/timetable/from-school", {}));
+    const r = await guarded(() => api.post("/api/timetable/from-school", { name: pick }));
     if (!r) return;
     dirty = false; toast(t("tt_school_done", { n: r.lessons }));
     renderTimetable(root);

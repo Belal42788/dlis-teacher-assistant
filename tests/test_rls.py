@@ -263,6 +263,9 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(S1, "messages", f"id = '{mid}'"), 0)                                   # hidden for everyone but the administration
         self.assertEqual(self.count(T1, "messages", f"id = '{mid}'"), 0)
         self.assertEqual(self.count(ADMIN, "messages", f"id = '{mid}'"), 1)
+        self.untouched(T1, f"update messages set hidden = false where id = '{mid}';")                    # the writer cannot bring a hidden message back (cannot even see it)
+        self.untouched(P1, f"update messages set hidden = false where id = '{mid}';")
+        self.assertEqual(self.count(ADMIN, "messages", f"id = '{mid}' and hidden"), 1)
 
     def test_08_files_follow_the_same_rules(self):
         self.run_sql("insert into publications (class_id, kind, title, approved, file_path, teacher_id, visible_until) values "

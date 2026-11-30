@@ -2,6 +2,7 @@
 They live on the school server only (table class_timetable): one row per class, day and period. The periods and their times are the school's bell schedule."""
 from __future__ import annotations
 
+import difflib
 import re
 import urllib.parse
 
@@ -164,7 +165,7 @@ class ClassTimetableMixin:
                 pass
         return self._need_store().load_settings().teacher_name
 
-    def timetable_from_school(self, apply: bool = False) -> dict:
+    def timetable_from_school(self, apply: bool = False, pick: str = "") -> dict:
         """Finds the lessons the class timetables give to this teacher (by name) and, when apply is true, makes them the teacher's own timetable.
         The administration writes the classes once; every teacher gets their own timetable from that and can still change it afterwards."""
         cfg = self._cloud_cfg()
@@ -183,6 +184,8 @@ class ClassTimetableMixin:
             pre = [n for n in names if me.startswith(key(n))]
             best = max((len(key(n)) for n in pre), default=0)
             hit = [n for n in pre if len(key(n)) == best]
+        if pick and key(pick) in {key(n) for n in names}:       # the teacher chose their own name from the list (spelled differently in the sheet)
+            hit = [n for n in names if key(n) == key(pick)]
         mine = {key(n) for n in hit}
         periods = {p["name"] for p in self._bell()["periods"]}
         days = set(self._need_store().load_settings().working_days)
@@ -193,6 +196,8 @@ class ClassTimetableMixin:
                 grid.setdefault(r["day"], {}).setdefault(r["period"], r["class_id"])
         lessons = sum(len(v) for v in grid.values())
         out = {"name": name, "matched": sorted(hit), "lessons": lessons, "classes": sorted({x for v in grid.values() for x in v.values()}, key=_order), "applied": False}
+        if not hit:      # no match: offer every name in the timetables, the closest spelling first (Bilal ~ Belal)
+            out["candidates"] = sorted(names, key=lambda n: -difflib.SequenceMatcher(None, me, key(n)).ratio())
         if apply and lessons:
             store = self._need_store()
             self._seed_timetable(store)             # a ready-made file timetable is applied first, so it can never come back over this one

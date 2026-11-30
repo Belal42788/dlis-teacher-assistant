@@ -53,6 +53,7 @@ const ICONS = {
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z"/>',
   tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
@@ -71,6 +72,18 @@ const ICONS = {
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/>',
 };
+
+// Text with links: every http(s) address becomes a link that opens in a new tab (nothing else is ever turned into a link).
+export function linkify(text) {
+  const out = [];
+  String(text ?? "").split(/(https?:\/\/[^\s<>"']+)/gi).forEach((part, i) => {
+    if (i % 2 === 0) { if (part) out.push(part); return; }
+    const m = part.match(/[.,;:!?)\]\u060C\u061B\u061F]+$/); const url = m ? part.slice(0, -m[0].length) : part;
+    out.push(h("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "ms-link", dir: "ltr" }, url));
+    if (m) out.push(m[0]);
+  });
+  return out;
+}
 
 export function icon(name) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");

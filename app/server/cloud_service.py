@@ -117,6 +117,7 @@ class CloudMixin:
         cfg.update(url="", key="", school="", refresh="", role="", email="", mode="")
         self._cloud_live = None
         self._cloud_save(cfg)
+        self._hub().forget()
         return self.get_cloud()
 
     def cloud_login(self, b: dict) -> dict:
@@ -164,6 +165,7 @@ class CloudMixin:
         cfg.update(refresh="", role="", mode="offline")
         self._cloud_save(cfg)
         self._cloud_live = None
+        self._hub().forget()                   # the messages of this account do not stay on the computer
         return self.get_cloud()
 
     def cloud_test(self) -> dict:

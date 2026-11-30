@@ -9,6 +9,7 @@ import urllib.parse
 from datetime import datetime, timezone
 
 from ..core.errors import AppError
+from .msg_hub import MsgHub
 
 KINDS = ("parent_teacher", "student_teacher")
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -41,15 +42,17 @@ class MessagesMixin:
         """Every conversation this account may see, with the student's name, the last message and whether it is waiting for an answer."""
         c, cfg = self._msg_cloud()
         threads = c.select("threads", "select=id,kind,teacher_id,student_code,last_at&order=last_at.desc&limit=300")
-        out = {"role": cfg["role"], "uid": cfg["uid"], "threads": [], "unread": 0}
+        out = {"role": cfg["role"], "uid": cfg["uid"], "threads": [], "unread": 0, "unread_msgs": 0}
         if not threads:
             return out
         ids = ",".join(t["id"] for t in threads)
         codes = ",".join(_Q(t["student_code"]) for t in {t["student_code"]: t for t in threads}.values())
         students = {s["code"]: s for s in c.select("students", f"select=code,display_name,class_id&code=in.({codes})")}
         last: dict = {}
+        recent: dict[str, list] = {}
         for m in c.select("messages", f"select=id,thread_id,sender_id,sender_role,sender_name,body,hidden,created_at&thread_id=in.({ids})&order=created_at.desc&limit=600"):
             last.setdefault(m["thread_id"], m)
+            recent.setdefault(m["thread_id"], []).append(m)
         read = {r["thread_id"]: r["read_at"] for r in c.select("thread_reads", f"select=thread_id,read_at&thread_id=in.({ids})")}
         names = {}
         if cfg["role"] == "admin":
@@ -59,34 +62,60 @@ class MessagesMixin:
         for th in threads:
             m, s = last.get(th["id"]), students.get(th["student_code"], {})
             mine = th["teacher_id"] == cfg["uid"]
-            unread = bool(mine and m and m["sender_id"] != cfg["uid"] and (th["id"] not in read or _later(m["created_at"], read[th["id"]])))
+            n = sum(1 for x in recent.get(th["id"], []) if mine and x["sender_id"] != cfg["uid"] and (th["id"] not in read or _later(x["created_at"], read[th["id"]])))
+            unread = n > 0
             out["unread"] += unread
+            out["unread_msgs"] += n
             out["threads"].append({"id": th["id"], "kind": th["kind"], "student_code": th["student_code"], "student_name": s.get("display_name") or "", "class_id": s.get("class_id", ""),
                                    "class_name": rooms.get(s.get("class_id", ""), ""), "teacher_name": names.get(th["teacher_id"], ""), "mine": mine,
-                                   "last_at": th["last_at"], "last_body": (m or {}).get("body", ""), "last_role": (m or {}).get("sender_role", ""), "unread": unread})
+                                   "last_at": th["last_at"], "last_body": (m or {}).get("body", ""), "last_role": (m or {}).get("sender_role", ""), "unread": unread, "unread_n": n, "read_at": read.get(th["id"], "")})
         return out
 
-    def msg_threads(self) -> dict:
+    def _hub(self) -> MsgHub:
+        h = getattr(self, "_msg_hub", None)
+        if h is None:
+            h = self._msg_hub = MsgHub(self)
+        return h
+
+    def msg_threads(self, refresh: bool = False) -> dict:
+        """The conversation list from the local copy (instant, also with no internet); `refresh` asks the server right now."""
         cfg = self._cloud_cfg()
-        if not (cfg["url"] and cfg["key"] and cfg["refresh"]) or cfg["role"] not in ("teacher", "admin"):
-            return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0}
+        hub = self._hub()
+        if not (cfg["url"] and cfg["key"] and cfg["refresh"]) or cfg["role"] not in ("teacher", "admin") or not hub.ensure():
+            return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "unread_msgs": 0}
         try:
-            return {"connected": True, **self._msg_load()}
+            if refresh:
+                hub.tick(force=True)
+            p = hub.threads()
         except AppError as e:
-            if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
-                return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "problem": e.code}
-            raise
+            if e.code not in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
+                raise
+            p = hub.payload
+            if p is None:
+                return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "unread_msgs": 0, "problem": e.code}
+        if p is None:
+            return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "unread_msgs": 0, "problem": "cloud_offline"}
+        return {"connected": True, **p, "offline": hub.offline, "age": int(__import__("time").time() - hub.at) if hub.at else None}
 
     def msg_unread(self) -> dict:
-        return {"unread": self.msg_threads()["unread"]}
+        n = self.msg_notices(None)
+        return {"unread": n["unread"], "unread_msgs": n["unread_msgs"], "reports": n["reports"]}
+
+    def msg_notices(self, since) -> dict:
+        """Counts and the new-message notices since a number: asked every few seconds by the window, answered from the local copy."""
+        hub = self._hub()
+        if not hub.ensure():
+            return {"seq": 0, "events": [], "unread": 0, "unread_msgs": 0, "reports": 0, "offline": False, "connected": False}
+        return hub.notices(since)
 
     def msg_thread(self, thread_id: str) -> dict:
-        c, cfg = self._msg_cloud()
+        _c, cfg = self._msg_cloud()
         tid = _uuid(thread_id, "conversation")
-        rows = c.select("messages", f"select=id,sender_id,sender_role,sender_name,body,hidden,created_at&thread_id=eq.{tid}&order=created_at.asc&limit=500")
-        for m in rows:
-            m["mine"] = m["sender_id"] == cfg["uid"]
-        return {"messages": rows}
+        hub = self._hub()
+        hub.ensure()
+        th = next((t for t in (hub.payload or {}).get("threads", []) if t["id"] == tid), None)
+        rows, fresh = hub.thread_rows(tid, bool(th and not th.get("last_body") and hub.at and __import__("time").time() - hub.at < 30))
+        return {"messages": rows, "fresh": fresh, "offline": hub.offline, "read_at": (th or {}).get("read_at", "")}
 
     def msg_send(self, b: dict) -> dict:
         c, cfg = self._msg_cloud()
@@ -96,11 +125,18 @@ class MessagesMixin:
         if len(body) > 1000:
             raise AppError("bad_value", "A message can have 1000 letters at most.", field="body", status=400)
         row = c.insert("messages", {"thread_id": tid, "body": body})
-        return {"message": {**(row[0] if row else {}), "mine": True}}
+        msg = {**(row[0] if row else {}), "mine": True}
+        self._hub().add_sent(tid, msg)
+        return {"message": msg}
+
+    def _msg_send_read(self, tid: str) -> None:
+        c, _cfg = self._msg_cloud()
+        c.upsert("thread_reads", [{"thread_id": tid, "read_at": datetime.now(timezone.utc).isoformat()}], "thread_id,user_id")
 
     def msg_read(self, b: dict) -> dict:
-        c, _cfg = self._msg_cloud()
-        c.upsert("thread_reads", [{"thread_id": _uuid(b.get("thread_id"), "conversation"), "read_at": datetime.now(timezone.utc).isoformat()}], "thread_id,user_id")
+        """Marks a conversation as read here at once; the server is told in the background (and again later if there is no internet)."""
+        self._msg_cloud()
+        self._hub().mark_read(_uuid(b.get("thread_id"), "conversation"))
         return {"ok": True}
 
     def msg_students(self) -> dict:
@@ -117,6 +153,8 @@ class MessagesMixin:
         if not ids:
             return {"classes": []}
         studs = c.select("students", f"select=code,display_name,class_id,grade_id&class_id=in.({','.join(_Q(i) for i in ids)})&order=display_name&limit=1500")
+        seen: set = set()
+        studs = [s for s in studs if not (s["code"] in seen or seen.add(s["code"]))]          # a student is listed once
         return {"classes": [{"class_id": i, "name": rooms.get(i, i), "students": [{"code": s["code"], "name": s["display_name"] or s["code"], "student_login": not str(s["grade_id"]).startswith("kg")} for s in studs if s["class_id"] == i]} for i in ids]}
 
     def msg_start(self, b: dict) -> dict:
@@ -128,6 +166,11 @@ class MessagesMixin:
         if have:
             return {"id": have[0]["id"], "existing": True}
         row = c.insert("threads", {"kind": kind, "teacher_id": cfg["uid"], "student_code": code})
+        try:
+            self._hub().ensure()
+            self._hub().tick(force=True)           # the new conversation is in the local list before the page asks for it
+        except AppError:
+            pass
         return {"id": row[0]["id"], "existing": False}
 
     # ------------------------------------------------------------ the administration: reports and hiding
@@ -155,7 +198,10 @@ class MessagesMixin:
 
     def msg_hide(self, message_id: str, b: dict) -> dict:
         c = self._need_admin()
-        c.update("messages", f"id=eq.{_uuid(message_id, 'message')}", {"hidden": bool(b.get("hidden", True))})
+        mid, hid = _uuid(message_id, "message"), bool(b.get("hidden", True))
+        c.update("messages", f"id=eq.{mid}", {"hidden": hid})
+        for tid in list(self._hub().msgs):
+            self._hub().drop_message(tid, mid, hid)
         return {"ok": True}
 
     def msg_report_done(self, report_id: str, b: dict) -> dict:

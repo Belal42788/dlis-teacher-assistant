@@ -1,6 +1,6 @@
 "use strict";
 // The family portal: sign in, then Home / Study / Talk. One page, no build step.
-import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, getSize, setSize, lastEmail } from "./core.js";
+import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, getSize, setSize, lastEmail, lsWipe } from "./core.js";
 import "./i18n.js";
 import { S, kid, kidName, kidShort, loadAccount, forget, refreshUnread } from "./data.js";
 import { viewHome, viewWeek, viewFiles, viewGrades, viewNews } from "./study.js";
@@ -83,7 +83,7 @@ function newPasswordScreen(access, refresh, expires) {
 }
 
 // ---------------------------------------------------------------- the page after sign in
-function signOut() { store.set(null); forget(); S.kids = []; S.role = ""; S.cur = 0; loginScreen(false); }
+function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; loginScreen(false); }
 function go(tab, sub) { route.tab = tab; if (sub) route.sub[tab] = sub; render(); window.scrollTo(0, 0); }
 
 function topBar() {
@@ -127,7 +127,7 @@ async function render() {
     if (!S.kids.length && S.role === "parent") { clear(body, S.flash ? h("div", { class: "note bad" }, S.flash) : null, addKidBox()); if (route.tab === "account") account(body); return; }
     const ctx = { onLeave, badge: paintBadge };
     if (route.tab === "account") return account(body);
-    if (route.tab === "home") { await refreshUnread(); paintBadge(); await viewHome(body, go); return paintNew(); }
+    if (route.tab === "home") { refreshUnread().then(paintBadge).catch(() => {}); await viewHome(body, go); return paintNew(); }
     const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
     await view(body, ctx); paintNew();
   } catch (e) {
@@ -143,7 +143,14 @@ async function boot() {
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
   route.tab = "home";
   render();
-  clearInterval(poll); poll = setInterval(async () => { if (!store.get() || document.hidden) return; await refreshUnread().catch(() => {}); paintBadge(); paintNew(); }, 20000);
+  clearInterval(poll);
+  const tick = async () => {
+    if (!store.get() || document.hidden) return;
+    const before = S.unread; await refreshUnread().catch(() => {}); paintBadge(); paintNew();
+    if (S.unread > before && route.tab !== "messages") toast(t("newMsgToast"));    // a new message while the site is open (a phone notification needs the Android app, which comes later)
+  };
+  poll = setInterval(tick, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 }
 
 setLang(state.lang); setSize(getSize());

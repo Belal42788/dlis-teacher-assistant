@@ -30,6 +30,7 @@ const ar = {
   // messages
   newMsg: "رسالة جديدة", chooseTeacher: "اختر المدرس", noTeachers: "لسه مفيش مدرسين متسجلين لفصل الطالب.", noThreads: "لسه ما فيش محادثات.", noThreadsText: "اضغط «رسالة جديدة» عشان تكلم أحد المدرسين.",
   talkParent: "محادثة ولي الأمر", talkStudent: "محادثة الطالب", talkParentNote: "ولي الأمر (الأب والأم معًا) مع المدرس", talkStudentNote: "الطالب مع المدرس",
+  offlineCopy: "مفيش نت دلوقتي — بتشوف آخر نسخة اتحفظت. هتتحدث لوحدها.", sending: "جاري الإرسال…", sendFailRetry: "ماتبعتتش — اضغط للمحاولة تاني", newMsgs: "رسايل جديدة", newMsgToast: "وصلتك رسالة جديدة",
   readOnly: "دي محادثة {who}. تقدر تقراها بس.", writeHere: "اكتب رسالتك…", sendBtn: "إرسال", noMsgs: "لسه ما فيش رسائل. ابدأ بالسلام.", back: "رجوع",
   report: "إبلاغ", reportWhy: "سبب البلاغ (اختياري)", reportSend: "إرسال البلاغ", reportDone: "وصل البلاغ للإدارة.", reportAgain: "أنت بلّغت عن الرسالة دي قبل كده.", cancel: "إلغاء",
   watched: "إدارة المدرسة تقدر تراجع المحادثات للحماية. الرسائل نص فقط، وما بتتعدلش بعد الإرسال.", you: "أنت", sendFail: "الرسالة ما اتبعتتش. جرّب تاني.",
@@ -65,6 +66,7 @@ const en = {
   items: { Behavior: "Behavior", Attendance: "Attendance", Classwork: "Classwork", Homework: "Homework", Quiz: "Quiz", "Quiz Score": "Quiz score", Total: "Total" }, total: "Total", itemCol: "Item",
   newMsg: "New message", chooseTeacher: "Choose the teacher", noTeachers: "No teachers are registered for the student's class yet.", noThreads: "No conversations yet.", noThreadsText: "Press “New message” to talk to a teacher.",
   talkParent: "Parent conversation", talkStudent: "Student conversation", talkParentNote: "The parents (father and mother together) with the teacher", talkStudentNote: "The student with the teacher",
+  offlineCopy: "No internet right now — this is the last saved copy. It updates by itself.", sending: "Sending…", sendFailRetry: "Not sent — tap to try again", newMsgs: "New messages", newMsgToast: "You have a new message",
   readOnly: "This is the {who} conversation. You can read it only.", writeHere: "Write your message…", sendBtn: "Send", noMsgs: "No messages yet. Start by saying hello.", back: "Back",
   report: "Report", reportWhy: "Reason (optional)", reportSend: "Send report", reportDone: "The report reached the school office.", reportAgain: "You already reported this message.", cancel: "Cancel",
   watched: "The school office can review conversations for safety. Messages are text only and cannot be edited after sending.", you: "You", sendFail: "The message was not sent. Try again.",

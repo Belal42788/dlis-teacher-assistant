@@ -70,8 +70,27 @@ export class NetErr extends Error {}
 const mem = {};
 export const store = {
   get() { try { return JSON.parse(localStorage.getItem("sess") || "null"); } catch { return mem.sess || null; } },
-  set(v) { mem.sess = v; try { v ? localStorage.setItem("sess", JSON.stringify(v)) : localStorage.removeItem("sess"); } catch { /* private window: kept in memory */ } },
+  set(v) {
+    mem.sess = v;
+    if (v && v.uid) { const o = lsGet("owner"); if (o !== v.uid) { lsWipe(); lsSet("owner", v.uid); } }   // another account on this phone never sees the copy of the previous one
+    try { v ? localStorage.setItem("sess", JSON.stringify(v)) : localStorage.removeItem("sess"); } catch { /* private window: kept in memory */ } },
 };
+// A small copy of the last answers on this phone (per account), so lists and chats show at once and also with no internet. Removed on sign-out.
+const LS = "dlis_c_";
+export const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(LS + k) || "null"); } catch { return null; } };
+export const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch { /* full or blocked: nothing is lost, it just loads again */ } };
+export const lsWipe = () => { try { Object.keys(localStorage).filter((x) => x.startsWith(LS)).forEach((x) => localStorage.removeItem(x)); } catch { /* ignore */ } };
+// Text with links: only http(s) addresses become links (new tab, no opener).
+export function linkify(text) {
+  const out = [];
+  String(text ?? "").split(/(https?:\/\/[^\s<>"']+)/gi).forEach((part, i) => {
+    if (i % 2 === 0) { if (part) out.push(part); return; }
+    const m = part.match(/[.,;:!?)\]\u060C\u061B\u061F]+$/), url = m ? part.slice(0, -m[0].length) : part;
+    out.push(h("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "lnk", dir: "ltr" }, url));
+    if (m) out.push(m[0]);
+  });
+  return out;
+}
 export async function raw(method, path, body, token, extra) {
   if (!CFG.url || !CFG.key) throw new Error("notSet");
   let res;
@@ -88,11 +107,24 @@ export async function auth(path, body) {
   if (j && j.access_token) store.set({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3000) * 1000 - 60000, uid: jwtSub(j.access_token), email: (j.user && j.user.email) || (store.get() || {}).email || "" });
   return j;
 }
+// One refresh at a time. The server gives a NEW refresh token every time the old one is used, so when the site opens with an old access token and several
+// requests ask at once, the second one would use a token that is already spent and the family would be signed out for nothing.
+let refreshing = null;
+async function refreshNow(s) {
+  try { await auth("token?grant_type=refresh_token", { refresh_token: s.refresh }); }
+  catch (e) {
+    if (e instanceof NetErr || !e.status || e.status >= 500 || e.status === 429) throw new NetErr();   // the server is busy or unreachable: stay signed in and try again later
+    const now = store.get();
+    if (now && now.refresh !== s.refresh && Date.now() < now.exp) return now.access;                    // another tab already made a new one
+    store.set(null); throw new Error("signedout");                                                    // only a refused refresh token ends the sign-in
+  }
+  return store.get().access;
+}
 export async function token() {
   const s = store.get(); if (!s) throw new Error("signedout");
   if (Date.now() < s.exp) return s.access;
-  try { await auth("token?grant_type=refresh_token", { refresh_token: s.refresh }); } catch (e) { if (e instanceof NetErr) throw e; store.set(null); throw new Error("signedout"); }
-  return store.get().access;
+  if (!refreshing) refreshing = refreshNow(s).finally(() => { refreshing = null; });
+  return refreshing;
 }
 export const api = async (method, path, body, extra) => raw(method, path, body, await token(), extra);
 export const me = () => store.get() || {};

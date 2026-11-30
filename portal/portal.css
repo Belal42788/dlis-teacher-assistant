@@ -257,3 +257,11 @@ table.tt-week th, table.tt-week td { white-space: normal; vertical-align: middle
 table.tt-week td small { display: block; color: var(--muted); font-size: .72rem; font-weight: 400; }
 table.tt-week td.free { color: #b3bfcb; } table.tt-week th.today, table.tt-week td.today { background: var(--blue-wash); }
 table.tt-week td:first-child { min-width: 4.8rem; }
+
+/* messages: sending state, "new messages" line, links; announcement picture */
+.bubble.pending { opacity: .65; } .bubble.failed { border: 1px solid var(--margin); }
+.newline { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; color: var(--blue-dark, #1f5f86); font-size: .85rem; font-weight: 700; }
+.newline::before, .newline::after { content: ""; flex: 1; border-top: 1px solid currentColor; opacity: .4; }
+.lnk { color: var(--blue-dark, #1f5f86); text-decoration: underline; overflow-wrap: anywhere; }
+.news-img { display: block; max-width: 100%; max-height: 22rem; width: auto; height: auto; object-fit: contain; border-radius: 10px; margin: .3rem 0; background: var(--paper); }
+@media (max-width: 720px) { .talk.open .chat { height: calc(100dvh - 9rem); min-height: 0; } .talk.open .log { max-height: none; min-height: 0; } }

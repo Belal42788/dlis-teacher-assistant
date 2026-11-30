@@ -77,7 +77,7 @@ class TestMessages(unittest.TestCase):
         ROLE["v"] = "teacher"; self.svc.put_cloud({"url": f"http://127.0.0.1:{self.srv.server_port}", "key": "ANON"}); self.svc.cloud_login({"email": "t@x.com", "password": "pw"})
 
     def tearDown(self):
-        self.srv.shutdown(); self.tmp.cleanup()
+        self.svc._hub().stop.set(); self.srv.shutdown(); self.tmp.cleanup()
 
     def test_inbox_unread_and_reading(self):
         d = self.svc.msg_threads()
@@ -86,11 +86,52 @@ class TestMessages(unittest.TestCase):
         self.assertEqual((th["student_name"], th["kind"], th["last_body"], th["unread"]), ("Ali", "parent_teacher", "Hello teacher", True))
         self.assertEqual(self.svc.msg_thread(TH1)["messages"][0]["mine"], False)
         self.svc.msg_read({"thread_id": TH1})
-        self.assertEqual(self.svc.msg_unread(), {"unread": 0})                        # answered or read: no longer waiting
+        self.assertEqual(self.svc.msg_unread(), {"unread": 0, "unread_msgs": 0, "reports": 0})                        # answered or read: no longer waiting
         self.svc.msg_send({"thread_id": TH1, "body": "  Thank you  "})
         sent = [s for s in Fake.seen if s[0] == "POST" and "/messages" in s[1]][0][2]
         self.assertEqual(sent, [{"thread_id": TH1, "body": "Thank you"}])               # trimmed, and nothing else (the server stamps who wrote it)
         self.assertTrue(self.svc.msg_thread(TH1)["messages"][-1]["mine"])
+
+    def test_the_local_copy_notices_new_messages_counts_them_and_works_offline(self):
+        d = self.svc.msg_threads()
+        self.assertEqual((d["unread"], d["unread_msgs"], d["threads"][0]["unread_n"]), (1, 1, 1))
+        hub = self.svc._hub()
+        self.assertEqual(hub.notices(None)["events"], [])                                # what was there at the start is not a "new message"
+        base = hub.seq
+        Fake.db["messages"].append({"id": M2, "thread_id": TH1, "sender_id": "p9", "sender_role": "parent", "sender_name": "", "body": "Second", "hidden": False, "created_at": "2026-11-20T11:00:00Z"})
+        Fake.db["threads"][0]["last_at"] = "2026-11-20T11:00:00Z"
+        hub.tick()
+        n = hub.notices(base)
+        self.assertEqual([(e["kind"], e["title"], e["body"]) for e in n["events"]], [("msg", "Ali", "Second")])
+        self.assertEqual((n["unread"], n["unread_msgs"]), (1, 2))                          # one conversation, two messages waiting
+        self.assertEqual(self.svc.msg_threads()["threads"][0]["unread_n"], 2)
+        self.assertEqual(len(self.svc.msg_thread(TH1)["messages"]), 2)
+        Fake.seen.clear()
+        self.svc.msg_read({"thread_id": TH1})                                              # local at once, the server is told in the background
+        self.assertEqual(self.svc.msg_unread()["unread_msgs"], 0)
+        for _ in range(40):
+            if [s for s in Fake.seen if s[0] == "POST" and "thread_reads" in s[1]]:
+                break
+            threading.Event().wait(0.05)
+        else:
+            self.fail("the server was never told")
+        # no internet: a new run of the program still shows the old messages from the copy on the disk
+        hub.stop.set(); self.srv.shutdown(); self.srv.server_close()
+        again = type(self.svc)(); again.store = self.svc.store
+        d = again.msg_threads()
+        self.assertEqual((d["connected"], len(d["threads"]), d["threads"][0]["last_body"]), (True, 1, "Second"))
+        self.assertEqual([m["body"] for m in again.msg_thread(TH1)["messages"]], ["Hello teacher", "Second"])
+        again._hub().stop.set()
+        self.svc.cloud_logout()
+        self.assertFalse(self.svc._hub()._path().exists())                                 # signing out removes the copy
+
+    def test_an_empty_conversation_does_not_wait_for_the_server(self):
+        made = self.svc.msg_start({"student_code": "s1", "kind": "student_teacher"})
+        Fake.db["threads"][-1]["last_at"] = "2026-11-24T10:00:00Z"
+        Fake.seen.clear()
+        r = self.svc.msg_thread(made["id"])
+        self.assertEqual((r["messages"], r["fresh"]), ([], True))
+        self.assertFalse([s for s in Fake.seen if "/messages" in s[1] and made["id"] in s[1]])   # nothing asked: there is nothing to load
 
     def test_send_is_checked_before_it_leaves(self):
         for bad in ({"thread_id": TH1, "body": "   "}, {"thread_id": TH1, "body": "x" * 1001}, {"thread_id": "not-an-id", "body": "hi"}, {"thread_id": "1; drop", "body": "hi"}):
@@ -133,7 +174,7 @@ class TestMessages(unittest.TestCase):
 
     def test_signed_out_gets_an_empty_inbox(self):
         self.svc.cloud_logout()
-        self.assertEqual(self.svc.msg_threads(), {"connected": False, "role": "", "threads": [], "unread": 0})
+        self.assertEqual(self.svc.msg_threads(), {"connected": False, "role": "", "threads": [], "unread": 0, "unread_msgs": 0})
         with self.assertRaises(AppError):
             self.svc.msg_send({"thread_id": TH1, "body": "hi"})
 

@@ -470,6 +470,9 @@ def _run_app_window(server, args) -> int:
         def close(self):
             close_clicked()
 
+        def notify(self, title="", text=""):
+            threading.Thread(target=_notify, args=(title, text), daemon=True).start()
+
         def reminder_stop(self):
             ring_stop.set()
 
@@ -485,6 +488,20 @@ def _run_app_window(server, args) -> int:
                     state["tray"].notify(str(text)[:200], paths.APP_NAME)
                 except Exception:
                     pass
+
+    # (the method above is `reminder_alert`; this one is for a new message)
+    def _notify(title, text):
+        """A balloon from the notification area, also when the window is behind another or minimised. With no tray running yet, one is shown for a few seconds."""
+        try:
+            started = False
+            if not state["tray"] and svc.background_support["tray"]:
+                start_tray(); started = True; time.sleep(1.5)
+            if state["tray"]:
+                state["tray"].notify(str(text)[:200], str(title)[:60] or paths.APP_NAME)
+            if started and not svc.get_background().get("keep_running"):
+                threading.Timer(10, lambda: None if svc.get_background().get("keep_running") else stop_tray()).start()
+        except Exception:
+            pass
 
     # what this computer can do in the background
     svc.background_support = {"tray": _tray_available(), "autostart": sys.platform == "win32" and bool(getattr(sys, "frozen", False))}

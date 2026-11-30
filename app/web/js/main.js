@@ -85,12 +85,11 @@ async function boot(forceWizardStep) {
   showProblems(state.boot.problems || []);
   if (state.boot.upgraded_from) { const n = h("div", { class: "notice", role: "status" }, icon("info"), h("div", { class: "grow" }, t("upgraded_note")), h("button", { class: "btn small", onClick: () => n.remove() }, t("ok"))); document.body.append(n); }
   api.get("/api/cloud").then((c) => {
-    document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(c.signed_in && c.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
+    paintNet(c);
     if (c.signed_in && c.role) watchUnread();
     const today = new Date().toISOString().slice(0, 10);
     if (c.signed_in && (c.role === "teacher" || c.role === "admin") && localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); api.post("/api/status/push", {}).catch(() => {}); }
-    const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
-    el.textContent = c.signed_in ? `● ${t("net_online")}` : `○ ${t("net_offline")}`; el.classList.toggle("on", !!c.signed_in); }).catch(() => {});
+  }).catch(() => {});
   startReminders();
   checkForUpdate();
   if ((state.boot.whats_new || []).length) showWhatsNew(state.boot.whats_new);
@@ -189,14 +188,40 @@ function setGroup(g) {
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.group === g)));
   document.querySelectorAll(".sub a").forEach((a) => a.classList.toggle("off", a.dataset.group !== g));
 }
-// The little number on «الرسائل»: unread conversations. The page itself reports changes straight away; this checks in the background.
-const setUnread = (n) => document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 9 ? "9+" : String(n || ""); el.hidden = !n; });
+// The little number on «الرسائل»: unread MESSAGES (not conversations). The page itself reports changes straight away; the background check below keeps it up to date.
+const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ms-unread", (e) => setUnread(e.detail));
-let unreadTimer = null;
+let unreadTimer = null, noticeSeq = null;
+// Asks the program's own copy of the messages every few seconds (no waiting for the school server: a worker inside the program does that).
+// New messages and reports ring the notification area, show a message inside the program, and raise the numbers on the tab and on «اليوم».
 function watchUnread() {
   if (unreadTimer) return;
-  const check = () => api.get("/api/messages/unread").then((d) => setUnread(d.unread || 0)).catch(() => {});
-  check(); unreadTimer = setInterval(check, 45000);
+  const check = () => api.get("/api/messages/notices" + (noticeSeq === null ? "" : `?since=${noticeSeq}`)).then((d) => {
+    setUnread(d.unread_msgs || 0);
+    document.dispatchEvent(new CustomEvent("ms-unread", { detail: d.unread_msgs || 0 }));
+    const first = noticeSeq === null; noticeSeq = d.seq;
+    if (!first) (d.events || []).forEach(announce);
+    const rb = document.querySelector("[data-reports-dot]"); if (rb) { rb.textContent = d.reports || ""; rb.hidden = !d.reports; }
+  }).catch(() => {});
+  check(); unreadTimer = setInterval(check, 4000);
+}
+function announce(ev) {
+  const title = ev.kind === "report" ? t("ms_notice_report") : `${t("ms_notice_title")} — ${ev.title}`;
+  const reading = ev.kind === "msg" && location.hash.startsWith("#/messages") && document.hasFocus() && window.__openThread === ev.thread_id;   // already looking at that conversation
+  if (!reading) {
+    toast(ev.body ? `${title}: ${ev.body}` : title);
+    try { window.pywebview?.api?.notify?.(title, ev.body || ""); } catch { /* a browser window has no notification area */ }
+  }
+}
+let lastNet = null;
+window.addEventListener("dlis-net", (e) => paintNet(e.detail));
+// Paints the "connected to school server" chip and the admin-only nav links; re-run after every shell redraw.
+function paintNet(c) {
+  if (c) lastNet = c;
+  const n = lastNet; if (!n) return;
+  document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
+  const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
+  el.textContent = n.signed_in ? `● ${t("net_online")}` : `○ ${t("net_offline")}`; el.classList.toggle("on", !!n.signed_in);
 }
 function drawShell() {
   const s = state.settings;
@@ -368,7 +393,8 @@ async function reloadApp(full) {
   if (full) return boot();
   state.boot = await api.get("/api/bootstrap");
   state.settings = state.boot.settings;
-  drawShell(); route();
+  drawShell(); paintNet(); route();
+  api.get("/api/cloud").then(paintNet).catch(() => {});
 }
 
 // Lets the launcher know the window is still open (so closing the browser tab quits the app).

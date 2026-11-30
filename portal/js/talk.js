@@ -1,7 +1,7 @@
 "use strict";
 // Messages: the conversations of the child (parents' talk and the student's talk), a chat with fast refresh, new message, and the report button.
-import { h, clear, icon, t, api, me, fmtWhen, errText, toast } from "./core.js";
-import { S, kid, kidName, teachers, threadsFor, markRead, MY_KIND } from "./data.js";
+import { h, clear, icon, t, api, me, fmtWhen, errText, toast, linkify, lsGet, lsSet, NetErr } from "./core.js";
+import { S, kid, kidName, teachers, teachersCopy, threadsFor, threadsCopy, markRead, MY_KIND } from "./data.js";
 
 const kindLabel = (k) => (k === "parent_teacher" ? t("talkParent") : t("talkStudent"));
 const kindNote = (k) => (k === "parent_teacher" ? t("talkParentNote") : t("talkStudentNote"));
@@ -10,12 +10,18 @@ const initial = (s) => ([...(s || "?")][0] || "?").toUpperCase();
 
 export async function viewMessages(box, ctx) {
   const k = kid();
-  let data = await threadsFor(k), team = await teachers(k), sel = null, picking = false;
+  // What was seen last time shows at once (also with no internet); the fresh answer replaces it a moment later.
+  let data = threadsCopy(k) || { threads: [], last: {}, unread: {}, unreadN: {}, readAt: {}, count: 0, wait: true }, team = teachersCopy(k) || [], sel = null, picking = false, offline = false;
   const teacherOf = (th) => team.find((x) => x.id === th.teacher_id) || { id: th.teacher_id, name: "", subjects: [] };
   const teacherName = (th) => teacherOf(th).name || (data.last[th.id] && data.last[th.id].sender_role === "teacher" && data.last[th.id].sender_name) || t("teacher");
   const root = h("div", { class: "talk" }), side = h("div", { class: "threads card" }), pane = h("div", { class: "chat", style: "display:none" });
   root.append(side, pane); clear(box, root);
 
+  const fresh = async () => {
+    try { const [d, tm] = await Promise.all([threadsFor(k), teachers(k)]); data = d; team = tm; offline = false; S.unread = d.count; ctx.badge(); }
+    catch (e) { if (!(e instanceof NetErr)) { data.wait = false; drawSide(); throw e; } offline = true; data.wait = false; }
+    drawSide();
+  };
   const drawSide = () => {
     root.classList.toggle("open", !!sel || picking);
     clear(side, h("div", { class: "head" }, h("h2", {}, icon("talk"), t("messages")), h("span", { class: "grow" }), h("button", { class: "btn primary small", onclick: () => { picking = true; sel = null; drawSide(); drawPane(); } }, icon("plus"), t("newMsg"))),
@@ -23,8 +29,9 @@ export async function viewMessages(box, ctx) {
         const last = data.last[th.id], un = data.unread[th.id];
         return h("button", { class: "thread" + (un ? " unread" : ""), "aria-current": sel === th.id ? "true" : "false", onclick: () => { sel = th.id; picking = false; drawSide(); drawPane(); } },
           h("span", { class: "avatar" }, initial(teacherName(th))), h("span", { class: "tx" }, h("b", {}, teacherName(th), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, th.kind === "parent_teacher" ? t("parent") : t("student"))),
-            h("small", {}, last ? last.body : "—")), un ? h("span", { class: "dot" }, "•") : null);
-      }) : h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noThreads")), h("span", {}, t("noThreadsText"))));
+            h("small", {}, last ? last.body : "—")), un ? h("span", { class: "dot", title: `${data.unreadN[th.id]}` }, data.unreadN[th.id] > 99 ? "99+" : String(data.unreadN[th.id] || 1)) : null);
+      }) : data.wait ? h("div", { class: "empty" }, t("loading")) : h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noThreads")), h("span", {}, t("noThreadsText"))));
+    if (offline) side.insertBefore(h("div", { class: "note lock-note" }, icon("info"), t("offlineCopy")), side.children[1] || null);
   };
 
   const drawPick = () => {
@@ -53,10 +60,10 @@ export async function viewMessages(box, ctx) {
     const bubble = (m) => {
       const own = m.sender_id === me().uid, rn = roleName(m.sender_role), nm = m.sender_role === "teacher" || m.sender_role === "admin" ? (m.sender_name || tn) : "";
       const rep = h("div", { class: "report-box", hidden: true });
-      const b = h("div", { class: "bubble" + (own ? " mine" : "") },
+      const b = h("div", { class: "bubble" + (own ? " mine" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") },
         h("div", { class: "who" }, h("span", { class: "r " + (m.sender_role || "") }, rn || "—"), own ? t("you") : nm),
-        h("p", {}, m.body),
-        h("div", { class: "meta" }, h("span", {}, fmtWhen(m.created_at)), own ? null : h("button", { onclick: () => { rep.hidden = !rep.hidden; } }, icon("flag"), t("report"))), rep);
+        h("p", {}, ...linkify(m.body)),
+        h("div", { class: "meta" }, m.failed ? h("button", { onclick: () => retry(m) }, t("sendFailRetry")) : h("span", {}, m.pending ? t("sending") : fmtWhen(m.created_at)), own || m.pending || m.failed ? null : h("button", { onclick: () => { rep.hidden = !rep.hidden; } }, icon("flag"), t("report"))), rep);
       const why = h("input", { type: "text", maxlength: "200", placeholder: t("reportWhy") });
       rep.append(why, h("button", { class: "btn small", onclick: async () => {
         try { await api("POST", "/rest/v1/message_reports", { message_id: m.id, reason: why.value.trim() }); toast(t("reportDone")); rep.hidden = true; }
@@ -64,24 +71,41 @@ export async function viewMessages(box, ctx) {
       } }, t("reportSend")), h("button", { class: "btn ghost small", onclick: () => { rep.hidden = true; } }, t("cancel")));
       return b;
     };
-    let last = "";
+    let last = "", all = lsGet("tm_" + th.id) || [], newFrom = null, tmpN = 0;
+    const readAt = Date.parse(data.readAt && data.readAt[th.id]) || 0, hadUnread = !!(data.unreadN && data.unreadN[th.id]), nodes = new Map();
+    const emptyBox = () => h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noMsgs")));
+    const remember = () => lsSet("tm_" + th.id, all.slice(-60));
     const add = (rows) => {
       const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80, fresh = rows.filter((m) => !seen.has(m.id));
       if (!fresh.length) return false;
-      if (!seen.size) log.replaceChildren();
-      fresh.forEach((m) => { seen.add(m.id); log.append(bubble(m)); last = m.created_at; });
-      if (near || fresh.some((m) => m.sender_id === me().uid) || fresh.length === rows.length) log.scrollTop = log.scrollHeight;
+      if (!seen.size) {
+        log.replaceChildren();
+        if (hadUnread && newFrom === null) { const f = fresh.find((m) => m.sender_id !== me().uid && Date.parse(m.created_at) > readAt); if (f) newFrom = f.id; }   // the line «new messages» goes above the first unread one
+      }
+      fresh.forEach((m) => {
+        seen.add(m.id); all.push(m); last = m.created_at;
+        if (m.id === newFrom) log.append(h("div", { class: "newline", role: "separator" }, h("span", {}, t("newMsgs"))));
+        log.append(bubble(m));
+      });
+      if (near || fresh.some((m) => m.sender_id === me().uid) || fresh.length === rows.length) { const mark = log.querySelector(".newline"); log.scrollTop = mark && fresh.length === rows.length ? Math.max(0, mark.offsetTop - 10) : log.scrollHeight; }
       return fresh.some((m) => m.sender_id !== me().uid);
     };
     const text = h("textarea", { rows: "1", maxlength: "1000", placeholder: t("writeHere"), "aria-label": t("writeHere") });
-    const send = async () => {
-      const body = text.value.trim(); if (!body) return;
-      text.disabled = true;
-      try { const r = await api("POST", "/rest/v1/messages", { thread_id: th.id, body }, { Prefer: "return=representation" }); text.value = ""; add(r); data = await threadsFor(k); drawSide(); }
-      catch (e) { toast(e instanceof Error && e.status ? t("sendFail") : errText(e), true); }
-      text.disabled = false; text.focus();
+    // The message shows at once; a failed one stays with «try again» (nothing is lost, nothing waits for the server).
+    const showTmp = (tmp) => { const n = bubble(tmp), old = nodes.get(tmp.id); old ? old.replaceWith(n) : log.append(n); nodes.set(tmp.id, n); log.scrollTop = log.scrollHeight; };
+    const post = async (tmp) => {
+      try {
+        const r = await api("POST", "/rest/v1/messages", { thread_id: th.id, body: tmp.body }, { Prefer: "return=representation" });
+        nodes.get(tmp.id)?.remove(); nodes.delete(tmp.id); add(r); remember();
+        threadsFor(k).then((d) => { data = d; drawSide(); }).catch(() => {});
+      } catch (e) { tmp.pending = false; tmp.failed = true; showTmp(tmp); toast(e instanceof Error && e.status ? t("sendFail") : errText(e), true); }
     };
+    const sendBody = (body) => { if (!seen.size && !nodes.size) log.replaceChildren(); const tmp = { id: "tmp" + (++tmpN), sender_id: me().uid, sender_role: S.role, body, created_at: new Date().toISOString(), pending: true }; showTmp(tmp); post(tmp); };
+    const retry = (m) => { nodes.get(m.id)?.remove(); nodes.delete(m.id); sendBody(m.body); };
+    const send = () => { const body = text.value.trim(); if (!body) return; text.value = ""; sendBody(body); text.focus(); };
     text.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); send(); } });
+    // the keyboard must not cover the box: when it opens, the box is brought into view
+    text.addEventListener("focus", () => setTimeout(() => { try { text.scrollIntoView({ block: "end" }); } catch { /* old browser */ } log.scrollTop = log.scrollHeight; }, 320));
     clear(pane,
       h("div", { class: "chat-head" }, h("button", { class: "btn ghost small only-phone", "aria-label": t("back"), onclick: () => { sel = null; drawSide(); drawPane(); } }, icon("back")), h("span", { class: "avatar" }, initial(tn)),
         h("div", { class: "tx" }, h("b", {}, tn), h("small", {}, teacherOf(th).subjects.join("، "))), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
@@ -89,16 +113,18 @@ export async function viewMessages(box, ctx) {
       log,
       mine ? h("div", { class: "compose" }, text, h("button", { class: "btn primary", onclick: send }, icon("send"), t("sendBtn"))) : h("div", { class: "note lock-note" }, icon("lock"), t("readOnly").replace("{who}", who)),
       h("div", { class: "foot-note" }, icon("info"), t("watched")));
-    log.append(h("div", { class: "empty" }, t("loading")));
+    if (all.length) add(all.splice(0)); else log.append(data.last[th.id] ? h("div", { class: "empty" }, t("loading")) : emptyBox());   // the copy shows at once; an empty conversation has nothing to load
     let busy = false;
     const pull = async (first) => {
       if (busy) return; busy = true;
       try {
-        const rows = await api("GET", `/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&thread_id=eq.${th.id}${last ? "&created_at=gt." + encodeURIComponent(last) : ""}&order=created_at.asc&limit=300`);
-        if (first && !rows.length) log.replaceChildren(h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noMsgs"))));
-        const incoming = add(rows);
-        if (first || incoming) { await markRead(th.id).catch(() => {}); data.unread[th.id] = false; data.count = Object.values(data.unread).filter(Boolean).length; S.unread = Math.max(0, data.count); ctx.badge(); drawSide(); }
-      } catch (e) { if (first) log.replaceChildren(h("div", { class: "note bad" }, errText(e))); }
+        // the first time: everything (newest 300), so a message the administration hid is gone from the copy too; afterwards only the newer ones
+        let rows = await api("GET", `/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&thread_id=eq.${th.id}${!first && last ? "&created_at=gt." + encodeURIComponent(last) : ""}&order=created_at.${first ? "desc" : "asc"}&limit=300`);
+        if (first) { rows = rows.reverse(); const ids = new Set(rows.map((m) => m.id)); if ([...seen].some((id) => !ids.has(id))) { seen.clear(); all.length = 0; last = ""; log.replaceChildren(); } }
+        if (first && !rows.length && !seen.size) log.replaceChildren(emptyBox());
+        const incoming = add(rows); remember();
+        if (data.unread[th.id] || incoming) { markRead(th.id).catch(() => {}); data.unread[th.id] = false; data.unreadN[th.id] = 0; data.count = Object.values(data.unreadN).reduce((a, n) => a + n, 0); S.unread = Math.max(0, data.count); ctx.badge(); drawSide(); }
+      } catch (e) { if (first && !seen.size) log.replaceChildren(e instanceof NetErr ? h("div", { class: "note lock-note" }, icon("info"), t("offlineCopy")) : h("div", { class: "note bad" }, errText(e))); }
       busy = false;
     };
     pull(true);
@@ -108,8 +134,9 @@ export async function viewMessages(box, ctx) {
   };
 
   drawSide(); drawPane();
-  // the list itself refreshes now and then (new conversations, previews, the unread dots)
-  const every = setInterval(async () => { try { const fresh = await threadsFor(k); data = fresh; S.unread = fresh.count; ctx.badge(); drawSide(); } catch { /* try again next time */ } }, 12000);
+  fresh().catch(() => {});
+  // the list itself refreshes now and then (new conversations, previews, the unread numbers)
+  const every = setInterval(async () => { try { const d = await threadsFor(k); data = d; offline = false; S.unread = d.count; ctx.badge(); drawSide(); } catch { offline = true; drawSide(); } }, 10000);
   ctx.onLeave(() => clearInterval(every));
 
 }

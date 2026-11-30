@@ -43,7 +43,7 @@ Feature files (each is a mixin of `Service`):
 | Mixin | File | Lines |
 |---|---|---|
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 109 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 210 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 215 |
 | `BellMixin` | `app/server/bell_service.py` | 97 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
 | `HealthMixin` | `app/server/health_service.py` | 61 |
@@ -57,8 +57,8 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 594 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 490 |
-| `MessagesMixin` | `app/server/messages_service.py` | 168 |
+| `CloudMixin` | `app/server/cloud_service.py` | 492 |
+| `MessagesMixin` | `app/server/messages_service.py` | 214 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 418 |
@@ -205,6 +205,8 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/announcements/([0-9a-f-]{36})/delete` | `delete_announcement` |
 | GET | `/api/messages` | `msg_threads` |
 | GET | `/api/messages/unread` | `msg_unread` |
+| GET | `/api/messages/notices` | `msg_notices` |
+| POST | `/api/messages/refresh` | `msg_threads` |
 | GET | `/api/messages/students` | `msg_students` |
 | GET | `/api/messages/reports` | `msg_reports` |
 | POST | `/api/messages/start` | `msg_start` |
@@ -259,6 +261,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/students/parse` | `parse_students` |
 | GET | `/api/timetable` | `get_timetable` |
 | GET | `/api/timetable/from-school` | `timetable_from_school` |
+| POST | `/api/timetable/from-school-preview` | `timetable_from_school` |
 | POST | `/api/timetable/from-school` | `timetable_from_school` |
 | PUT | `/api/timetable` | `put_timetable` |
 | GET | `/api/bell` | `get_bell` |

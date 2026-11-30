@@ -1,6 +1,6 @@
 "use strict";
 // What the portal reads from the school server, with a short cache so switching tabs does not ask again.
-import { api, me, NetErr, state } from "./core.js";
+import { api, me, NetErr, state, lsGet, lsSet } from "./core.js";
 
 export const S = { role: "", kids: [], cur: 0, unread: 0, flash: "" };
 export const kid = () => S.kids[S.cur];
@@ -32,6 +32,7 @@ export async function loadAccount() {
   const links = await api("GET", S.role === "student" ? "/rest/v1/student_accounts?select=student_code" : "/rest/v1/parent_students?select=student_code");
   S.kids = links.length ? await api("GET", "/rest/v1/students?select=*&code=in.(" + links.map((l) => q(l.student_code)).join(",") + ")") : [];
   S.cur = Math.min(S.cur, Math.max(0, S.kids.length - 1));
+  S.unread = +lsGet("unread") || 0;       // the number on the Messages tab is there from the first second; the real one follows
 }
 
 const cls = (k) => q(k.class_id);
@@ -44,11 +45,12 @@ export const classTimetable = (k) => cached("tt" + k.code, async () => {
   catch (e) { if (e.status === 404) return []; throw e; }
 }, 120000);
 export const news = () => cached("news", () => api("GET", "/rest/v1/announcements?select=title,body,starts_on,image_path,created_at&order=starts_on.desc,created_at.desc&limit=40"));
+export const teachersCopy = (k) => lsGet("tch_" + k.code);
 export const teachers = (k) => cached("teachers" + k.code, async () => {
   const rows = await api("GET", `/rest/v1/teacher_classes?select=teacher_id,subject,teacher_name&class_id=eq.${cls(k)}`);
   const by = new Map();
   rows.forEach((r) => { const x = by.get(r.teacher_id) || by.set(r.teacher_id, { id: r.teacher_id, name: "", subjects: [] }).get(r.teacher_id); if (r.teacher_name) x.name = r.teacher_name; if (r.subject && !x.subjects.includes(r.subject)) x.subjects.push(r.subject); });
-  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const list = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); lsSet("tch_" + k.code, list); return list;
 }, 120000);
 
 // the weeks that have anything in them: key "term|week" -> { tri, wk, files, plans }, newest first
@@ -62,22 +64,29 @@ export function weekIndex(files, planRows) {
 
 // ---------------------------------------------------------------- conversations
 export const MY_KIND = () => (S.role === "student" ? "student_teacher" : "parent_teacher");
+const emptyThreads = () => ({ threads: [], last: {}, unread: {}, unreadN: {}, readAt: {}, count: 0 });
+export const threadsCopy = (k) => lsGet("thr_" + k.code);
 export async function threadsFor(k) {
   const threads = await api("GET", `/rest/v1/threads?select=id,kind,teacher_id,last_at&student_code=eq.${q(k.code)}&order=last_at.desc`);
-  const out = { threads, last: {}, unread: {}, count: 0 };
-  if (!threads.length) return out;
+  const out = { ...emptyThreads(), threads };
+  if (!threads.length) { lsSet("thr_" + k.code, out); return out; }
   const ids = threads.map((x) => x.id).join(",");
   const [reads, msgs] = await Promise.all([
     api("GET", `/rest/v1/thread_reads?select=thread_id,read_at&thread_id=in.(${ids})`),
-    api("GET", `/rest/v1/messages?select=id,thread_id,sender_id,sender_role,sender_name,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=80`)]);
-  const read = Object.fromEntries(reads.map((r) => [r.thread_id, r.read_at]));
-  msgs.forEach((m) => { if (!out.last[m.thread_id]) out.last[m.thread_id] = m; });
-  threads.forEach((th) => { const m = out.last[th.id]; out.unread[th.id] = !!m && m.sender_id !== me().uid && (!read[th.id] || new Date(read[th.id]) < new Date(m.created_at)); if (out.unread[th.id]) out.count++; });
+    api("GET", `/rest/v1/messages?select=id,thread_id,sender_id,sender_role,sender_name,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=120`)]);
+  out.readAt = Object.fromEntries(reads.map((r) => [r.thread_id, r.read_at]));
+  const uid = me().uid;
+  msgs.forEach((m) => {
+    if (!out.last[m.thread_id]) out.last[m.thread_id] = m;
+    if (m.sender_id !== uid && (!out.readAt[m.thread_id] || new Date(out.readAt[m.thread_id]) < new Date(m.created_at))) out.unreadN[m.thread_id] = (out.unreadN[m.thread_id] || 0) + 1;   // messages, not conversations
+  });
+  threads.forEach((th) => { out.unread[th.id] = !!out.unreadN[th.id]; out.count += out.unreadN[th.id] || 0; });
+  lsSet("thr_" + k.code, out);
   return out;
 }
 export async function refreshUnread() {
   if (!S.kids.length) { S.unread = 0; return 0; }
-  try { let n = 0; for (const k of S.kids) n += (await threadsFor(k)).count; S.unread = n; } catch (e) { if (!(e instanceof NetErr)) throw e; }
+  try { const all = await Promise.all(S.kids.map((k) => threadsFor(k))); const n = all.reduce((a, d) => a + d.count, 0); S.unread = n; lsSet("unread", n); } catch (e) { if (!(e instanceof NetErr)) throw e; }
   return S.unread;
 }
 export const markRead = (threadId) => api("POST", "/rest/v1/thread_reads?on_conflict=thread_id,user_id", { thread_id: threadId, read_at: new Date().toISOString() }, { Prefer: "resolution=merge-duplicates,return=minimal" });

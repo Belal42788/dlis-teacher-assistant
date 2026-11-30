@@ -70,6 +70,7 @@ export function cloudPanel() {
   }
   async function draw() {
     const c = await api.get("/api/cloud");
+    window.dispatchEvent(new CustomEvent("dlis-net", { detail: c }));   // keeps the top chip in step
     const email = h("input", { type: "email", dir: "ltr", value: c.email, required: true, "data-label": t("cl_email") });
     const pass = h("input", { type: "password", dir: "ltr", required: true, "data-label": t("cl_pass") });
     const code = h("input", { type: "text", dir: "ltr", placeholder: "DLIS-…", required: true, "data-label": t("cl_code") });

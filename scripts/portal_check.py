@@ -25,6 +25,7 @@ DB = {
     "messages": [{"id": "m1", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "Ali did well today", "created_at": "2026-11-20T10:00:00Z"}],
     "thread_reads": [],
 }
+ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 seen = []
 UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
 
@@ -51,6 +52,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
         self._send(rows)
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("POST", self.path, body))
+        if ROT["on"] and "grant_type=refresh_token" in self.path:
+            if body.get("refresh_token") not in ROT["valid"]: return self._send({"error_code": "refresh_token_already_used", "msg": "spent"}, 400)
+            ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
+            return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": f"RT{ROT['n']}", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/auth/v1/signup" in self.path or "grant_type" in self.path: return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": "RT", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/rpc/claim_student" in self.path: return self._send("!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
         if "/storage/v1/object/sign/" in self.path: return self._send({"signedURL": "/object/sign/files/x?token=1"})
@@ -110,8 +115,10 @@ with sync_playwright() as p:
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
     assert "ولي الأمر" in pg.inner_text(".bubble.mine .who"), "my message must say parent"
     assert any(s[0] == "POST" and "/messages" in s[1] and s[2] == {"thread_id": "th1", "body": "Thank you, teacher"} for s in seen), "message not sent"
-    DB["messages"].append({"id": "m9", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "See you tomorrow", "created_at": "2026-11-24T09:10:00Z"})
+    DB["messages"].append({"id": "m9", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "See you tomorrow https://example.com/page.", "created_at": "2026-11-24T09:10:00Z"})
     pg.wait_for_selector("text=See you tomorrow", timeout=6000)                                     # the chat refreshes by itself
+    assert pg.get_attribute(".bubble a.lnk", "href") == "https://example.com/page" and pg.get_attribute(".bubble a.lnk", "rel") == "noopener noreferrer", "a link in a message is a safe link (and the full stop stays outside it)"
+    assert "dlis_c_tm_th1" in pg.evaluate("Object.keys(localStorage).join()"), "the conversation is kept on the phone for the next time"
     pg.click(".bubble:not(.mine) .meta button >> nth=0"); pg.fill(".report-box input >> visible=true", "rude"); pg.click("text=إرسال البلاغ")
     pg.wait_for_selector("text=وصل البلاغ للإدارة"); assert any(s[0] == "POST" and "message_reports" in s[1] for s in seen)
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=Ms Mona"); shot(pg, "07-new-message")
@@ -161,6 +168,22 @@ with sync_playwright() as p:
     assert any(x[0] == "PUT" and x[2] == {"password": "longenough1"} for x in seen), "the new password was not sent"
     pg.goto(f"http://127.0.0.1:{site.server_port}/index.html#error=access_denied&error_code=otp_expired"); pg.reload(); pg.wait_for_selector("text=رابط الاستعادة انتهى")
     assert not errs, errs; pg.context.close()
+    # ------------------------------------------------ opening the site with an old access token: ONE refresh, and the family stays signed in
+    ROLE["v"] = "parent"; ROT.update(on=True, valid={"RT-old"}, n=0); seen.clear(); pg, errs = fresh(b, 390)
+    pg.evaluate("""localStorage.setItem('sess', JSON.stringify({access: 'x', refresh: 'RT-old', exp: 1, uid: 'u-parent', email: 'p@x.com'}))""")
+    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن", timeout=8000)
+    refreshes = [x for x in seen if x[0] == "POST" and "grant_type=refresh_token" in x[1]]
+    assert len(refreshes) == 1, f"the many requests of one opening must share one refresh, not {len(refreshes)}"
+    assert "RT1" in pg.evaluate("localStorage.getItem('sess')"), "the new refresh token must be kept"
+    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن")                                            # and still signed in the next time
+    # a phone that wakes up: the timers of the open site fire together, the access token has run out, and each of them wants a refresh at the same moment
+    seen.clear()
+    r = pg.evaluate("""async () => { const m = await import('/js/core.js'); const s = m.store.get(); m.store.set({...s, exp: 1});
+        try { await Promise.all([1, 2, 3, 4].map(() => m.api('GET', '/rest/v1/profiles?select=role&limit=1'))); return 'ok'; } catch (e) { return 'failed: ' + e.message; } }""")
+    assert r == "ok", r
+    assert len([x for x in seen if x[0] == "POST" and "grant_type=refresh_token" in x[1]]) == 1, "four requests at once must share ONE refresh"
+    assert pg.evaluate("!!localStorage.getItem('sess')"), "the family must still be signed in"
+    ROT["on"] = False; assert not errs, errs; pg.context.close()
     # ------------------------------------------------ a teacher account is turned away
     ROLE["v"] = "teacher"; pg, errs = fresh(b, 1280); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=حساب مدرس")
     # ------------------------------------------------ wrong codes: told plainly, and a locked account is told to ask the school

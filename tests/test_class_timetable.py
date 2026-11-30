@@ -128,6 +128,13 @@ class TestClassTimetable(helpers.AiCase):
         self.assertEqual({r["id"] for r in self.svc.get_structure()["rooms"]} >= {"g1-a", "g2-a"}, True)
         self.fake.t["profiles"][0]["full_name"] = "Hoda"                                 # «Hoda» is not «Hoda Art»
         self.assertEqual(self.svc.timetable_from_school()["lessons"], 0)
+        self.fake.t["profiles"][0]["full_name"] = "Bilal Abdelnasser"                    # the sheet says «Belal»: nothing matches, so the closest names are offered
+        self.fake.t["class_timetable"].append(row("g3-b", "Wednesday", "2", "Math", "Belal"))
+        r = self.svc.timetable_from_school()
+        self.assertEqual((r["lessons"], r["candidates"][0]), (0, "Belal"))
+        r = self.svc.timetable_from_school(False, "Belal")                               # the teacher picks their own spelling
+        self.assertEqual((r["lessons"], r["matched"], r["classes"]), (1, ["Belal"], ["g3-b"]))
+        self.assertEqual(self.svc.timetable_from_school(False, "Nobody")["lessons"], 0)  # a name that is not in the sheet is ignored
         self.login("parent")
         with self.assertRaises(AppError) as c:
             self.svc.timetable_from_school()

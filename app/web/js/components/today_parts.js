@@ -1,6 +1,7 @@
 import { h, icon } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
+import { state } from "../state.js";
 import { fmtShort, fmtDay, triName, localName, fmt12 } from "../labels.js";
 
 // Pieces of the Today page that do not depend on which day is shown.
@@ -43,8 +44,17 @@ export function weekBadge(pos) {
   return h("span", { class: "week-badge quiet" }, t("year_finished"));
 }
 
+// «You have N new messages»: lives on the page and follows the counter that the background check keeps up to date.
+function msgBanner() {
+  const el = h("a", { class: "banner info ms-today", href: "#/messages", hidden: true });
+  const paint = (n) => { el.hidden = !n; if (n) el.replaceChildren(icon("mail"), h("b", {}, t("ms_today_new", { n })), h("span", { class: "grow" }), h("span", { class: "ms-today-go" }, t("ms_today_open"))); };
+  const on = (e) => { if (!el.isConnected) return document.removeEventListener("ms-unread", on); paint(e.detail); };
+  document.addEventListener("ms-unread", on); paint(state.msgUnread || 0);
+  return el;
+}
+
 export function notices(d, structure) {
-  const out = [];
+  const out = [msgBanner()];
   if (d.holiday) out.push(h("div", { class: "banner holiday" }, icon("calendar"), h("div", {}, h("b", {}, localName(d.holiday.name) || t("holiday")), h("div", {}, d.holiday.end && d.holiday.end !== d.holiday.start ? `${fmtDay(d.holiday.start)} → ${fmtDay(d.holiday.end)}` : fmtDay(d.holiday.start)), h("div", {}, t("no_school_today")))));
   for (const e of d.events) out.push(h("div", { class: "banner warn" }, icon("info"), h("b", {}, e)));
   if (d.position.state === "no_calendar") out.push(h("div", { class: "banner warn" }, icon("warn"),

@@ -117,5 +117,5 @@ export async function viewNews(box) {
   const rows = await news(), since = enter("all", "news");
   if (!rows.length) return clear(box, empty("news", t("noNews")));
   clear(box, rows.map((a) => h("div", { class: "card" }, h("div", { class: "head" }, h("h2", {}, a.title), isNew(a, since) ? newChip() : null, h("span", { class: "grow" }), h("span", { class: "muted small" }, fmtDay(a.starts_on))),
-    a.image_path ? h("img", { src: `${CFG.url}/storage/v1/object/public/announce/${encodeURIComponent(a.image_path)}`, alt: "", style: "max-width:100%;border-radius:10px;margin:.3rem 0" }) : null, h("p", { style: "white-space:pre-wrap" }, a.body))));
+    a.image_path ? h("img", { src: `${CFG.url}/storage/v1/object/public/announce/${String(a.image_path).split("/").map(encodeURIComponent).join("/")}`, alt: "", loading: "lazy", class: "news-img" }) : null, h("p", { style: "white-space:pre-wrap" }, a.body))));
 }

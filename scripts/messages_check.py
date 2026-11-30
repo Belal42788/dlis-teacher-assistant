@@ -36,8 +36,8 @@ state = {"role": "teacher", "sent": [], "hidden": [], "closed": [], "started": [
 
 
 def threads():
-    ths = [{"id": TH, "kind": "parent_teacher", "student_code": "s1", "student_name": "Ali", "class_id": "g4-a", "class_name": "Grade 4 A", "teacher_name": "Mr T", "mine": state["role"] != "admin", "last_at": "2026-11-20T10:00:00Z", "last_body": "Hello teacher", "last_role": "parent", "unread": TH not in state["read"] and state["role"] != "admin"}]
-    return {"connected": True, "role": state["role"], "uid": "u1", "threads": ths, "unread": sum(1 for t in ths if t["unread"])}
+    ths = [{"id": TH, "kind": "parent_teacher", "student_code": "s1", "student_name": "Ali", "class_id": "g4-a", "class_name": "Grade 4 A", "teacher_name": "Mr T", "mine": state["role"] != "admin", "last_at": "2026-11-20T10:00:00Z", "last_body": "Hello teacher", "last_role": "parent", "unread": TH not in state["read"] and state["role"] != "admin", "unread_n": 1 if (TH not in state["read"] and state["role"] != "admin") else 0, "read_at": ""}]
+    return {"connected": True, "role": state["role"], "uid": "u1", "threads": ths, "unread": sum(1 for t in ths if t["unread"]), "unread_msgs": sum(t["unread_n"] for t in ths)}
 
 
 def route(r):
@@ -46,6 +46,8 @@ def route(r):
     if path == "/api/cloud": out = {"signed_in": True, "role": state["role"], "url": "x", "email": "t@x"}
     elif path == "/api/messages": out = threads()
     elif path == "/api/messages/unread": out = {"unread": threads()["unread"]}
+    elif path == "/api/messages/notices": out = {"seq": 0, "events": [], "unread": threads()["unread"], "unread_msgs": threads()["unread_msgs"], "reports": 0, "offline": False, "connected": True}
+    elif path == "/api/messages/refresh": out = threads()
     elif path == "/api/messages/students": out = {"classes": [{"class_id": "g4-a", "name": "Grade 4 A", "students": [{"code": "s1", "name": "Ali", "student_login": True}]}, {"class_id": "kg1-a", "name": "KG1 A", "students": [{"code": "k1", "name": "Kid", "student_login": False}]}]}
     elif path == "/api/messages/reports": out = {"open": 0 if state["closed"] else 1, "reports": [{"id": "r1", "message_id": "m1", "reason": "rude", "status": "done" if state["closed"] else "open", "body": "Hello teacher", "sender_role": "parent", "sender_name": "Ali's father", "hidden": bool(state["hidden"]), "thread_id": TH, "kind": "parent_teacher", "student_name": "Ali", "created_at": "2026-11-21T10:00:00Z"}]}
     elif path == "/api/messages/start": state["started"].append(body); out = {"id": TH2, "existing": False}
@@ -77,12 +79,15 @@ with sync_playwright() as p:
         pg.evaluate("location.hash='#/messages'"); pg.wait_for_selector(".ms-item")
         check(pg.locator(".ms-item.unread").count() == 1, "the new message must show as unread")
         pg.wait_for_function("document.querySelector('.nav-dot') && !document.querySelector('.nav-dot').hidden")
+        check(pg.locator(".ms-item.unread .dot-count").inner_text() == "1", "the conversation shows how many messages are new")
+        check(pg.locator(".nav-dot").first.inner_text() == "1", "the tab counts messages")
         pg.click(".ms-item"); pg.wait_for_selector(".ms-bubble")
         check("Hello teacher" in pg.inner_text(".ms-log"), "the parent's message must show")
+        check(pg.locator(".ms-new").count() == 1, "a line marks where the new messages start")
         pg.wait_for_function("document.querySelector('.nav-dot').hidden")
         check(TH in state["read"], "opening the conversation marks it read")
         pg.fill(".ms-compose textarea", "Thanks, noted"); pg.press(".ms-compose textarea", "Enter")
-        pg.wait_for_selector(".ms-bubble.mine"); check(state["sent"] and state["sent"][0]["body"] == "Thanks, noted", "Enter sends")
+        pg.wait_for_selector(".ms-bubble.mine"); pg.wait_for_function("document.querySelectorAll('.ms-bubble.pending').length === 0"); check(state["sent"] and state["sent"][0]["body"] == "Thanks, noted", "Enter sends")
         pg.screenshot(path=str(Path(tempfile.gettempdir()) / f"ms_chat_{width}.png"))
         # a new conversation: the student choice is off for a KG child
         if width < 700: pg.click(".ms-back")
@@ -103,6 +108,8 @@ with sync_playwright() as p:
         pg.click(".ms-bubble >> nth=0 >> text=Hide"); pg.wait_for_selector(".ms-bubble.hidden-msg")
         check(state["hidden"] == ["m1"], "hide must reach the server")
         if width < 700: pg.click(".ms-back")
+        pg.click(".seg-btn >> nth=1"); pg.wait_for_selector(".ms-rep")
+        pg.click("text=Open the conversation"); pg.wait_for_selector(".ms-bubble"); check(pg.locator(".ms-chat").count() == 1, "a report opens its conversation")
         pg.click(".seg-btn >> nth=1"); pg.wait_for_selector(".ms-rep")
         pg.click("text=Fine, keep the message"); pg.wait_for_selector(".ms-rep.done")
         check(state["closed"] == ["r1"], "closing the report must reach the server")
