@@ -74,6 +74,21 @@ class Cloud:
         self._take(self._call("POST", "/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}), notify=False)   # the caller decides what a sign-in saves (a parent's is never kept)
         return self.user
 
+    def signup(self, email: str, password: str) -> str:
+        """Makes a new account with the server's public sign-up (nobody is signed in by it) and returns its id."""
+        try:
+            j = self._call("POST", "/auth/v1/signup", {"email": email.strip(), "password": password}) or {}
+        except AppError as e:
+            if e.code == "cloud_bad_login":
+                raise AppError("cloud_signup_refused", "The server did not accept this account (is sign-up turned off on it?).", status=400) from None
+            if e.code == "cloud_error" and "already" in e.message.lower():
+                raise AppError("cloud_user_exists", "This email already has an account.", status=409) from None
+            raise
+        uid = str((j.get("user") or j).get("id") or "")
+        if not uid:
+            raise AppError("cloud_error", "The server did not say who the new account is.", status=502)
+        return uid
+
     def _token(self) -> str:
         with self._lock:
             if self.access and time.time() < self.access_until:

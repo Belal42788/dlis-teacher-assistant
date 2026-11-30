@@ -4,7 +4,7 @@ import { t } from "../i18n.js";
 // Pages that belong together share one menu entry and a small tab row at the top.
 const GROUPS = {
   library: [["library", "lb_tab_files"], ["bank", "nav_bank"]],
-  classes: [["classes", "hub_students"], ["log", "nav_log"], ["progress", "nav_progress"], ["grades", "nav_grades"], ["behavior", "nav_behavior"], ["seating", "nav_seating"], ["insights", "nav_insights"]],
+  classes: [["classes", "hub_students"], ["log", "nav_log"], ["grades", "nav_grades"], ["behavior", "nav_behavior"], ["progress", "nav_progress"], ["seating", "nav_seating"], ["insights", "nav_insights"]],
   tasks: [["tasks", "hub_tasks"], ["reminders", "hub_reminders"]],
 };
 // «My files» has two tabs, so each one says what is in it and what you do there (hh_<tab>_has / _do).

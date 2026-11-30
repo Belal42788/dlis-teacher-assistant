@@ -101,54 +101,54 @@ create or replace function my_classes() returns setof text language sql stable s
 $$ select s.class_id from students s join parent_students p on p.student_code = s.code where p.parent_id = auth.uid()
    union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() $$;
 
-drop policy if exists p_profiles_self on profiles;   create policy p_profiles_self on profiles for select using (id = auth.uid() or my_role() = 'admin');
-drop policy if exists p_profiles_admin on profiles;  create policy p_profiles_admin on profiles for update using (my_role() = 'admin');
+drop policy if exists p_profiles_self on profiles;   create policy p_profiles_self on profiles for select using (id = (select auth.uid()) or (select my_role()) = 'admin');
+drop policy if exists p_profiles_admin on profiles;  create policy p_profiles_admin on profiles for update using ((select my_role()) = 'admin');
 
 drop policy if exists p_ann_read on announcements;
 create policy p_ann_read on announcements for select using (
-  my_role() = 'admin'
-  or (my_role() = 'teacher' and audience in ('staff','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date))
-  or (my_role() = 'parent' and audience in ('parents','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date))
-  or (my_role() = 'student' and audience in ('parents','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date)));
-drop policy if exists p_ann_write on announcements;  create policy p_ann_write on announcements for all using (my_role() = 'admin') with check (my_role() = 'admin');
+  (select my_role()) = 'admin'
+  or ((select my_role()) = 'teacher' and audience in ('staff','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date))
+  or ((select my_role()) = 'parent' and audience in ('parents','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date))
+  or ((select my_role()) = 'student' and audience in ('parents','all') and starts_on <= current_date and (ends_on is null or ends_on >= current_date)));
+drop policy if exists p_ann_write on announcements;  create policy p_ann_write on announcements for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 drop policy if exists p_students_read on students;
-create policy p_students_read on students for select using (my_role() in ('admin','teacher') or code in (select student_code from parent_students where parent_id = auth.uid())
-  or code in (select student_code from student_accounts where user_id = auth.uid()));
-drop policy if exists p_students_write on students;  create policy p_students_write on students for all using (my_role() = 'admin') with check (my_role() = 'admin');
-drop policy if exists p_sa_read on student_accounts;  create policy p_sa_read on student_accounts for select using (user_id = auth.uid() or my_role() = 'admin');
-drop policy if exists p_sa_write on student_accounts; create policy p_sa_write on student_accounts for all using (my_role() = 'admin') with check (my_role() = 'admin');
-drop policy if exists p_ps_read on parent_students;  create policy p_ps_read on parent_students for select using (parent_id = auth.uid() or my_role() in ('admin','teacher'));
-drop policy if exists p_ps_write on parent_students; create policy p_ps_write on parent_students for all using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_students_read on students for select using ((select my_role()) in ('admin','teacher') or code in (select student_code from parent_students where parent_id = (select auth.uid()))
+  or code in (select student_code from student_accounts where user_id = (select auth.uid())));
+drop policy if exists p_students_write on students;  create policy p_students_write on students for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop policy if exists p_sa_read on student_accounts;  create policy p_sa_read on student_accounts for select using (user_id = (select auth.uid()) or (select my_role()) = 'admin');
+drop policy if exists p_sa_write on student_accounts; create policy p_sa_write on student_accounts for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop policy if exists p_ps_read on parent_students;  create policy p_ps_read on parent_students for select using (parent_id = (select auth.uid()) or (select my_role()) in ('admin','teacher'));
+drop policy if exists p_ps_write on parent_students; create policy p_ps_write on parent_students for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 drop policy if exists p_grades_read on grades;
-create policy p_grades_read on grades for select using (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid()) or student_code in (select student_code from parent_students where parent_id = auth.uid())
-  or student_code in (select student_code from student_accounts where user_id = auth.uid()));
-drop policy if exists p_grades_write on grades;      create policy p_grades_write on grades for all using (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid())) with check (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid()));
+create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
+  or student_code in (select student_code from student_accounts where user_id = (select auth.uid())));
+drop policy if exists p_grades_write on grades;      create policy p_grades_write on grades for all using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))) with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())));
 
 drop policy if exists p_pub_read on publications;
 create policy p_pub_read on publications for select using (
-  my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid())
+  (select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))
   or (approved and class_id in (select my_classes()) and (visible_from is null or visible_from <= now()) and (visible_until is null or visible_until >= now())));
 drop policy if exists p_pub_write on publications;
-create policy p_pub_write on publications for all using (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid())) with check (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid()));
+create policy p_pub_write on publications for all using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))) with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())));
 
 drop policy if exists p_wp_read on week_plans;
-create policy p_wp_read on week_plans for select using (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid()) or (approved and class_id in (select my_classes())));
-drop policy if exists p_wp_write on week_plans;      create policy p_wp_write on week_plans for all using (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid())) with check (my_role() = 'admin' or (my_role() = 'teacher' and teacher_id = auth.uid()));
+create policy p_wp_read on week_plans for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())) or (approved and class_id in (select my_classes())));
+drop policy if exists p_wp_write on week_plans;      create policy p_wp_write on week_plans for all using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))) with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())));
 
 -- private storage for the approved files
 insert into storage.buckets (id, name, public) values ('files', 'files', false) on conflict do nothing;
 drop policy if exists p_files_staff on storage.objects;
-create policy p_files_staff on storage.objects for all using (bucket_id = 'files' and my_role() in ('admin','teacher')) with check (bucket_id = 'files' and my_role() in ('admin','teacher'));
+create policy p_files_staff on storage.objects for all using (bucket_id = 'files' and (select my_role()) in ('admin','teacher')) with check (bucket_id = 'files' and (select my_role()) in ('admin','teacher'));
 drop policy if exists p_files_parent on storage.objects;
-create policy p_files_parent on storage.objects for select using (bucket_id = 'files' and my_role() in ('parent','student') and name in (select file_path from publications where approved and class_id in (select my_classes())
+create policy p_files_parent on storage.objects for select using (bucket_id = 'files' and (select my_role()) in ('parent','student') and name in (select file_path from publications where approved and class_id in (select my_classes())
   and (visible_from is null or visible_from <= now()) and (visible_until is null or visible_until >= now())));
 
 -- public pictures for announcements (only the administration uploads)
 insert into storage.buckets (id, name, public) values ('announce', 'announce', true) on conflict do nothing;
 drop policy if exists p_announce_admin on storage.objects;
-create policy p_announce_admin on storage.objects for all using (bucket_id = 'announce' and my_role() = 'admin') with check (bucket_id = 'announce' and my_role() = 'admin');
+create policy p_announce_admin on storage.objects for all using (bucket_id = 'announce' and (select my_role()) = 'admin') with check (bucket_id = 'announce' and (select my_role()) = 'admin');
 
 -- activation codes: the school prints one per student; the parent types it in the portal to link their account to the child
 create table if not exists activation_codes (
@@ -163,14 +163,14 @@ alter table activation_codes drop constraint if exists activation_codes_kind_che
 alter table activation_codes add constraint activation_codes_kind_check check (kind in ('parent','student'));
 alter table activation_codes enable row level security;
 drop policy if exists p_codes_admin on activation_codes;
-create policy p_codes_admin on activation_codes for all using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_codes_admin on activation_codes for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 -- wrong guesses of activation codes, per account: after 20 the account is locked until the administration clears the row.
 -- (A wrong code cannot raise an error: the error would roll the count back. So the function answers '!bad' or '!locked' instead.)
 create table if not exists claim_attempts (user_id uuid primary key references auth.users on delete cascade, wrong int not null default 0, last_at timestamptz not null default now());
 alter table claim_attempts enable row level security;
 drop policy if exists p_claim_attempts_admin on claim_attempts;
-create policy p_claim_attempts_admin on claim_attempts for all using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_claim_attempts_admin on claim_attempts for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 create or replace function claim_fail() returns text language plpgsql security definer set search_path = public as
 $$
@@ -223,9 +223,9 @@ create table if not exists teacher_status (
 );
 alter table teacher_status enable row level security;
 drop policy if exists p_ts_read on teacher_status;
-create policy p_ts_read on teacher_status for select using (my_role() = 'admin' or teacher_id = auth.uid());
+create policy p_ts_read on teacher_status for select using ((select my_role()) = 'admin' or teacher_id = (select auth.uid()));
 drop policy if exists p_ts_write on teacher_status;
-create policy p_ts_write on teacher_status for all using (my_role() in ('admin','teacher') and teacher_id = auth.uid()) with check (my_role() in ('admin','teacher') and teacher_id = auth.uid());
+create policy p_ts_write on teacher_status for all using ((select my_role()) in ('admin','teacher') and teacher_id = (select auth.uid())) with check ((select my_role()) in ('admin','teacher') and teacher_id = (select auth.uid()));
 
 
 -- ============================================================ talking to each other
@@ -237,9 +237,9 @@ create table if not exists teacher_classes (
 );
 alter table teacher_classes enable row level security;
 drop policy if exists p_tc_read on teacher_classes;
-create policy p_tc_read on teacher_classes for select using (my_role() = 'admin' or teacher_id = auth.uid() or class_id in (select my_classes()));
+create policy p_tc_read on teacher_classes for select using ((select my_role()) = 'admin' or teacher_id = (select auth.uid()) or class_id in (select my_classes()));
 drop policy if exists p_tc_write on teacher_classes;
-create policy p_tc_write on teacher_classes for all using (my_role() in ('admin','teacher') and teacher_id = auth.uid()) with check (my_role() in ('admin','teacher') and teacher_id = auth.uid());
+create policy p_tc_write on teacher_classes for all using ((select my_role()) in ('admin','teacher') and teacher_id = (select auth.uid())) with check ((select my_role()) in ('admin','teacher') and teacher_id = (select auth.uid()));
 
 -- one conversation per teacher, per child, per kind: parents <-> teacher ('parent_teacher') or the student <-> teacher ('student_teacher')
 create table if not exists threads (
@@ -286,10 +286,12 @@ create or replace function is_student_account(p_student text) returns boolean la
 $$ select exists (select 1 from student_accounts where user_id = auth.uid() and student_code = p_student) $$;
 
 -- who may READ a conversation: its teacher, the child's parents, the child (the child sees exactly what the parents see, both kinds), and the administration
+-- thread_can_see looks only at the values it is given (it never reads the threads table), so the rule can be applied to a row that is being inserted:
+-- INSERT ... RETURNING (what the apps do) checks the READ rule on the new row before the row exists, and a rule that searched the table would not find it.
+create or replace function thread_can_see(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
+$$ select my_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student) $$;
 create or replace function thread_visible(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from threads t where t.id = p_thread and (
-     my_role() = 'admin' or t.teacher_id = auth.uid() or is_parent_of(t.student_code)
-     or is_student_account(t.student_code))) $$;
+$$ select exists (select 1 from threads t where t.id = p_thread and thread_can_see(t.teacher_id, t.student_code)) $$;
 -- who may WRITE in it: the teacher; the parents in a parent talk; the student in a student talk (parents only watch those)
 create or replace function thread_writable(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from threads t where t.id = p_thread and (
@@ -300,20 +302,20 @@ create or replace function message_visible(p_message uuid) returns boolean langu
 $$ select exists (select 1 from messages m where m.id = p_message and thread_visible(m.thread_id)) $$;
 
 drop policy if exists p_thr_read on threads;
-create policy p_thr_read on threads for select using (thread_visible(id));
+create policy p_thr_read on threads for select using (thread_can_see(teacher_id, student_code));
 drop policy if exists p_thr_new on threads;
 create policy p_thr_new on threads for insert with check (
-  opener_id = auth.uid() and teaches_student(teacher_id, student_code) and (
-    (my_role() in ('teacher','admin') and teacher_id = auth.uid())
-    or (kind = 'parent_teacher' and my_role() = 'parent' and is_parent_of(student_code))
-    or (kind = 'student_teacher' and my_role() = 'student' and is_student_account(student_code))));
+  opener_id = (select auth.uid()) and teaches_student(teacher_id, student_code) and (
+    ((select my_role()) in ('teacher','admin') and teacher_id = (select auth.uid()))
+    or (kind = 'parent_teacher' and (select my_role()) = 'parent' and is_parent_of(student_code))
+    or (kind = 'student_teacher' and (select my_role()) = 'student' and is_student_account(student_code))));
 
 drop policy if exists p_msg_read on messages;
-create policy p_msg_read on messages for select using (thread_visible(thread_id) and (not hidden or my_role() = 'admin'));
+create policy p_msg_read on messages for select using (thread_visible(thread_id) and (not hidden or (select my_role()) = 'admin'));
 drop policy if exists p_msg_send on messages;
-create policy p_msg_send on messages for insert with check (sender_id = auth.uid() and not hidden and thread_writable(thread_id));
+create policy p_msg_send on messages for insert with check (sender_id = (select auth.uid()) and not hidden and thread_writable(thread_id));
 drop policy if exists p_msg_hide on messages;
-create policy p_msg_hide on messages for update using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_msg_hide on messages for update using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 revoke update on messages from anon, authenticated;
 grant update (hidden) on messages to authenticated;          -- the administration can hide a message; nobody can edit what was written
 
@@ -332,14 +334,14 @@ drop trigger if exists on_message_sent on messages;
 create trigger on_message_sent after insert on messages for each row execute function touch_thread();
 
 drop policy if exists p_tr_own on thread_reads;
-create policy p_tr_own on thread_reads for all using (user_id = auth.uid()) with check (user_id = auth.uid() and thread_visible(thread_id));
+create policy p_tr_own on thread_reads for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and thread_visible(thread_id));
 
 drop policy if exists p_rep_new on message_reports;
-create policy p_rep_new on message_reports for insert with check (reporter_id = auth.uid() and message_visible(message_id));
+create policy p_rep_new on message_reports for insert with check (reporter_id = (select auth.uid()) and message_visible(message_id));
 drop policy if exists p_rep_read on message_reports;
-create policy p_rep_read on message_reports for select using (my_role() = 'admin' or reporter_id = auth.uid());
+create policy p_rep_read on message_reports for select using ((select my_role()) = 'admin' or reporter_id = (select auth.uid()));
 drop policy if exists p_rep_done on message_reports;
-create policy p_rep_done on message_reports for update using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_rep_done on message_reports for update using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 -- indexes for the questions the app asks most (by class, by student, by parent)
 create index if not exists i_students_class on students (class_id);
@@ -359,6 +361,6 @@ create table if not exists class_timetable (
 );
 alter table class_timetable enable row level security;
 drop policy if exists p_ctt_read on class_timetable;
-create policy p_ctt_read on class_timetable for select using (my_role() in ('admin','teacher') or class_id in (select my_classes()));
+create policy p_ctt_read on class_timetable for select using ((select my_role()) in ('admin','teacher') or class_id in (select my_classes()));
 drop policy if exists p_ctt_write on class_timetable;
-create policy p_ctt_write on class_timetable for all using (my_role() = 'admin') with check (my_role() = 'admin');
+create policy p_ctt_write on class_timetable for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');

@@ -816,6 +816,8 @@ html[dir="ltr"] .btn { white-space: normal; }
 .quick-btn .i { width: 1rem; height: 1rem; }
 .quick-btn kbd { font: inherit; font-size: .75rem; padding: .05rem .35rem; border-radius: 5px; background: rgba(42,42,114,.1); }
 .net-chip { padding: .25rem .8rem; min-height: 28px; display: inline-flex; align-items: center; border-radius: 99px; font-size: .8rem; background: rgba(255,255,255,.6); color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.cl-state { margin: 0 0 .5rem; font-weight: 600; color: var(--ink-2); }
+.cl-state.on { color: #35571a; }
 .net-chip.on { background: rgba(162,198,90,.35); color: #35571a; }
 .who { text-align: start; line-height: 1.25; font-size: .74rem; color: var(--muted); padding-inline: .4rem; }
 .who b { display: block; color: var(--indigo); font-size: .88rem; }

@@ -14,6 +14,31 @@ function codesBox() {
     }) }, icon("file"), t("cd_make")), res);
 }
 
+// Administration: one account for every teacher whose name is in the class timetables. The sheet with the first passwords is made once (they are not kept anywhere else).
+function teachersBox() {
+  const res = h("p", { class: "small" });
+  const domain = h("input", { type: "text", dir: "ltr", placeholder: "school.com", "aria-label": t("ta_domain"), style: { maxWidth: "14rem" } });
+  api.get("/api/teacher-accounts").then((o) => { if (!domain.value) domain.value = o.domain || ""; }).catch(() => {});
+  async function make() {
+    const o = await guarded(() => api.get("/api/teacher-accounts"));
+    if (!o) return;
+    const todo = o.teachers.filter((x) => !x.has_account).length;
+    if (!o.teachers.length) return res.replaceChildren(t("ta_none"));
+    if (!todo) return res.replaceChildren(t("ta_all_have", { n: o.teachers.length }));
+    if (!(await confirmBox(t("ta_confirm", { n: todo, domain: domain.value.trim() }), { okLabel: t("ta_go") }))) return;
+    res.textContent = t("cl_testing");
+    const r = await guarded(() => api.post("/api/teacher-accounts", { domain: domain.value.trim() }));
+    if (!r) return res.replaceChildren("");
+    const notes = [t("ta_done", { n: r.created })];
+    if (r.skipped.length) notes.push(t("ta_skipped", { names: r.skipped.map((x) => x.name).join("، ") }));
+    if (r.unmarked && r.unmarked.length) notes.push(t("ta_unmarked", { names: r.unmarked.join("، ") }));
+    if (r.left) notes.push(t("ta_left", { n: r.left }));
+    res.replaceChildren(notes.join(" "), " ", r.path ? h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("ta_open")) : "");
+  }
+  return h("div", {}, h("hr"), h("h3", {}, t("ta_title")), h("p", { class: "muted" }, t("ta_lead")),
+    h("div", { class: "row" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ta_domain")), domain), h("button", { class: "btn primary", onClick: make }, icon("user"), t("ta_make"))), res);
+}
+
 function backupBox() {
   const res = h("p", { class: "small" });
   return h("div", {}, h("hr"), h("h3", {}, t("bk_srv_title")), h("p", { class: "muted" }, t("bk_srv_lead")),
@@ -56,7 +81,7 @@ export function cloudPanel() {
         h("hr"), adminBox(c), out);
       return;
     }
-    box.replaceChildren(h("h3", {}, t("cl_title")), c.school ? h("p", {}, icon("user"), " ", h("b", {}, c.school)) : null,
+    box.replaceChildren(h("h3", {}, t("cl_title")), h("p", { class: `cl-state${c.signed_in ? " on" : ""}`, role: "status" }, c.signed_in ? `● ${t("net_online")}` : `○ ${t("net_offline")}`), c.school ? h("p", {}, icon("user"), " ", h("b", {}, c.school)) : null,
       c.signed_in
         ? h("div", {}, h("p", {}, icon("user"), " ", h("b", {}, c.email), " · ", roleName(c.role)),
             h("div", { class: "row" },
@@ -68,6 +93,7 @@ export function cloudPanel() {
               h("button", { class: "btn ghost", onClick: () => guarded(async () => { if (await confirmBox(t("cl_forget_confirm"), { okLabel: t("cl_forget"), danger: true })) { await api.post("/api/cloud/forget", {}); await draw(); } }) }, t("cl_forget")))),
       admin ? h("div", {}, h("hr"), adminBox(c)) : null,
       admin ? codesBox() : null,
+      admin ? teachersBox() : null,
       admin ? backupBox() : null,
       out);
   }

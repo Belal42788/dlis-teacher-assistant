@@ -8,8 +8,11 @@ import urllib.parse
 from ..core.errors import AppError
 from ..core.models import SCHOOL_WEEK, is_safe_id
 from ..core.presets import COMMON_SUBJECTS, GRADE_PRESET_BY_ID
+from ..core.structure_service import build_from_selection
 
 _ROOM = re.compile(r"(kg[12]|g\d{1,2})-([a-h])")
+_PERIOD = re.compile(r"[1-9]\d?")
+_CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
 def class_label(rid: str) -> str:
@@ -30,7 +33,10 @@ def _text(v, n=60) -> str:
 
 class ClassTimetableMixin:
     def _ctt_admin(self):
-        if self._cloud_cfg()["role"] != "admin":
+        cfg = self._cloud_cfg()
+        if not cfg["role"]:
+            raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+        if cfg["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         return self._cloud_client()
 
@@ -68,9 +74,12 @@ class ClassTimetableMixin:
         if not is_safe_id(class_id):
             raise AppError("bad_id", f"Invalid class id: {class_id!r}", status=400)
         grid: dict[str, dict[str, dict]] = {}
-        for row in c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"):
+        times: dict[str, dict] = {}      # the class's own clock times (KG, elementary and middle/high break at different times)
+        for row in c.select("class_timetable", f"select=day,period,subject,teacher,start_time,end_time&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"):
             grid.setdefault(row["day"], {})[row["period"]] = {"subject": row.get("subject", ""), "teacher": row.get("teacher", "")}
-        return {"class_id": class_id, "name": class_label(class_id), "grid": grid}
+            if row.get("start_time"):
+                times[row["period"]] = {"start": str(row["start_time"])[:5], "end": str(row.get("end_time") or "")[:5]}
+        return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times}
 
     def class_timetable_save(self, class_id: str, b: dict) -> dict:
         """Saves the whole timetable of one class: lessons that were written are saved, lessons that were emptied are removed."""
@@ -103,3 +112,99 @@ class ClassTimetableMixin:
                 c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
                 removed += 1
         return {"class_id": class_id, "saved": len(rows), "removed": removed}
+
+    def class_timetables_import(self, b: dict) -> dict:
+        """Loads the timetables of many classes from a file the administration was given:
+        {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "Math", "teacher": "Sara Emad", "start": "08:15", "end": "08:55"}, ...]}}.
+        Everything is checked first, so a bad file changes nothing; each class listed is replaced as a whole (the lessons the file does not have are removed)."""
+        c = self._ctt_admin()
+        classes = (b or {}).get("classes")
+        if not isinstance(classes, dict) or not classes:
+            raise AppError("bad_request", "The file has no classes in it.", status=400)
+        clean: dict[str, list[dict]] = {}
+        for cid, rows in classes.items():
+            if not is_safe_id(cid) or not isinstance(rows, list):
+                raise AppError("bad_request", f"Invalid class: {cid!r}", status=400)
+            seen, out = set(), []
+            for r in rows:
+                if not isinstance(r, dict):
+                    raise AppError("bad_request", f"Invalid lesson in {cid}.", status=400)
+                day, period = r.get("day"), str(r.get("period", ""))
+                start, end = str(r.get("start") or ""), str(r.get("end") or "")
+                if day not in SCHOOL_WEEK or not _PERIOD.fullmatch(period) or any(x and not _CLOCK.fullmatch(x) for x in (start, end)):
+                    raise AppError("bad_request", f"Invalid lesson in {cid}: {day!r} {period!r}", status=400)
+                subject = _text(r.get("subject"))
+                if not subject or (day, period) in seen:
+                    continue
+                seen.add((day, period))
+                out.append({"class_id": cid, "day": day, "period": period, "subject": subject, "teacher": _text(r.get("teacher"), 120), "start_time": start, "end_time": end})
+            clean[cid] = out
+        lessons = 0
+        for cid, rows in clean.items():
+            if rows:
+                c.upsert("class_timetable", rows, "class_id,day,period")
+            keep = {(r["day"], r["period"]) for r in rows}
+            q = urllib.parse.quote(cid, safe="")
+            for row in c.select("class_timetable", f"select=day,period&class_id=eq.{q}&limit=500"):
+                if (row["day"], row["period"]) not in keep:
+                    c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
+            lessons += len(rows)
+        return {"classes": len(clean), "lessons": lessons}
+
+    # ------------------------------------------------------------ a teacher's own timetable, taken from the classes' timetables
+    def _school_name(self, c) -> str:
+        """The name the administration gave this account (it is the name written in the class timetables), else the name typed in the app."""
+        uid = self._cloud_cfg()["uid"]
+        if uid and is_safe_id(uid.replace("-", "")):
+            try:
+                rows = c.select("profiles", f"select=full_name&id=eq.{urllib.parse.quote(uid, safe='')}")
+                if rows and rows[0].get("full_name"):
+                    return str(rows[0]["full_name"])
+            except AppError:
+                pass
+        return self._need_store().load_settings().teacher_name
+
+    def timetable_from_school(self, apply: bool = False) -> dict:
+        """Finds the lessons the class timetables give to this teacher (by name) and, when apply is true, makes them the teacher's own timetable.
+        The administration writes the classes once; every teacher gets their own timetable from that and can still change it afterwards."""
+        cfg = self._cloud_cfg()
+        if not cfg["role"]:
+            raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+        if cfg["role"] not in ("teacher", "admin"):
+            raise AppError("cloud_staff_only", "Only teachers and the administration can do this.", status=403)
+        c = self._cloud_client()
+        name = self._school_name(c)
+        key = lambda x: re.sub(r"\s+", "", x).casefold()
+        rows = c.select("class_timetable", "select=class_id,day,period,teacher&limit=20000")
+        names = {p.strip() for r in rows for p in str(r.get("teacher", "")).split("/") if p.strip()}
+        me = key(name)
+        hit = [n for n in names if key(n) == me]
+        if not hit and me:      # «Sara Emad Ali» is Sara Emad: the longest written name that the typed name begins with
+            pre = [n for n in names if me.startswith(key(n))]
+            best = max((len(key(n)) for n in pre), default=0)
+            hit = [n for n in pre if len(key(n)) == best]
+        mine = {key(n) for n in hit}
+        periods = {p["name"] for p in self._bell()["periods"]}
+        days = set(self._need_store().load_settings().working_days)
+        grid: dict[str, dict[str, str]] = {}
+        for r in rows:
+            if (r.get("day") in days and r.get("period") in periods and is_safe_id(r.get("class_id", "")) and _ROOM.fullmatch(r["class_id"])
+                    and mine & {key(p) for p in str(r.get("teacher", "")).split("/")}):
+                grid.setdefault(r["day"], {}).setdefault(r["period"], r["class_id"])
+        lessons = sum(len(v) for v in grid.values())
+        out = {"name": name, "matched": sorted(hit), "lessons": lessons, "classes": sorted({x for v in grid.values() for x in v.values()}, key=_order), "applied": False}
+        if apply and lessons:
+            store = self._need_store()
+            self._seed_timetable(store)             # a ready-made file timetable is applied first, so it can never come back over this one
+            sel: dict[str, list[str]] = {}
+            for rid in out["classes"]:
+                gid, letter = rid.rsplit("-", 1)
+                sel.setdefault(gid, [])
+                if letter.upper() not in sel[gid]:
+                    sel[gid].append(letter.upper())
+            store.save_structure(build_from_selection(sel, store.load_structure()))
+            tt = store.load_timetable()
+            tt.grid = grid
+            store.save_timetable(tt)
+            out["applied"] = True
+        return out

@@ -57,11 +57,11 @@ const PAGES = [
   { id: "behavior", nav: "classes", load: () => import("./pages/behavior.js").then((m) => m.renderBehavior) },
   { id: "seating", nav: "classes", load: () => import("./pages/seating.js").then((m) => m.renderSeating) },
   { id: "insights", nav: "classes", load: () => import("./pages/insights.js").then((m) => m.renderInsights) },
-  { id: "announcements", icon: "megaphone", group: "school", need: "online", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
-  { id: "messages", icon: "mail", group: "school", need: "online", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
-  { id: "followup", icon: "tasks", group: "school", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
-  { id: "classtt", icon: "timetable", group: "school", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
+  { id: "messages", icon: "mail", group: "school", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
+  { id: "announcements", icon: "megaphone", group: "school", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
+  { id: "classtt", icon: "timetable", group: "school", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
+  { id: "followup", icon: "tasks", group: "school", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
   { id: "help", icon: "info", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
 ];
@@ -85,7 +85,7 @@ async function boot(forceWizardStep) {
   showProblems(state.boot.problems || []);
   if (state.boot.upgraded_from) { const n = h("div", { class: "notice", role: "status" }, icon("info"), h("div", { class: "grow" }, t("upgraded_note")), h("button", { class: "btn small", onClick: () => n.remove() }, t("ok"))); document.body.append(n); }
   api.get("/api/cloud").then((c) => {
-    document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = a.dataset.need === "admin" ? !(c.signed_in && c.role === "admin") : !(c.signed_in && c.role); });
+    document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(c.signed_in && c.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
     if (c.signed_in && c.role) watchUnread();
     const today = new Date().toISOString().slice(0, 10);
     if (c.signed_in && (c.role === "teacher" || c.role === "admin") && localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); api.post("/api/status/push", {}).catch(() => {}); }

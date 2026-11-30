@@ -10,8 +10,9 @@ export async function renderClassTimetables(root) {
   let ov;
   try { ov = await api.get("/api/class-timetables"); }
   catch (e) {
-    const msg = e.code === "cloud_admin_only" || e.code === "cloud_signed_out" ? t("ctt_admin_only") : e.friendly || t("err_internal");
-    root.replaceChildren(h("div", { class: "page" }, h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")))), h("div", { class: "banner warn" }, icon("warn"), h("div", {}, msg))));
+    const msg = e.code === "cloud_admin_only" ? t("ctt_admin_only") : e.code === "cloud_signed_out" ? t("an_not_connected") : e.code === "cloud_offline" ? t("an_offline") : e.friendly || t("err_internal");
+    root.replaceChildren(h("div", { class: "page" }, h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")))), h("div", { class: "banner warn" }, icon("warn"), h("div", {}, msg)),
+      h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
     return;
   }
   let cur = "", dirty = false;
@@ -51,7 +52,7 @@ export async function renderClassTimetables(root) {
 
   function drawGrid() {
     cells.clear();
-    const head = ov.periods.map((p) => h("th", { class: "p", scope: "col" }, h("div", { class: "pn" }, t("period_n", { n: p.name })),
+    const head = ov.periods.map((p) => h("th", { class: "p", scope: "col", "data-p": p.name }, h("div", { class: "pn" }, t("period_n", { n: p.name })),
       h("div", { class: "times" }, h("span", { class: "dir-ltr" }, fmt12(p.start)), h("span", { class: "dir-ltr" }, fmt12(p.end)))));
     const table = h("table", { class: "grid ctt" }, h("thead", {}, h("tr", {}, h("th", { class: "d" }, t("day")), head)),
       h("tbody", {}, ov.days.map((d) => h("tr", {}, h("th", { class: "d", scope: "row" }, dayName(d)), ov.periods.map((p) => cell(d, p))))));
@@ -66,6 +67,11 @@ export async function renderClassTimetables(root) {
     const d = await guarded(() => api.get(`/api/class-timetables/${id}`));
     if (!d || cur !== id) return;
     fill(d.grid);
+    // a class that has its own clock times (KG, elementary, middle/high break at different times) shows them in the headings
+    for (const th of area.querySelectorAll("th[data-p]")) {
+      const own = (d.times || {})[th.dataset.p]; if (!own) continue;
+      const [a, b] = th.querySelectorAll(".times span"); a.textContent = fmt12(own.start); b.textContent = fmt12(own.end);
+    }
     copyBox.hidden = false;
     copyFrom.replaceChildren(h("option", { value: "" }, t("ctt_copy_pick")), ov.classes.filter((c) => c.id !== id && c.lessons).map((c) => h("option", { value: c.id }, label(c))));
   }
@@ -95,9 +101,23 @@ export async function renderClassTimetables(root) {
     if (c) { c.lessons = r.saved; [...pick.options].find((o) => o.value === cur).textContent = label(c); }
   }
 
+  // The administration can load the timetables of many classes at once from a file the school was given (see «Import» in the guide).
+  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onChange: () => importFile(file.files[0]) });
+  async function importFile(f) {
+    file.value = "";
+    if (!f) return;
+    let data; try { data = JSON.parse(await f.text()); } catch { return toast(t("ctt_import_bad"), "error"); }
+    const n = Object.keys(data.classes || {}).length;
+    if (!n) return toast(t("ctt_import_bad"), "error");
+    if (!(await confirmBox(t("ctt_import_confirm", { n }), { okLabel: t("ctt_import_go"), danger: true }))) return;
+    const r = await guarded(() => api.post("/api/class-timetables/import", data));
+    if (!r) return;
+    toast(t("ctt_import_done", { n: r.classes, m: r.lessons }));
+    renderClassTimetables(root);
+  }
   const copyBox = h("div", { class: "row", hidden: true }, copyFrom, h("button", { class: "btn", onClick: copy }, icon("copy"), t("ctt_copy_go")));
   root.replaceChildren(h("div", { class: "page full" },
-    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, saveBtn)),
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, h("button", { class: "btn", onClick: () => file.click() }, icon("upload"), t("ctt_import")), file, saveBtn)),
     h("div", { class: "panel" }, h("div", { class: "row ctt-bar" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ctt_class")), pick), copyBox), area)));
   area.replaceChildren(h("p", { class: "muted" }, ov.classes.length ? t("ctt_pick_first") : t("ctt_no_classes")));
 }

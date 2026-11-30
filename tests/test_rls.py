@@ -193,7 +193,7 @@ class TestServerRules(unittest.TestCase):
 
     # ------------------------------------------------------------------ conversations
     def test_04_who_can_start_a_conversation(self):
-        new = "insert into threads (id, kind, teacher_id, student_code) values ('%s', '%s', '%s', '%s');"
+        new = "insert into threads (id, kind, teacher_id, student_code) values ('%s', '%s', '%s', '%s') returning *;"  # RETURNING is what the apps ask for (Prefer: return=representation): the new row must also pass the READ rule
         self.ok(P1, new % (THREAD_P, "parent_teacher", T1, "st1"))
         self.no(P1, new % ("00000000-0000-0000-0000-00000000f009", "parent_teacher", T2, "st1"))      # T2 does not teach that child
         self.no(P2, new % ("00000000-0000-0000-0000-00000000f009", "parent_teacher", T1, "st1"))      # not their child
@@ -209,7 +209,7 @@ class TestServerRules(unittest.TestCase):
         self.no("anon", new % ("00000000-0000-0000-0000-00000000f00c", "parent_teacher", T1, "st1"))
 
     def test_05_who_can_read_and_write_messages(self):
-        send = "insert into messages (thread_id, body) values ('%s', '%s');"
+        send = "insert into messages (thread_id, body) values ('%s', '%s') returning *;"
         self.ok(P1, send % (THREAD_P, "Hello teacher"))
         self.ok(T1, send % (THREAD_P, "Hello parent"))
         self.no(T2, send % (THREAD_P, "I am not in this"))

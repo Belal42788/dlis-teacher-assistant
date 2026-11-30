@@ -8,12 +8,15 @@ from app.core.errors import AppError
 class FakeCloud:
     """Just enough of the school server: a table of rows per name."""
     def __init__(self):
-        self.t = {"class_timetable": [], "students": [{"class_id": "g7-b"}, {"class_id": "g4-a"}], "teacher_classes": [{"subject": "Math", "teacher_name": "Mr A"}, {"subject": "ICT", "teacher_name": ""}]}
+        self.t = {"class_timetable": [], "students": [{"class_id": "g7-b"}, {"class_id": "g4-a"}], "teacher_classes": [{"subject": "Math", "teacher_name": "Mr A"}, {"subject": "ICT", "teacher_name": ""}],
+                  "profiles": [{"id": "u-1", "full_name": ""}]}
         self.calls = []
 
     def select(self, table, query="select=*"):
         rows = self.t[table]
         for part in query.split("&"):
+            if part.startswith("id=eq."):
+                rows = [r for r in rows if r.get("id") == part[len("id=eq."):]]
             if part.startswith("class_id=eq."):
                 rows = [r for r in rows if r.get("class_id") == part[len("class_id=eq."):]]
         return [dict(r) for r in rows]
@@ -35,7 +38,7 @@ class TestClassTimetable(helpers.AiCase):
         self.fake = FakeCloud()
         self.svc._cloud_client = lambda: self.fake
         cfg = self.svc._cloud_cfg()
-        self.svc._cloud_cfg = lambda: {**cfg, "role": role}
+        self.svc._cloud_cfg = lambda: {**cfg, "role": role, "uid": "u-1"}
 
     def test_only_the_administration(self):
         for role in ("teacher", "parent", ""):
@@ -44,7 +47,7 @@ class TestClassTimetable(helpers.AiCase):
                          lambda: self.svc.class_timetable_save("g4-a", {"grid": {}})):
                 with self.assertRaises(AppError) as c:
                     call()
-                self.assertEqual(c.exception.code, "cloud_admin_only")
+                self.assertEqual(c.exception.code, "cloud_signed_out" if role == "" else "cloud_admin_only")   # signed out says "not connected", others "administration only"
         self.assertEqual(self.fake.calls, [])
 
     def test_overview_lists_every_class_with_students_and_suggestions(self):
@@ -83,6 +86,52 @@ class TestClassTimetable(helpers.AiCase):
             with self.assertRaises(AppError):
                 self.svc.class_timetable_save(cid, {"grid": grid})
         self.assertEqual(self.fake.calls, [])
+
+    def test_import_loads_many_classes_with_their_own_times(self):
+        self.login("admin")
+        self.svc.class_timetable_save("g4-a", {"grid": {"Monday": {"1": {"subject": "Old"}}}})
+        f = {"classes": {"g4-a": [{"day": "Sunday", "period": "3", "subject": "Math", "teacher": "Sara Emad", "start": "09:35", "end": "10:15"},
+                                   {"day": "Sunday", "period": "3", "subject": "Duplicate slot is ignored"}, {"day": "Sunday", "period": "4", "subject": ""}],
+                         "kg2-a": [{"day": "Thursday", "period": "8", "subject": "Science", "teacher": "Eman Adel / Reham Mohamed", "start": "13:40", "end": "14:15"}]}}
+        self.assertEqual(self.svc.class_timetables_import(f), {"classes": 2, "lessons": 2})
+        got = self.svc.class_timetable_get("g4-a")
+        self.assertEqual(got["grid"], {"Sunday": {"3": {"subject": "Math", "teacher": "Sara Emad"}}})   # the class was replaced as a whole
+        self.assertEqual(got["times"], {"3": {"start": "09:35", "end": "10:15"}})
+        self.assertEqual(self.svc.class_timetable_get("kg2-a")["grid"]["Thursday"]["8"]["teacher"], "Eman Adel / Reham Mohamed")
+
+    def test_import_checks_everything_first(self):
+        self.login("admin")
+        good = [{"day": "Sunday", "period": "1", "subject": "Math"}]
+        for bad in ({}, {"classes": {}}, {"classes": {"../x": good}}, {"classes": {"g4-a": good, "g5-a": [{"day": "Funday", "period": "1", "subject": "x"}]}},
+                    {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "8am"}]}}, {"classes": {"g4-a": "no"}}):
+            with self.assertRaises(AppError):
+                self.svc.class_timetables_import(bad)
+        self.assertEqual(self.fake.calls, [])                                               # one bad class: nothing at all is written
+        self.login("teacher")
+        with self.assertRaises(AppError) as c:
+            self.svc.class_timetables_import({"classes": {"g4-a": good}})
+        self.assertEqual(c.exception.code, "cloud_admin_only")
+
+    def test_teacher_takes_her_timetable_from_the_class_timetables(self):
+        self.login("teacher")
+        row = lambda c, d, p, subj, teacher: {"class_id": c, "day": d, "period": p, "subject": subj, "teacher": teacher, "start_time": "", "end_time": ""}
+        self.fake.t["class_timetable"] = [row("g1-a", "Sunday", "1", "Math", "Sara Emad"), row("g2-a", "Monday", "3", "Science", "Sara Emad / Ahmed"),
+                                          row("g3-a", "Sunday", "2", "Math", "Sara"), row("kg2-a", "Tuesday", "8", "Art", "Hoda Art"), row("g1-a", "Sunday", "9", "x", "Sara Emad")]
+        self.fake.t["profiles"][0]["full_name"] = "sara  EMAD ali"                    # the longest written name the account name begins with, spaces and case ignored
+        before = self.svc.get_timetable()["grid"]
+        r = self.svc.timetable_from_school()
+        self.assertEqual((r["lessons"], r["matched"], r["classes"], r["applied"]), (2, ["Sara Emad"], ["g1-a", "g2-a"], False))
+        self.assertEqual(self.svc.get_timetable()["grid"], before)                      # a preview changes nothing
+        self.assertTrue(self.svc.timetable_from_school(True)["applied"])
+        tt = self.svc.get_timetable()
+        self.assertEqual(tt["grid"], {"Sunday": {"1": "g1-a"}, "Monday": {"3": "g2-a"}})   # period 9 is not in the bell, so it is left out
+        self.assertEqual({r["id"] for r in self.svc.get_structure()["rooms"]} >= {"g1-a", "g2-a"}, True)
+        self.fake.t["profiles"][0]["full_name"] = "Hoda"                                 # «Hoda» is not «Hoda Art»
+        self.assertEqual(self.svc.timetable_from_school()["lessons"], 0)
+        self.login("parent")
+        with self.assertRaises(AppError) as c:
+            self.svc.timetable_from_school()
+        self.assertEqual(c.exception.code, "cloud_staff_only")
 
 
 if __name__ == "__main__":

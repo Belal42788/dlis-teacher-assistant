@@ -37,7 +37,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|backup)|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/prepare|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|backup)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/prepare|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -330,7 +330,10 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/yearend", lambda m, b: svc.yearend_preview()),
             ("POST", r"/api/yearend", lambda m, b: svc.yearend_run(b)),
             ("POST", r"/api/yearend/server", lambda m, b: svc.yearend_server_run(b)),
+            ("GET", r"/api/teacher-accounts", lambda m, b: svc.teacher_accounts_overview()),
+            ("POST", r"/api/teacher-accounts", lambda m, b: svc.teacher_accounts_create(b)),
             ("GET", r"/api/class-timetables", lambda m, b: svc.class_timetables_overview()),
+            ("POST", r"/api/class-timetables/import", lambda m, b: svc.class_timetables_import(b)),
             ("GET", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_get(m.group(1))),
             ("PUT", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_save(m.group(1), b)),
             ("POST", r"/api/students/import-all/preview", lambda m, b: svc.students_all_preview(b)),
@@ -339,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/students/all", lambda m, b: svc.all_students()),
             ("POST", r"/api/students/parse", lambda m, b: svc.parse_students(b)),
             ("GET", r"/api/timetable", lambda m, b: svc.get_timetable()),
+            ("GET", r"/api/timetable/from-school", lambda m, b: svc.timetable_from_school(False)),
+            ("POST", r"/api/timetable/from-school", lambda m, b: svc.timetable_from_school(True)),
             ("PUT", r"/api/timetable", lambda m, b: svc.put_timetable(b)),
             ("GET", r"/api/bell", lambda m, b: svc.get_bell()),
             ("PUT", r"/api/bell", lambda m, b: svc.put_bell(b)),

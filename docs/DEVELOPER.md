@@ -42,7 +42,8 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 105 |
+| `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 109 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 210 |
 | `BellMixin` | `app/server/bell_service.py` | 97 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
 | `HealthMixin` | `app/server/health_service.py` | 61 |
@@ -78,7 +79,7 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `announcements`, `messages`, `followup`, `classtt`, `map`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `classtt`, `map`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -245,7 +246,10 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/yearend` | `yearend_preview` |
 | POST | `/api/yearend` | `yearend_run` |
 | POST | `/api/yearend/server` | `yearend_server_run` |
+| GET | `/api/teacher-accounts` | `teacher_accounts_overview` |
+| POST | `/api/teacher-accounts` | `teacher_accounts_create` |
 | GET | `/api/class-timetables` | `class_timetables_overview` |
+| POST | `/api/class-timetables/import` | `class_timetables_import` |
 | GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_get` |
 | PUT | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_save` |
 | POST | `/api/students/import-all/preview` | `students_all_preview` |
@@ -254,6 +258,8 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/students/all` | `all_students` |
 | POST | `/api/students/parse` | `parse_students` |
 | GET | `/api/timetable` | `get_timetable` |
+| GET | `/api/timetable/from-school` | `timetable_from_school` |
+| POST | `/api/timetable/from-school` | `timetable_from_school` |
 | PUT | `/api/timetable` | `put_timetable` |
 | GET | `/api/bell` | `get_bell` |
 | PUT | `/api/bell` | `put_bell` |
