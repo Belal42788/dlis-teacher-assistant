@@ -6,11 +6,13 @@
 
 ## The project in one minute
 
-| Part | Who it is for | What it is |
-|---|---|---|
-| **Desktop app** (Windows and Mac) | Teachers | Timetable, school calendar, the school's official Word files in one click, files, question bank, marks, and AI tools that never see a student's name. Data stays in a folder on the teacher's computer. |
-| **Family portal** (website) | Parents and students | A read-only window into what the teacher chooses to publish: grades, the week plan with homework, files by week, the class timetable, the school calendar, announcements, and messages with teachers. |
-| **Android app** | Parents and students | The same family portal packed as an app with an icon and full screen. It is the portal itself, not a second copy. |
+The project has three parts.
+
+**Desktop app (Windows and Mac), for teachers.** Timetable, school calendar, the school's official Word files in one click, files, question bank, marks, and AI tools that never see a student's name. Data stays in a folder on the teacher's computer.
+
+**Family portal (website), for parents and students.** A read-only window into what the teacher chooses to publish: grades, the week plan with homework, files by week, the class timetable, the school calendar, announcements, and messages with teachers.
+
+**Android app, for parents and students.** The same family portal packed as an app with an icon and full screen. It is the portal itself, not a second copy.
 
 How they fit together: the teacher works in the desktop app. When the teacher publishes something, it goes to the school's own free Supabase project. The portal and the Android app read from there. Parents never see the lesson plan, and nothing about students is in this public code.
 
@@ -18,25 +20,63 @@ How they fit together: the teacher works in the desktop app. When the teacher pu
 
 Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent signs up once with a code from the school and sees their children. A student has their own account and sees the same school information. Parents and students each write as themselves.
 
-| | |
-|---|---|
-| **Home**: the child's name, the current trimester and week, this week's homework, new messages, latest files and announcements, and what is coming up at school. | ![Portal home](docs/images/portal/home.png) |
-| **Study**: the week plan (homework, material links, quiz alerts) and every file the teacher published, sorted by grade and week. New files are marked. | ![Week plan](docs/images/portal/week.png) |
-| **Grades**: weekly marks per subject. | ![Grades](docs/images/portal/grades.png) |
-| **Class timetable and school calendar**: today's periods with the teacher of each, the whole week, and the official school calendar with holidays and exams for the child's grade. | ![Timetable](docs/images/portal/timetable.png) ![Calendar](docs/images/portal/calendar.png) |
-| **Messages**: talk to a teacher and report a message to the school administration. | ![Messages](docs/images/portal/chat.png) |
-| **Students**: a student account sees the same school information. A parent's conversation with a teacher shows to the student read-only. | ![Student](docs/images/portal/student.png) |
-| **Arabic and English**, with a text size setting. | ![English](docs/images/portal/english.png) |
+### Home
+The child's name, the current trimester and week, this week's homework, new messages, latest files and announcements, and what is coming up at school.
+
+![Portal home](docs/images/portal/home.png)
+
+### Study
+The week plan (homework, material links, quiz alerts) and every file the teacher published, sorted by grade and week. New files are marked.
+
+![Week plan](docs/images/portal/week.png)
+
+### Grades
+Weekly marks per subject.
+
+![Grades](docs/images/portal/grades.png)
+
+### Class timetable
+Today's periods with the teacher of each, and the whole week.
+
+![Timetable](docs/images/portal/timetable.png)
+
+### School calendar
+The official school calendar with holidays and exams for the child's grade.
+
+![Calendar](docs/images/portal/calendar.png)
+
+### Messages
+Talk to a teacher and report a message to the school administration.
+
+![Messages](docs/images/portal/chat.png)
+
+### Students
+A student account sees the same school information. A parent's conversation with a teacher shows to the student read-only.
+
+![Student](docs/images/portal/student.png)
+
+### Arabic and English
+Both languages, with a text size setting.
+
+![English](docs/images/portal/english.png)
 
 ## Android app
 
 The family portal packed with Capacitor, so families get an app icon and a full-screen app instead of a web page. It is built from the `portal/` folder by the **Build Android app** workflow (GitHub, Actions) and installed from the APK. Every build is signed with the school's own key, so phones update in place. Details: [`android_app/README.md`](android_app/README.md).
 
-| Home | Files | Timetable | Messages |
-|---|---|---|---|
-| ![Home](docs/images/portal/phone-home.png) | ![Files](docs/images/portal/phone-files.png) | ![Timetable](docs/images/portal/phone-timetable.png) | ![Messages](docs/images/portal/phone-chat.png) |
-
 *The phone pictures show the portal at phone width with invented data. The Android wrapper only adds the app icon and loading screen.*
+
+### Home
+![Home](docs/images/portal/phone-home.png)
+
+### Files
+![Files](docs/images/portal/phone-files.png)
+
+### Timetable
+![Timetable](docs/images/portal/phone-timetable.png)
+
+### Messages
+![Messages](docs/images/portal/phone-chat.png)
 
 ## Desktop app for teachers
 
