@@ -16,7 +16,7 @@ How they fit together: the teacher works in the desktop app. When the teacher pu
 
 ## Family portal (parents and students)
 
-Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent signs up once with a code from the school and sees their children. A student has their own account and sees the same school information. Students can talk to teachers as students; parents talk as parents.
+Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent signs up once with a code from the school and sees their children. A student has their own account and sees the same school information. Parents and students each write as themselves.
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent si
 | **Grades**: weekly marks per subject. | ![Grades](docs/images/portal/grades.png) |
 | **Class timetable and school calendar**: today's periods with the teacher of each, the whole week, and the official school calendar with holidays and exams for the child's grade. | ![Timetable](docs/images/portal/timetable.png) ![Calendar](docs/images/portal/calendar.png) |
 | **Messages**: talk to a teacher and report a message to the school administration. | ![Messages](docs/images/portal/chat.png) |
-| **Students**: a student account sees the same school information and writes as the student. | ![Student](docs/images/portal/student.png) |
+| **Students**: a student account sees the same school information. A parent's conversation with a teacher shows to the student read-only. | ![Student](docs/images/portal/student.png) |
 | **Arabic and English**, with a text size setting. | ![English](docs/images/portal/english.png) |
 
 ## Android app
