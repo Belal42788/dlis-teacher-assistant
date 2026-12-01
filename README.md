@@ -130,6 +130,6 @@ python scripts/e2e.py          # runs the whole app in a real browser
 * The structure and how everything fits together: [`docs/DEVELOPER.md`](docs/DEVELOPER.md)
 * The roadmap and what is done: [`docs/ROADMAP_AR.md`](docs/ROADMAP_AR.md)
 * Building the installers and setting up a school (Arabic): [`docs/BUILD_AR.md`](docs/BUILD_AR.md)
-* The desktop pictures are made with invented data by `python scripts/make_readme_shots.py`. The portal pictures come from `SHOTS=docs/images/portal python scripts/portal_check.py`, which runs the portal against a fake server.
+* The desktop pictures are made with invented data by `python scripts/make_readme_shots.py`. The portal pictures are taken against a fake server with invented data, the same way `scripts/portal_check.py` runs the portal (`docs/images/portal` is Arabic, `docs/images/portal-en` is the same pages in English).
 
 The Arabic version of this page: [`README_AR.md`](README_AR.md)
