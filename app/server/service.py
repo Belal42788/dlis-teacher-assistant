@@ -182,7 +182,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, BankMixin, H
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return self._result(out)
 
-    REMINDER_DEFAULTS = {"enabled": True, "minutes": 10, "skip_back_to_back": True, "sound": True, "ring_seconds": 60, "muted_date": "", "events_eve": True, "events_time": "13:00", "prayer": True, "tomorrow": True, "tomorrow_time": "19:00"}
+    REMINDER_DEFAULTS = {"enabled": True, "minutes": 10, "skip_back_to_back": True, "sound": True, "sound_kind": "bell", "ring_seconds": 60, "muted_date": "", "events_eve": True, "events_time": "13:00", "prayer": True, "tomorrow": True, "tomorrow_time": "19:00"}
 
     def get_reminders(self) -> dict:
         saved = paths.read_prefs().get("reminders")
@@ -196,6 +196,11 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, BankMixin, H
             cur["skip_back_to_back"] = bool(b["skip_back_to_back"])
         if "sound" in b:
             cur["sound"] = bool(b["sound"])
+        if "sound_kind" in b:
+            from ..core.sounds import SOUNDS
+            if b["sound_kind"] not in SOUNDS:
+                raise AppError("invalid_data", "Choose one of the sounds in the list.")
+            cur["sound_kind"] = b["sound_kind"]
         if "minutes" in b:
             m = int(b["minutes"] or 10)
             if m not in (5, 10, 15, 20, 30):

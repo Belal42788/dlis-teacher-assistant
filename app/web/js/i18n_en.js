@@ -326,5 +326,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   tt_school_pick_title: "Choose your name from the school timetables", tt_school_pick_lead: "Your name in the app is not spelled the way it is in the timetable (the spelling may differ). Pick yours from the list.", tt_school_pick_label: "My name in the timetable", tt_school_pick_go: "Continue",
   ms_refresh: "Refresh", ms_offline: "No connection to the server right now — you are seeing the last saved messages. They update by themselves when the internet is back.", ms_unread_n: "{n} new messages", ms_new_msgs: "New messages", ms_sending: "Sending…", ms_failed: "Not sent — tap to try again", ms_open_talk: "Open the conversation",
   ms_notice_title: "New message", ms_notice_report: "A message was reported", ms_today_new: "You have {n} new messages from families and students", ms_today_open: "Open messages",
+  cd_removed_old: "{n} old duplicate copies of students were removed (their names had been corrected).", cd_old_in_use: "{n} old copies are still used by a parent or grades, so they were kept.",
+  rem_tone: "Alarm sound", rem_tone_play: "Play", snd_bell: "Bell", snd_school: "School bell", snd_chime: "Soft chime", snd_marimba: "Marimba", snd_melody: "Calm melody", snd_soft: "Very soft", snd_digital: "Digital", snd_classic: "Old beep",
   err_school_students_none: "No students with a class were found. Every row needs the class and the student's name.",
 };

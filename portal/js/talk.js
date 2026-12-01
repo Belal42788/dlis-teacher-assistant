@@ -61,7 +61,8 @@ export async function viewMessages(box, ctx) {
       const own = m.sender_id === me().uid, rn = roleName(m.sender_role), nm = m.sender_role === "teacher" || m.sender_role === "admin" ? (m.sender_name || tn) : "";
       const rep = h("div", { class: "report-box", hidden: true });
       const b = h("div", { class: "bubble" + (own ? " mine" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") },
-        h("div", { class: "who" }, h("span", { class: "r " + (m.sender_role || "") }, rn || "—"), own ? t("you") : nm),
+        // A label only where it tells something new: never on your own messages, and not on the teacher whose name is already at the top of the chat
+        !own && (m.sender_role === "admin" || !mine) ? h("div", { class: "who" }, h("span", { class: "r " + (m.sender_role || "") }, rn || "—"), nm) : null,
         h("p", {}, ...linkify(m.body)),
         h("div", { class: "meta" }, m.failed ? h("button", { onclick: () => retry(m) }, t("sendFailRetry")) : h("span", {}, m.pending ? t("sending") : fmtWhen(m.created_at)), own || m.pending || m.failed ? null : h("button", { onclick: () => { rep.hidden = !rep.hidden; } }, icon("flag"), t("report"))), rep);
       const why = h("input", { type: "text", maxlength: "200", placeholder: t("reportWhy") });
@@ -82,12 +83,13 @@ export async function viewMessages(box, ctx) {
         log.replaceChildren();
         if (hadUnread && newFrom === null) { const f = fresh.find((m) => m.sender_id !== me().uid && Date.parse(m.created_at) > readAt); if (f) newFrom = f.id; }   // the line «new messages» goes above the first unread one
       }
+      pane.querySelector(".kind-note")?.remove();
       fresh.forEach((m) => {
         seen.add(m.id); all.push(m); last = m.created_at;
         if (m.id === newFrom) log.append(h("div", { class: "newline", role: "separator" }, h("span", {}, t("newMsgs"))));
         log.append(bubble(m));
       });
-      if (near || fresh.some((m) => m.sender_id === me().uid) || fresh.length === rows.length) { const mark = log.querySelector(".newline"); log.scrollTop = mark && fresh.length === rows.length ? Math.max(0, mark.offsetTop - 10) : log.scrollHeight; }
+      if (near || fresh.some((m) => m.sender_id === me().uid) || fresh.length === rows.length) log.scrollTop = log.scrollHeight;     // always down to the newest, where the writing box is
       return fresh.some((m) => m.sender_id !== me().uid);
     };
     const text = h("textarea", { rows: "1", maxlength: "1000", placeholder: t("writeHere"), "aria-label": t("writeHere") });
@@ -109,11 +111,23 @@ export async function viewMessages(box, ctx) {
     clear(pane,
       h("div", { class: "chat-head" }, h("button", { class: "btn ghost small only-phone", "aria-label": t("back"), onclick: () => { sel = null; drawSide(); drawPane(); } }, icon("back")), h("span", { class: "avatar" }, initial(tn)),
         h("div", { class: "tx" }, h("b", {}, tn), h("small", {}, teacherOf(th).subjects.join("، "))), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
-      h("div", { class: "note lock-note" }, icon("info"), kindNote(th.kind)),
+      h("div", { class: "note lock-note kind-note" }, icon("info"), kindNote(th.kind)),      // explains who is in the conversation; it goes once there are messages
       log,
       mine ? h("div", { class: "compose" }, text, h("button", { class: "btn primary", onclick: send }, icon("send"), t("sendBtn"))) : h("div", { class: "note lock-note" }, icon("lock"), t("readOnly").replace("{who}", who)),
       h("div", { class: "foot-note" }, icon("info"), t("watched")));
     if (all.length) add(all.splice(0)); else log.append(data.last[th.id] ? h("div", { class: "empty" }, t("loading")) : emptyBox());   // the copy shows at once; an empty conversation has nothing to load
+    // On a phone the conversation fills the screen under the top bar, so the writing box is in view at once and the keyboard pushes it up instead of covering it.
+    const fit = () => {
+      if (!pane.isConnected) return;
+      if (!matchMedia("(max-width: 720px)").matches) { pane.style.height = ""; return; }
+      const vv = window.visualViewport, vh = vv ? vv.height : innerHeight, bar = document.querySelector(".sticky")?.offsetHeight || 0;
+      pane.style.height = Math.max(240, vh - bar - 10) + "px";
+      window.scrollTo(0, Math.max(0, pane.getBoundingClientRect().top + window.scrollY - bar - 4));
+      log.scrollTop = log.scrollHeight;
+    };
+    requestAnimationFrame(fit); setTimeout(fit, 250);
+    window.visualViewport?.addEventListener("resize", fit);
+    const unfit = () => { window.visualViewport?.removeEventListener("resize", fit); pane.style.height = ""; };
     let busy = false;
     const pull = async (first) => {
       if (busy) return; busy = true;
@@ -128,15 +142,15 @@ export async function viewMessages(box, ctx) {
       busy = false;
     };
     pull(true);
-    const timer = setInterval(() => pull(false), 3000);
-    stop = () => clearInterval(timer);
+    const timer = setInterval(() => { if (!document.hidden) pull(false); }, 5000);
+    stop = () => { clearInterval(timer); unfit(); };
     ctx.onLeave(() => stop && stop());
   };
 
   drawSide(); drawPane();
   fresh().catch(() => {});
   // the list itself refreshes now and then (new conversations, previews, the unread numbers)
-  const every = setInterval(async () => { try { const d = await threadsFor(k); data = d; offline = false; S.unread = d.count; ctx.badge(); drawSide(); } catch { offline = true; drawSide(); } }, 10000);
+  const every = setInterval(async () => { try { const d = await threadsFor(k); data = d; offline = false; S.unread = d.count; ctx.badge(); drawSide(); } catch { offline = true; drawSide(); } }, 20000);
   ctx.onLeave(() => clearInterval(every));
 
 }

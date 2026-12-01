@@ -27,26 +27,39 @@ function syncAll() {
 }
 
 const nativeSound = () => !!window.pywebview?.api?.reminder_alert;   // the desktop app rings by itself, also when minimised
+export const SOUND_IDS = ["bell", "school", "chime", "marimba", "melody", "soft", "digital", "classic"];
+let tones = null;
+async function loadTones() { if (!tones) { try { tones = (await api.get("/api/reminders/sounds")).sounds; } catch { tones = []; } } return tones; }
+// The same tones as the desktop's own sound (described as notes by the program), played by the browser: used in a browser window and for the preview.
+export async function playTone(kind) {
+  const tone = (await loadTones()).find((x) => x.id === kind) || (await loadTones())[0];
+  if (!tone) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), norm = tone.partials.reduce((a, [, v]) => a + v, 0);
+    tone.notes.forEach(([f, t0, dur, amp, decay]) => tone.partials.forEach(([mult, pv]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t0, peak = Math.max(0.0002, amp * pv / norm * 0.8);
+      o.type = tone.square ? "square" : "sine"; o.frequency.value = f * mult; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak, at + 0.008);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * Math.exp(-decay * dur)), at + dur - 0.03); g.gain.linearRampToValueAtTime(0.0001, at + dur);
+      o.start(at); o.stop(at + dur + 0.02);
+    }));
+    setTimeout(() => ctx.close(), (tone.length + 0.5) * 1000);
+  } catch { /* sound is optional */ }
+}
+export function previewSound(kind) {
+  try { if (window.pywebview?.api?.play_sound) return window.pywebview.api.play_sound(kind); } catch { /* browser mode */ }
+  playTone(kind);
+}
 function beep() {
   if (!cfg?.sound || nativeSound()) return;
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.28, 0.56].forEach((at) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.22);
-      o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.25);
-    });
-    setTimeout(() => ctx.close(), 1500);
-  } catch { /* sound is optional */ }
+  playTone(cfg.sound_kind || "bell");
 }
 
 async function save(change) { cfg = await api.put("/api/reminders", change); return cfg; }
 
 function show(item, key, minutesLeft) {
-  const card = h("div", { class: "reminder", role: "alert" });
+  if ([...container().querySelectorAll(".reminder")].some((c) => c.dataset.what === `${item.start}|${item.label}`)) return;     // the same reminder at the same minute is shown (and rung) once
+  const card = h("div", { class: "reminder", role: "alert", "data-what": `${item.start}|${item.label}` });
   let ringTimer = null;
   const close = () => { clearInterval(ringTimer); card.remove(); syncAll(); try { window.pywebview?.api?.reminder_stop?.(); } catch { /* browser mode */ } };
   const when = item.alarm ? t("rem_alarm", { what: item.label }) : minutesLeft <= 0 ? t("rem_now", { what: item.label, time: fmt12(item.start) }) : t("rem_in", { what: item.label, n: Math.ceil(minutesLeft), time: fmt12(item.start) });
@@ -64,8 +77,8 @@ function show(item, key, minutesLeft) {
   ringTimer = setInterval(() => {
     if (!card.isConnected || (ringMs && Date.now() - began >= ringMs)) { clearInterval(ringTimer); return; }
     beep();
-  }, 2500);
-  try { window.pywebview?.api?.reminder_alert?.(item.alarm ? item.label : `${item.label} ${fmt12(item.start)}`, !!cfg?.sound, cfg?.ring_seconds ?? 60); } catch { /* browser mode */ }
+  }, 4000);
+  try { window.pywebview?.api?.reminder_alert?.(item.alarm ? item.label : `${item.label} ${fmt12(item.start)}`, !!cfg?.sound, cfg?.ring_seconds ?? 60, cfg?.sound_kind || "bell"); } catch { /* browser mode */ }
 }
 
 async function loadDay() {

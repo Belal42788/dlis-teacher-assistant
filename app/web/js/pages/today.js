@@ -11,13 +11,25 @@ import { menuItem, moreMenu } from "../components/lesson_menu.js";
 import { coverDialog as openCover, moveDialog as openMove } from "../components/today_dialogs.js";
 import { sideBoxes, weekBadge, notices, trackNow } from "../components/today_parts.js";
 
+const seen = new Map();      // day -> the last answers, kept while the program is open
+
 export async function renderToday(root) {
   let day = todayIso();
   let logInfo = { last: {}, today: [] };
 
-  async function load() {
-    const [d, structure, tasks, lastRes, dayLog] = await Promise.all([api.get(`/api/today?date=${day}`), api.get("/api/structure"), api.get("/api/tasks"),
-      api.get("/api/log/last"), api.get(`/api/log?date=${day}`)]);
+  // Coming back to this page shows what was there at once; the fresh answer is fetched behind it and the page is only redrawn when something is different.
+  async function load(first = false) {
+    const key = day, hit = seen.get(key);
+    if (first && hit) paint(hit.data);
+    const data = await Promise.all([api.get(`/api/today?date=${key}`), api.get("/api/structure"), api.get("/api/tasks"), api.get("/api/log/last"), api.get(`/api/log?date=${key}`)]);
+    if (key !== day) return;                           // another day was chosen while this one was loading
+    const sig = JSON.stringify(data);
+    seen.set(key, { sig, data });
+    if (first && hit && hit.sig === sig) return;      // nothing new: nothing redrawn
+    paint(data);
+  }
+
+  function paint([d, structure, tasks, lastRes, dayLog]) {
     logInfo = { last: lastRes.last, today: dayLog.entries };
     state.structure = structure;
     const isToday = day === todayIso();
@@ -32,9 +44,9 @@ export async function renderToday(root) {
           h("div", { class: "muted today-sub" }, isToday ? [fmtDate(day, { weekday: "long", day: "numeric", month: "long" }), d.school_day ? ` · ${t("td_day_sum", { a: d.sessions.length, b: (d.duties || []).length })}` : ""] : [t("today_other_day"), " ", fmtDate(day)])),
         weekBadge(pos), h("span", { class: "grow" }),
         h("div", { class: "row" },
-          h("button", { class: "btn small", "aria-label": t("previous_day"), onClick: () => { day = addDays(day, -1); load(); } }, icon("back"), t("previous_day")),
-          isToday ? null : h("button", { class: "btn small", onClick: () => { day = todayIso(); load(); } }, t("back_to_today")),
-          h("button", { class: "btn small", "aria-label": t("next_day"), onClick: () => { day = addDays(day, 1); load(); } }, t("next_day"), icon("chevron")))),
+          h("button", { class: "btn small", "aria-label": t("previous_day"), onClick: () => { day = addDays(day, -1); load(true); } }, icon("back"), t("previous_day")),
+          isToday ? null : h("button", { class: "btn small", onClick: () => { day = todayIso(); load(true); } }, t("back_to_today")),
+          h("button", { class: "btn small", "aria-label": t("next_day"), onClick: () => { day = addDays(day, 1); load(true); } }, t("next_day"), icon("chevron")))),
       notices(d, structure),
       h("div", { class: "today-cols" },
         h("div", { class: "today-main" }, nextBox, sessionsView(d, structure, isToday, nextBox)),
@@ -166,5 +178,5 @@ export async function renderToday(root) {
       h("a", { class: "btn", href: "#/timetable" }, icon("timetable"), t("open_timetable"))));
   }
 
-  await load();
+  await load(true);
 }

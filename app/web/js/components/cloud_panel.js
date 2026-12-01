@@ -9,8 +9,8 @@ function codesBox() {
   return h("div", {}, h("hr"), h("h3", {}, t("cd_title")), h("p", { class: "muted" }, t("cd_lead")),
     h("button", { class: "btn primary", onClick: () => guarded(async () => {
       res.textContent = t("cl_testing");
-      const r = await api.post("/api/codes/prepare", {});
-      res.replaceChildren(`${t("cd_done", { n: r.new, total: r.total })} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("cd_open")));
+      let r; try { r = await api.post("/api/codes/prepare", {}); } catch (e) { res.textContent = ""; throw e; }
+      res.replaceChildren(`${t("cd_done", { n: r.new, total: r.total })}${r.removed_old ? " " + t("cd_removed_old", { n: r.removed_old }) : ""}${r.old_in_use ? " " + t("cd_old_in_use", { n: r.old_in_use }) : ""} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("cd_open")));
     }) }, icon("file"), t("cd_make")), res);
 }
 
@@ -44,7 +44,7 @@ function backupBox() {
   return h("div", {}, h("hr"), h("h3", {}, t("bk_srv_title")), h("p", { class: "muted" }, t("bk_srv_lead")),
     h("button", { class: "btn", onClick: () => guarded(async () => {
       res.textContent = t("cl_testing");
-      const r = await api.post("/api/cloud/backup", {});
+      let r; try { r = await api.post("/api/cloud/backup", {}); } catch (e) { res.textContent = ""; throw e; }
       res.replaceChildren(`${t("bk_srv_done", { n: Object.values(r.counts).reduce((a, b) => a + b, 0) })} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path, folder: true })) }, icon("folder"), t("d_open_folder")));
     }) }, icon("file"), t("bk_srv_make")), res);
 }
@@ -86,11 +86,11 @@ export function cloudPanel() {
       c.signed_in
         ? h("div", {}, h("p", {}, icon("user"), " ", h("b", {}, c.email), " · ", roleName(c.role)),
             h("div", { class: "row" },
-              h("button", { class: "btn", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); const r = await api.post("/api/cloud/test", {}); out.textContent = `${t("cl_ok")} · ${roleName(r.role)}`; }) }, icon("check"), t("cl_test")),
+              h("button", { class: "btn", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); try { const r = await api.post("/api/cloud/test", {}); out.textContent = `${t("cl_ok")} · ${roleName(r.role)}`; } catch (e) { out.textContent = ""; await draw(); throw e; } }) }, icon("check"), t("cl_test")),
               h("button", { class: "btn ghost", onClick: () => guarded(async () => { await api.post("/api/cloud/logout", {}); out.textContent = ""; await draw(); }) }, t("cl_logout"))))
         : h("div", {}, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass),
             h("div", { class: "row" },
-              h("button", { class: "btn primary", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); await api.post("/api/cloud/login", { email: email.value, password: pass.value }); out.textContent = ""; await draw(); }) }, t("cl_login")),
+              h("button", { class: "btn primary", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); try { await api.post("/api/cloud/login", { email: email.value, password: pass.value }); } catch (e) { out.textContent = ""; throw e; } out.textContent = ""; await draw(); }) }, t("cl_login")),
               h("button", { class: "btn ghost", onClick: () => guarded(async () => { if (await confirmBox(t("cl_forget_confirm"), { okLabel: t("cl_forget"), danger: true })) { await api.post("/api/cloud/forget", {}); await draw(); } }) }, t("cl_forget")))),
       admin ? h("div", {}, h("hr"), adminBox(c)) : null,
       admin ? codesBox() : null,

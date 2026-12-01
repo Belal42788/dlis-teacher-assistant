@@ -265,3 +265,6 @@ table.tt-week td:first-child { min-width: 4.8rem; }
 .lnk { color: var(--blue-dark, #1f5f86); text-decoration: underline; overflow-wrap: anywhere; }
 .news-img { display: block; max-width: 100%; max-height: 22rem; width: auto; height: auto; object-fit: contain; border-radius: 10px; margin: .3rem 0; background: var(--paper); }
 @media (max-width: 720px) { .talk.open .chat { height: calc(100dvh - 9rem); min-height: 0; } .talk.open .log { max-height: none; min-height: 0; } }
+.link-row { width: 100%; text-align: start; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: .45rem 0; }
+.link-row:focus-visible { outline: 2px solid var(--blue, #2b7bb5); outline-offset: 2px; border-radius: 8px; }
+.card[id^="news-"] { scroll-margin-top: 8rem; }

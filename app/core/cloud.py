@@ -21,13 +21,15 @@ def clean_url(u: str) -> str:
 
 
 class Cloud:
-    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12, on_refresh=None):
+    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12, on_refresh=None, reload=None, on_dead=None):
         self.url, self.key, self.refresh, self.timeout = clean_url(url), (anon_key or "").strip(), refresh_token, timeout
         self.access, self.access_until, self.user = "", 0.0, {}
         self.on_refresh = on_refresh                  # called with every new refresh token: the server throws the old one away each time, so it must be saved at once
+        self.reload = reload                          # () -> the refresh token saved on disk now (another copy of the program may have renewed it)
+        self.on_dead = on_dead                        # called when the saved sign-in is really finished (the person must sign in again)
         self._lock = threading.RLock()                # two requests must never use the same refresh token at the same moment
 
-    def _call(self, method: str, path: str, body=None, token: str = "", extra: dict | None = None):
+    def _call(self, method: str, path: str, body=None, token: str = "", extra: dict | None = None, timeout: int | None = None):
         if not self.url or not self.key:
             raise AppError("cloud_not_set", "The server address and key are not set yet.", status=400)
         data = json.dumps(body).encode() if body is not None else None
@@ -39,7 +41,7 @@ class Cloud:
         for k, v in (extra or {}).items():
             req.add_header(k, v)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:
             msg = why = ""
@@ -95,12 +97,25 @@ class Cloud:
                 return self.access
             if not self.refresh:
                 raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+            # A slow answer must not be mistaken for a lost one: the server throws the old token away as soon as it renews it, so this call gets a long time to answer.
             try:
-                self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}))
+                self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}, timeout=45))
             except AppError as e:
-                if e.code == "cloud_bad_login":       # the saved sign-in ran out: that is not a wrong password, the person only has to sign in again
-                    raise AppError("cloud_session_expired", "Your sign-in to the school server ended. Sign in again with your email and password.", status=401) from None
-                raise
+                if e.code != "cloud_bad_login":
+                    raise
+                saved = (self.reload() if self.reload else "") or ""
+                if saved and saved != self.refresh:              # another copy of the program renewed it and saved the newer one: use that
+                    self.refresh = saved
+                    try:
+                        self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": saved}, timeout=45))
+                        return self.access
+                    except AppError as e2:
+                        if e2.code != "cloud_bad_login":
+                            raise
+                self.access, self.access_until = "", 0.0           # the saved sign-in ran out: that is not a wrong password, the person only has to sign in again
+                if self.on_dead:
+                    self.on_dead()
+                raise AppError("cloud_session_expired", "Your sign-in to the school server ended. Sign in again with your email and password.", status=401) from None
             return self.access
 
     def role(self) -> str:

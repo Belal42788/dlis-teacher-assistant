@@ -67,7 +67,7 @@ class TestLayers(unittest.TestCase):
 
 class TestDeadCode(unittest.TestCase):
     # Names that are called from outside Python: the window's JavaScript bridge, the web server's own method names, the HTML parser's hooks.
-    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "_days", "_time"}
+    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "_days", "_time"}
 
     def test_every_function_in_app_is_used_somewhere(self):
         texts = {p: p.read_text(encoding="utf-8") for p in py_files(ROOT) if ".git" not in p.parts}

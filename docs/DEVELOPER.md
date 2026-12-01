@@ -57,7 +57,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 594 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 492 |
+| `CloudMixin` | `app/server/cloud_service.py` | 524 |
 | `MessagesMixin` | `app/server/messages_service.py` | 214 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -139,6 +139,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/bootstrap` | `bootstrap` |
 | PUT | `/api/prefs` | `set_language` |
 | POST | `/api/data-folder` | `set_data_folder` |
+| GET | `/api/reminders/sounds` |  |
 | GET | `/api/reminders` | `get_reminders` |
 | GET | `/api/sources` | `list_sources` |
 | GET | `/api/sources/pick` | `list_pickable_sources` |

@@ -273,21 +273,26 @@ def _selftest(server, out_file: str) -> int:
     return 0 if not problems else 1
 
 
-def _native_beep() -> None:
-    """The computer's own beep: a minimised web page is not allowed to make sound."""
+def _native_play(kind: str) -> float:
+    """Plays the chosen tone with the computer's own sound (a minimised web page is not allowed to make sound). Returns the seconds to wait before the next one."""
+    from .core import sounds
     try:
+        data = sounds.wav_bytes(kind)
         if sys.platform == "win32":
             import winsound
-            for _ in range(3):
-                winsound.Beep(880, 200)
-                time.sleep(0.08)
+            winsound.PlaySound(data, winsound.SND_MEMORY)
         elif sys.platform == "darwin":
             import subprocess
-            subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], timeout=5)
+            import tempfile
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+                f.write(data)
+            subprocess.run(["afplay", f.name], timeout=10)
+            Path(f.name).unlink(missing_ok=True)
         else:
             print("\a", end="", flush=True)
     except Exception:
         pass
+    return sounds.SOUNDS[sounds.sound_id(kind)]["gap"]
 
 
 def _drag_window(window) -> None:
@@ -355,18 +360,29 @@ def _run_app_window(server, args) -> int:
     state = {"tray": None, "quitting": False, "hidden": False, "was_max": bool(paths.read_prefs().get("window_max"))}
     holder: dict = {}
 
-    ring_stop = threading.Event()
+    ring = {"stop": None}
 
-    def start_ring(seconds):
-        ring_stop.set()          # one ring at a time
-        time.sleep(0.05)
-        ring_stop.clear()
+    def stop_ring():
+        ev = ring["stop"]
+        if ev:
+            ev.set()
+        if sys.platform == "win32":
+            try:
+                import winsound
+                winsound.PlaySound(None, winsound.SND_PURGE)         # the tone that is playing stops too
+            except Exception:
+                pass
+
+    def start_ring(seconds, kind="bell"):
+        stop_ring()              # one ring at a time: every ring has its own stop flag, so an old one can never keep going beside the new one
+        ev = threading.Event()
+        ring["stop"] = ev
 
         def run():
             end = time.time() + (seconds if seconds > 0 else 3600)
-            while not ring_stop.is_set() and time.time() < end:
-                _native_beep()
-                ring_stop.wait(1.8)
+            while not ev.is_set() and time.time() < end:
+                gap = _native_play(kind)
+                ev.wait(gap)
         threading.Thread(target=run, daemon=True).start()
 
     def remember_max():
@@ -474,14 +490,21 @@ def _run_app_window(server, args) -> int:
             threading.Thread(target=_notify, args=(title, text), daemon=True).start()
 
         def reminder_stop(self):
-            ring_stop.set()
+            stop_ring()
 
-        def reminder_alert(self, text="", sound=True, seconds=60):
+        def play_sound(self, kind="bell"):
+            """The preview in Settings (and the test reminder)."""
+            stop_ring()
+            ev = threading.Event()
+            ring["stop"] = ev
+            threading.Thread(target=_native_play, args=(kind,), daemon=True).start()
+
+        def reminder_alert(self, text="", sound=True, seconds=60, kind="bell"):
             """A reminder is due: bring the window up, ring (played by the computer itself, because a minimised
             web page is not allowed to make sound) and show a balloon if it was hidden."""
             was_hidden = state["hidden"]
             if sound:
-                start_ring(int(seconds or 0))
+                start_ring(int(seconds or 0), kind)
             show_window(force_max=True)
             if was_hidden and state["tray"]:
                 try:

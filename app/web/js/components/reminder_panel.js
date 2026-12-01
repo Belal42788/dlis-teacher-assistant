@@ -4,7 +4,7 @@ import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { todayIso, fmt12 } from "../labels.js";
 import { timeInput12 } from "./time12.js";
-import { testReminder } from "../reminders.js";
+import { testReminder, previewSound, SOUND_IDS } from "../reminders.js";
 
 // Settings > Reminders
 export function reminderPanel() {
@@ -28,6 +28,10 @@ export function reminderPanel() {
           [5, 10, 15, 20, 30].map((m) => h("option", { value: m, selected: m === cfg.minutes }, t("rem_min", { n: m }))))),
       check(t("rem_skip_b2b"), "skip_back_to_back"),
       check(t("rem_sound"), "sound"),
+      h("label", { class: "row", style: { marginBottom: ".5rem" } }, t("rem_tone"),
+        h("select", { style: { width: "auto" }, onChange: async (e) => { await save({ sound_kind: e.target.value }); previewSound(e.target.value); } },
+          SOUND_IDS.map((id) => h("option", { value: id, selected: id === (cfg.sound_kind || "bell") }, t(`snd_${id}`)))),
+        h("button", { class: "btn small", type: "button", "aria-label": t("rem_tone_play"), title: t("rem_tone_play"), onClick: () => previewSound(cfg.sound_kind || "bell") }, icon("clock"), t("rem_tone_play"))),
       check(t("rem_prayer_on"), "prayer"),
       check(t("rem_tomorrow_on"), "tomorrow"),
       h("label", { class: "row", style: { marginBottom: ".5rem" } }, t("rem_tomorrow_at"), tmTime),

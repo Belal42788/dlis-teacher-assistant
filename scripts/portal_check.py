@@ -111,9 +111,9 @@ with sync_playwright() as p:
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")
     nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector("text=Ali did well today")
-    assert "المدرس" in pg.inner_text(".bubble .who"), "the teacher's message must be labelled"; shot(pg, "06-chat")
+    assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
-    assert "ولي الأمر" in pg.inner_text(".bubble.mine .who"), "my message must say parent"
+    assert pg.locator(".bubble.mine .who").count() == 0, "my own message carries no label"
     assert any(s[0] == "POST" and "/messages" in s[1] and s[2] == {"thread_id": "th1", "body": "Thank you, teacher"} for s in seen), "message not sent"
     DB["messages"].append({"id": "m9", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "See you tomorrow https://example.com/page.", "created_at": "2026-11-24T09:10:00Z"})
     pg.wait_for_selector("text=See you tomorrow", timeout=6000)                                     # the chat refreshes by itself
@@ -156,7 +156,7 @@ with sync_playwright() as p:
     assert pg.is_visible("text=تقدر تقراها بس") and not pg.is_visible(".compose"), "a parents' talk is read-only for the student"; shot(pg, "13-student-readonly")
     pg.click("text=رسالة جديدة"); pg.click(".pick .row >> text=Mr Ahmed"); pg.wait_for_selector(".compose")
     assert any(s[0] == "POST" and s[1].startswith("/rest/v1/threads") and s[2]["kind"] == "student_teacher" for s in seen), "a student talk must be the student's kind"
-    pg.fill(".compose textarea", "May I ask something?"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=May I ask something?"); assert "الطالب" in pg.inner_text(".bubble.mine .who")
+    pg.fill(".compose textarea", "May I ask something?"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=May I ask something?"); assert pg.locator(".bubble.mine .who").count() == 0
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ the link in the "forgot password" email: a new password screen, then straight in
     ROLE["v"] = "parent"; seen.clear(); pg, errs = fresh(b, 1280)

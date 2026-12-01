@@ -37,6 +37,12 @@ def _small_jpeg(b64: str, side: int = 1280) -> bytes:
 ROLES = ("admin", "teacher", "parent", "none")
 
 
+def _typed_name(name: str, english: str) -> str:
+    """The name as the school typed it. An English-only name gets a machine-made Arabic one (to_arabic): that one is never shown as if somebody typed it."""
+    from ..core.translit import to_arabic
+    return english if english and to_arabic(english) == name else name
+
+
 class CloudMixin:
     def _cloud_path(self):
         return self._need_store().root / "cloud.json"
@@ -61,7 +67,7 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         c = getattr(self, "_cloud_live", None)
         if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]):
-            c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh)
+            c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh, reload=lambda: self._cloud_cfg()["refresh"], on_dead=self._cloud_dead)
         return c
 
     def _cloud_keep_refresh(self, token: str) -> None:
@@ -69,6 +75,13 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         if cfg["refresh"] != token:
             cfg["refresh"] = token
+            self._cloud_save(cfg)
+
+    def _cloud_dead(self) -> None:
+        """The saved sign-in is finished: the program says "not signed in" (and shows the sign-in form with the email filled), instead of pretending."""
+        cfg = self._cloud_cfg()
+        if cfg["refresh"]:
+            cfg["refresh"] = ""
             self._cloud_save(cfg)
 
     def get_cloud(self) -> dict:
@@ -440,7 +453,7 @@ class CloudMixin:
         mapping = store.read_json(self._codes_path(), {}) or {}
         taken = {v["activation"] for v in mapping.values()} | {v["student_activation"] for v in mapping.values() if v.get("student_activation")}
         structure = store.load_structure()
-        new_students, new_codes, sheet, everyone = [], [], [], []
+        new_students, new_codes, sheet, everyone, filled = [], [], [], [], set()
         for room in structure.rooms:
             got = self.get_students(room.id)
             names = got["names"]
@@ -459,16 +472,35 @@ class CloudMixin:
                     mapping[key]["student_activation"] = sact
                     new_codes.append({"code": sact, "student_code": mapping[key]["student"], "kind": "student", "max_uses": 1})
                 rows.append((name, mapping[key]["activation"], mapping[key].get("student_activation", "")))
-                everyone.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": name, "display_name_en": english})
+                everyone.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": _typed_name(name, got["english"][i] if i < len(got["english"]) else ""), "display_name_en": english})
             if rows:
                 sheet.append((room, rows))
-        if everyone:                                   # every student, every time: a changed English spelling reaches the server too
+                filled.add(room.id)
+        if everyone:                                   # every student, every time: a changed spelling reaches the server too
             c.upsert("students", everyone, "code")
+        removed, in_use = self._drop_stale_students(c, filled, {e["code"] for e in everyone})
         if new_codes:
             c.upsert("activation_codes", new_codes, "code")
         store.write_json(self._codes_path(), mapping)
         out = self._codes_sheet(sheet)
-        return {**self._result(out), "new": len(new_students), "total": len(mapping), "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+        return {**self._result(out), "new": len(new_students), "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+
+    @staticmethod
+    def _drop_stale_students(c, class_ids: set, keep: set) -> tuple[int, int]:
+        """Old copies of a student (the name was corrected, so the program made a new student and the old one stayed on the server) are removed,
+        unless a parent, a student account, a grade or a conversation already uses them. Returns (removed, still in use)."""
+        if not class_ids:
+            return 0, 0
+        stale = [r["code"] for r in c.select("students", f"select=code&class_id=in.({','.join(urllib.parse.quote(i, safe='') for i in sorted(class_ids))})&limit=5000") if r["code"] not in keep]
+        used: set = set()
+        for i in range(0, len(stale), 50):
+            part = ",".join(urllib.parse.quote(x, safe="") for x in stale[i:i + 50])
+            for table, col in (("parent_students", "student_code"), ("student_accounts", "student_code"), ("grades", "student_code"), ("threads", "student_code")):
+                used |= {r[col] for r in c.select(table, f"select={col}&{col}=in.({part})&limit=1000")}
+        free = [x for x in stale if x not in used]
+        for i in range(0, len(free), 50):
+            c.delete("students", "code=in.(" + ",".join(urllib.parse.quote(x, safe="") for x in free[i:i + 50]) + ")")
+        return len(free), len(used)
 
     def _codes_sheet(self, sheet):
         from docx import Document

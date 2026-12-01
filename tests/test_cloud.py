@@ -122,6 +122,14 @@ class TestCloud(unittest.TestCase):
                 with self.assertRaises(AppError) as cm:
                     svc3.cloud_test()
                 self.assertEqual(cm.exception.code, "cloud_session_expired")
+                self.assertFalse(svc3.get_cloud()["signed_in"])                # the program stops saying "signed in": the sign-in form comes back (no Sign out, Sign in dance)
+                self.assertEqual(svc3.get_cloud()["email"], "a@b.c")
+                # another copy of the program renewed it and saved the newer token: this copy follows it instead of giving up
+                svc3.cloud_login({"email": "a@b.c", "password": "good"})
+                stale = svc3._cloud_client(); stale.access_until = 0
+                cfg = svc3._cloud_cfg(); live["tok"] = "R50"; cfg["refresh"] = "R50"; svc3._cloud_save(cfg)
+                self.assertEqual(stale.select("announcements"), [])
+                self.assertEqual(svc3._cloud_cfg()["refresh"], live["tok"])
         finally:
             srv.shutdown()
 
@@ -328,3 +336,24 @@ class TestUsageNotes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStudentNames(unittest.TestCase):
+    def test_typed_name_and_old_copies(self):
+        from app.core.translit import to_arabic
+        from app.server.cloud_service import CloudMixin, _typed_name
+        self.assertEqual(_typed_name(to_arabic("Belal Ahmed"), "Belal Ahmed"), "Belal Ahmed")        # typed in English: the machine's Arabic is not shown as typed
+        self.assertEqual(_typed_name("بلال أحمد", "Belal Ahmed"), "بلال أحمد")                          # typed in Arabic: kept
+        self.assertEqual(_typed_name("بلال أحمد", ""), "بلال أحمد")
+
+        class C:
+            def __init__(self): self.gone = []
+            def select(self, t, q):
+                if t == "students": return [{"code": "new"}, {"code": "old-free"}, {"code": "old-used"}]
+                if t == "parent_students": return [{"student_code": "old-used"}]
+                return []
+            def delete(self, t, q): self.gone.append(q)
+        c = C()
+        self.assertEqual(CloudMixin._drop_stale_students(c, {"g4-a"}, {"new"}), (1, 1))             # the unused old copy goes, the one a parent already uses stays
+        self.assertEqual(c.gone, ["code=in.(old-free)"])
+        self.assertEqual(CloudMixin._drop_stale_students(C(), set(), set()), (0, 0))                 # a class without a local list is never emptied

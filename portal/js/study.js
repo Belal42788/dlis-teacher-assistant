@@ -1,6 +1,6 @@
 "use strict";
 // Home, this week, files (term -> week), grades and announcements.
-import { h, clear, icon, t, api, CFG, safeUrl, fmtDay, errText, toast } from "./core.js";
+import { h, clear, icon, t, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
 import { S, kid, kidShort, pubs, plans, grades, news, weekIndex } from "./data.js";
 import { enter, lastSeen, isNew } from "./fresh.js";
 import { upcoming, upcomingRow, todayLine } from "./calendar.js";
@@ -47,7 +47,7 @@ export async function viewHome(box, go) {
     now.plans.length ? now.plans.slice(0, 2).map((w) => [w.subject ? h("span", { class: "chip" }, w.subject) : null, (w.homework || []).length ? list(w.homework.slice(0, 3)) : h("p", { class: "muted" }, "—")]) : h("p", { class: "muted" }, t("noWeek")),
     h("button", { class: "btn small", onclick: () => go("study", "week") }, t("seeAll"))] : hollow("week", t("noWeek"), t("noWeekHint")));
   const filesCard = h("div", { class: "card" }, h("h2", {}, icon("folder"), t("homeFiles")), files.length ? [files.slice(0, 4).map((p) => fileRow(p, seenFiles)), h("button", { class: "btn small", onclick: () => go("study", "files") }, t("seeAll"))] : hollow("folder", t("noFiles"), t("noFilesHint")));
-  const newsCard = h("div", { class: "card" }, h("h2", {}, icon("news"), t("homeNews")), notes.length ? [notes.slice(0, 2).map((a) => h("div", { class: "row" }, h("span", { class: "ic" }, icon("news")), h("div", { class: "tx" }, h("b", {}, a.title), h("small", {}, a.body)), isNew(a, seenNews) ? newChip() : null)), h("button", { class: "btn small", onclick: () => go("talk", "news") }, t("seeAll"))] : hollow("news", t("noNews"), t("noNewsHint")));
+  const newsCard = h("div", { class: "card" }, h("h2", {}, icon("news"), t("homeNews")), notes.length ? [notes.slice(0, 2).map((a, i) => h("button", { class: "row link-row", type: "button", onclick: () => { focusNews.i = i; go("talk", "news"); } }, h("span", { class: "ic" }, icon("news")), h("div", { class: "tx" }, h("b", {}, a.title)), isNew(a, seenNews) ? newChip() : null)), h("button", { class: "btn small", onclick: () => go("talk", "news") }, t("seeAll"))] : hollow("news", t("noNews"), t("noNewsHint")));
   const talkCard = h("div", { class: "card" }, h("h2", {}, icon("talk"), t("homeTalk")), S.unread ? [h("p", {}, h("span", { class: "dot" }, S.unread), " ", t("unread")), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("open"))]
       : hollow("talk", t("noUnread"), t("noUnreadHint"), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("startTalk"))));
   const soonCard = soon.length ? h("div", { class: "card" }, h("h2", {}, icon("cal"), t("comingUp")), soon.map(upcomingRow), h("button", { class: "btn small", onclick: () => go("study", "calendar") }, t("seeAll"))) : null;
@@ -113,9 +113,11 @@ export async function viewGrades(box) {
 }
 
 // ---------------------------------------------------------------- announcements
+export const focusNews = { i: null };       // a title tapped on Home: the announcement opens in full, scrolled into view
 export async function viewNews(box) {
   const rows = await news(), since = enter("all", "news");
   if (!rows.length) return clear(box, empty("news", t("noNews")));
-  clear(box, rows.map((a) => h("div", { class: "card" }, h("div", { class: "head" }, h("h2", {}, a.title), isNew(a, since) ? newChip() : null, h("span", { class: "grow" }), h("span", { class: "muted small" }, fmtDay(a.starts_on))),
-    a.image_path ? h("img", { src: `${CFG.url}/storage/v1/object/public/announce/${String(a.image_path).split("/").map(encodeURIComponent).join("/")}`, alt: "", loading: "lazy", class: "news-img" }) : null, h("p", { style: "white-space:pre-wrap" }, a.body))));
+  clear(box, rows.map((a, i) => h("div", { class: "card", id: `news-${i}` }, h("div", { class: "head" }, h("h2", {}, a.title), isNew(a, since) ? newChip() : null, h("span", { class: "grow" }), h("span", { class: "muted small" }, fmtDay(a.starts_on))),
+    a.image_path ? h("img", { src: `${CFG.url}/storage/v1/object/public/announce/${String(a.image_path).split("/").map(encodeURIComponent).join("/")}`, alt: "", loading: "lazy", class: "news-img" }) : null, h("p", { style: "white-space:pre-wrap" }, ...linkify(a.body)))));
+  if (focusNews.i !== null) { const n = focusNews.i; focusNews.i = null; setTimeout(() => document.getElementById(`news-${n}`)?.scrollIntoView({ block: "start" }), 60); }
 }
