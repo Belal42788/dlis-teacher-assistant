@@ -1,12 +1,46 @@
 # DLIS Teacher Assistant
 
-**One calm place for a teacher's whole week.** A desktop app (Windows and Mac) built for the teachers of Dar Luqman Al-Hakim International School: it knows your timetable and the school calendar, prepares the school's official Word files in one click, keeps your files, questions and notes in order, and uses AI **without ever sending a student's name to it**.
-
-Arabic (right to left) and English. Everything is stored in a folder you choose, on your own computer.
+**One calm place for a school week: for the teacher, and for the families.** Built for Dar Luqman Al-Hakim International School (DLIS). Teachers get a desktop app. Parents and students get a family portal that works in any browser and as an Android app. Arabic (right to left) and English everywhere.
 
 ![Today](docs/images/en/01-today.png)
 
-## What it does
+## The project in one minute
+
+| Part | Who it is for | What it is |
+|---|---|---|
+| **Desktop app** (Windows and Mac) | Teachers | Timetable, school calendar, the school's official Word files in one click, files, question bank, marks, and AI tools that never see a student's name. Data stays in a folder on the teacher's computer. |
+| **Family portal** (website) | Parents and students | A read-only window into what the teacher chooses to publish: grades, the week plan with homework, files by week, the class timetable, the school calendar, announcements, and messages with teachers. |
+| **Android app** | Parents and students | The same family portal packed as an app with an icon and full screen. It is the portal itself, not a second copy. |
+
+How they fit together: the teacher works in the desktop app. When the teacher publishes something, it goes to the school's own free Supabase project. The portal and the Android app read from there. Parents never see the lesson plan, and nothing about students is in this public code.
+
+## Family portal (parents and students)
+
+Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent signs up once with a code from the school and sees their children. A student has their own account and sees the same school information. Students can talk to teachers as students; parents talk as parents.
+
+| | |
+|---|---|
+| **Home**: the child's name, the current trimester and week, this week's homework, new messages, latest files and announcements, and what is coming up at school. | ![Portal home](docs/images/portal/home.png) |
+| **Study**: the week plan (homework, material links, quiz alerts) and every file the teacher published, sorted by grade and week. New files are marked. | ![Week plan](docs/images/portal/week.png) |
+| **Grades**: weekly marks per subject. | ![Grades](docs/images/portal/grades.png) |
+| **Class timetable and school calendar**: today's periods with the teacher of each, the whole week, and the official school calendar with holidays and exams for the child's grade. | ![Timetable](docs/images/portal/timetable.png) ![Calendar](docs/images/portal/calendar.png) |
+| **Messages**: talk to a teacher and report a message to the school administration. | ![Messages](docs/images/portal/chat.png) |
+| **Students**: a student account sees the same school information and writes as the student. | ![Student](docs/images/portal/student.png) |
+| **Arabic and English**, with a text size setting. | ![English](docs/images/portal/english.png) |
+
+## Android app
+
+The family portal packed with Capacitor, so families get an app icon and a full-screen app instead of a web page. It is built from the `portal/` folder by the **Build Android app** workflow (GitHub, Actions) and installed from the APK. Every build is signed with the school's own key, so phones update in place. Details: [`android_app/README.md`](android_app/README.md).
+
+| Home | Files | Timetable | Messages |
+|---|---|---|---|
+| ![Home](docs/images/portal/phone-home.png) | ![Files](docs/images/portal/phone-files.png) | ![Timetable](docs/images/portal/phone-timetable.png) | ![Messages](docs/images/portal/phone-chat.png) |
+
+*The phone pictures show the portal at phone width with invented data. The Android wrapper only adds the app icon and loading screen.*
+
+## Desktop app for teachers
+
+Windows and Mac. Everything is stored in a folder you choose, on your own computer.
 
 ### Your day
 | | |
@@ -39,7 +73,7 @@ Arabic (right to left) and English. Everything is stored in a folder you choose,
 * **The AI stays inside your sources.** It answers from the books and files you gave it, not from guesses.
 * **The program checks before it goes on.** When you press a button, it first checks the fields around it and tells you clearly what is missing or wrong.
 * **Pluggable AI.** Many free services are listed, and you can add another one. The app explains how to get a key.
-* **Parents' portal** (optional, needs the school's own free Supabase project): parents see only what you approve: grades, the week plan with homework and links, and quiz alerts. Never the lesson plan.
+* **Parents' portal** (optional, needs the school's own free Supabase project): parents and students see only what you approve: grades, the week plan with homework and links, files, the class timetable, announcements and messages. Never the lesson plan. See *Family portal* above.
 * **Updates from inside the app.** When a newer version is published, the app offers to download and install it, after checking the file.
 * **Your data is yours.** It lives in a folder you pick. Each school has its own settings and its own private student lists; none of that is in this public code.
 
@@ -56,6 +90,6 @@ python scripts/e2e.py          # runs the whole app in a real browser
 * The structure and how everything fits together: [`docs/DEVELOPER.md`](docs/DEVELOPER.md)
 * The roadmap and what is done: [`docs/ROADMAP_AR.md`](docs/ROADMAP_AR.md)
 * Building the installers and setting up a school (Arabic): [`docs/BUILD_AR.md`](docs/BUILD_AR.md)
-* These pictures are made with invented data by `python scripts/make_readme_shots.py`.
+* The desktop pictures are made with invented data by `python scripts/make_readme_shots.py`. The portal pictures come from `SHOTS=docs/images/portal python scripts/portal_check.py`, which runs the portal against a fake server.
 
 The Arabic version of this page: [`README_AR.md`](README_AR.md)
