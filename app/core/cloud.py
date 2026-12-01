@@ -37,7 +37,8 @@ class Cloud:
         req.add_header("apikey", self.key)
         if token or self.key.startswith("eyJ"):   # the new "publishable" keys are not JWTs: they go in apikey only
             req.add_header("Authorization", f"Bearer {token or self.key}")
-        req.add_header("Content-Type", "application/json")
+        if data is not None:                       # a request with no body (a delete) must not claim to carry JSON: the storage service refuses it
+            req.add_header("Content-Type", "application/json")
         for k, v in (extra or {}).items():
             req.add_header(k, v)
         try:
@@ -146,11 +147,13 @@ class Cloud:
         except (urllib.error.URLError, TimeoutError, OSError):
             raise AppError("cloud_offline", "Could not reach the server. Check the internet and the server address.", status=502) from None
 
-    def remove_object(self, bucket: str, path: str) -> None:
+    def remove_object(self, bucket: str, path: str) -> bool:
+        """Deletes a stored file. Never raises (a leftover file must not stop what the teacher was doing) but says whether it worked."""
         try:
             self._call("DELETE", f"/storage/v1/object/{bucket}/{urllib.parse.quote(path)}", token=self._token())
+            return True
         except AppError:
-            pass
+            return False
 
     def update(self, table: str, query: str, row: dict) -> None:
         self._call("PATCH", f"/rest/v1/{table}?{query}", row, token=self._token())

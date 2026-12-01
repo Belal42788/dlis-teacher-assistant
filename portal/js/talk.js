@@ -142,7 +142,7 @@ export async function viewMessages(box, ctx) {
       busy = false;
     };
     pull(true);
-    const timer = setInterval(() => { if (!document.hidden) pull(false); }, 5000);
+    const timer = setInterval(() => { if (!document.hidden) pull(false); }, 3000);
     stop = () => { clearInterval(timer); unfit(); };
     ctx.onLeave(() => stop && stop());
   };

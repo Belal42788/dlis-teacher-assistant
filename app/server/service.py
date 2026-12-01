@@ -38,6 +38,7 @@ from .library_service import LibraryMixin
 from .log_service import LogMixin
 from .behavior_service import BehaviorMixin
 from .bell_service import BellMixin
+from .sounds_service import SoundsMixin
 from .bank_service import BankMixin
 from .health_service import HealthMixin
 from .seating_service import SeatingMixin
@@ -67,7 +68,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")
@@ -197,8 +198,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, BankMixin, H
         if "sound" in b:
             cur["sound"] = bool(b["sound"])
         if "sound_kind" in b:
-            from ..core.sounds import SOUNDS
-            if b["sound_kind"] not in SOUNDS:
+            if not self.sound_known(str(b["sound_kind"])):
                 raise AppError("invalid_data", "Choose one of the sounds in the list.")
             cur["sound_kind"] = b["sound_kind"]
         if "minutes" in b:

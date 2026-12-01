@@ -81,7 +81,7 @@ export async function renderGrades(root) {
             h("label", { class: "btn" }, icon("download"), t("gr_import"), h("input", { type: "file", accept: ".xlsx,.csv,.txt", hidden: true, onChange: async (e) => {
               const f = e.target.files[0]; if (!f) return; e.target.value = "";
               const r = await guarded(async () => api.post("/api/grades/import", { room_id: memo.room, trimester: memo.tri, week: memo.week, filename: f.name, data_b64: await readFileB64(f), max: num(lmsMax.value) || 0 }));
-              if (r) { data = r; draw(); toast(t("gr_imported", { n: r.imported })); if (r.unmatched.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_unmatched", { n: r.unmatched.length }), ": ", r.unmatched.slice(0, 8).join("، ")))); }
+              if (r) { data = r; draw(); toast(t("gr_imported", { n: r.imported })); if (r.unmatched.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_unmatched", { n: r.unmatched.length }), ": ", r.unmatched.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، ")))); }
             } })),
             h("label", { class: "row small" }, t("gr_lms_max"), lmsMax)),
           h("p", { class: "muted small" }, t("gr_lms_hint")))),
@@ -96,7 +96,7 @@ export async function renderGrades(root) {
               h("button", { class: "btn primary", onClick: () => guarded(async () => {
                 await save();
                 const r = await api.post("/api/grades/upload", { room_id: memo.room, trimester: memo.tri, week: memo.week });
-                toast(t("gr_sent", { n: r.sent })); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، "))));
+                toast(t("gr_sent", { n: r.sent })); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، "))));
               }) }, icon("send"), t("gr_upload")),
               data.uploaded ? h("span", { class: "muted small", style: { marginInlineStart: ".6rem" } }, t("gr_uploaded_on", { d: data.uploaded })) : null)
           : h("p", { class: "muted small" }, t("gr_need_login"), " ", h("a", { href: "#/settings" }, t("nav_settings")))));

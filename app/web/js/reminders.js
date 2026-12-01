@@ -28,10 +28,15 @@ function syncAll() {
 
 const nativeSound = () => !!window.pywebview?.api?.reminder_alert;   // the desktop app rings by itself, also when minimised
 export const SOUND_IDS = ["bell", "school", "chime", "marimba", "melody", "soft", "digital", "classic"];
-let tones = null;
-async function loadTones() { if (!tones) { try { tones = (await api.get("/api/reminders/sounds")).sounds; } catch { tones = []; } } return tones; }
+let tones = null, mine = [];
+async function loadTones() { if (!tones) { try { const d = await api.get("/api/reminders/sounds"); tones = d.sounds; mine = d.mine || []; } catch { tones = []; } } return tones; }
+export async function mySounds(fresh = false) { if (fresh) tones = null; await loadTones(); return mine; }
 // The same tones as the desktop's own sound (described as notes by the program), played by the browser: used in a browser window and for the preview.
 export async function playTone(kind) {
+  if (String(kind).startsWith("my:")) {                       // the teacher's own file
+    try { const d = await api.get(`/api/reminders/sound-data?id=${encodeURIComponent(kind)}`); const a = new Audio(`data:${d.mime};base64,${d.data_b64}`); a.play(); setTimeout(() => a.pause(), 20000); } catch { /* sound is optional */ }
+    return;
+  }
   const tone = (await loadTones()).find((x) => x.id === kind) || (await loadTones())[0];
   if (!tone) return;
   try {

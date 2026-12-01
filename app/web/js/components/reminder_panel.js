@@ -1,15 +1,15 @@
 import { dateField } from "./date3.js";
-import { h, icon, toast } from "../dom.js";
+import { h, icon, toast, readFileB64 } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { todayIso, fmt12 } from "../labels.js";
 import { timeInput12 } from "./time12.js";
-import { testReminder, previewSound, SOUND_IDS } from "../reminders.js";
+import { testReminder, previewSound, mySounds, SOUND_IDS } from "../reminders.js";
 
 // Settings > Reminders
 export function reminderPanel() {
   const box = h("div", { class: "panel" });
-  let cfg = null, bg = null;
+  let cfg = null, bg = null, mine = [];
   const save = async (change) => { const r = await guarded(() => api.put("/api/reminders", change)); if (r) { cfg = r; draw(); toast(t("saved")); } };
   const check = (label, key) => h("label", { class: "row", style: { marginBottom: ".5rem" } },
     h("input", { type: "checkbox", checked: cfg[key], onChange: (e) => save({ [key]: e.target.checked }) }), label);
@@ -30,8 +30,20 @@ export function reminderPanel() {
       check(t("rem_sound"), "sound"),
       h("label", { class: "row", style: { marginBottom: ".5rem" } }, t("rem_tone"),
         h("select", { style: { width: "auto" }, onChange: async (e) => { await save({ sound_kind: e.target.value }); previewSound(e.target.value); } },
-          SOUND_IDS.map((id) => h("option", { value: id, selected: id === (cfg.sound_kind || "bell") }, t(`snd_${id}`)))),
+          SOUND_IDS.map((id) => h("option", { value: id, selected: id === (cfg.sound_kind || "bell") }, t(`snd_${id}`))),
+          mine.map((m) => h("option", { value: m.id, selected: m.id === cfg.sound_kind }, "♪ " + m.name))),
         h("button", { class: "btn small", type: "button", "aria-label": t("rem_tone_play"), title: t("rem_tone_play"), onClick: () => previewSound(cfg.sound_kind || "bell") }, icon("clock"), t("rem_tone_play"))),
+      h("div", { class: "row", style: { marginBottom: ".5rem" } },
+        h("label", { class: "btn small" }, icon("download"), t("rem_tone_add"), h("input", { type: "file", accept: ".wav,.mp3,audio/wav,audio/mpeg", hidden: true, onChange: async (e) => {
+          const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+          const r = await guarded(async () => api.post("/api/reminders/sounds", { filename: f.name, data_b64: await readFileB64(f) }));
+          if (r) { mine = r.mine; await save({ sound_kind: r.added }); previewSound(r.added); }
+        } })),
+        (cfg.sound_kind || "").startsWith("my:") ? h("button", { class: "btn small", type: "button", onClick: async () => {
+          const r = await guarded(() => api.post("/api/reminders/sounds/remove", { id: cfg.sound_kind }));
+          if (r) { mine = r.mine; cfg = await api.get("/api/reminders"); draw(); toast(t("rem_tone_removed")); }
+        } }, icon("trash"), t("rem_tone_remove")) : null,
+        h("span", { class: "muted small" }, t("rem_tone_hint"))),
       check(t("rem_prayer_on"), "prayer"),
       check(t("rem_tomorrow_on"), "tomorrow"),
       h("label", { class: "row", style: { marginBottom: ".5rem" } }, t("rem_tomorrow_at"), tmTime),
@@ -51,7 +63,7 @@ export function reminderPanel() {
         : h("p", { class: "muted small" }, t("rem_only_open")));
   }
   const saveBg = async (change) => { const r = await guarded(() => api.put("/api/background", change)); if (r) { bg = r; draw(); toast(t("saved")); } };
-  Promise.all([guarded(() => api.get("/api/reminders")), guarded(() => api.get("/api/background"))]).then(([r, b]) => { if (r) { cfg = r; bg = b; draw(); } });
+  Promise.all([guarded(() => api.get("/api/reminders")), guarded(() => api.get("/api/background"))]).then(async ([r, b]) => { if (r) { cfg = r; bg = b; mine = await mySounds().catch(() => []); draw(); } });
   return box;
 }
 

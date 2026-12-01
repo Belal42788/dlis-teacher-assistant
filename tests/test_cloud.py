@@ -334,6 +334,60 @@ class TestUsageNotes(unittest.TestCase):
             self.assertIn("The quiz tab is hard to find", txt)
 
 
+class TestOneStudentOneCode(unittest.TestCase):
+    def test_names_on_the_server_are_found_before_new_codes_are_made(self):
+        from app.server.cloud_service import CloudMixin
+
+        class C:
+            def select(self, t, q):
+                if t == "students":
+                    return [{"code": "sA", "display_name": "علي حسن", "display_name_en": "Ali Hassan"}, {"code": "sB", "display_name": "علي حسن", "display_name_en": "Ali Hassan"},
+                            {"code": "sC", "display_name": "سارة عمر", "display_name_en": ""}]
+                if t == "parent_students": return [{"student_code": "sB"}]
+                if t == "activation_codes":
+                    return [{"code": "P1", "student_code": "sA", "kind": "parent"}, {"code": "P2", "student_code": "sB", "kind": "parent"}, {"code": "S2", "student_code": "sB", "kind": "student"}]
+                return []
+        got = CloudMixin._server_students(CloudMixin(), C(), "g4-a")
+        self.assertEqual(got["علي حسن"], {"code": "sB", "parent": "P2", "student": "S2"})         # two copies of one name: the one a parent already uses is kept
+        self.assertEqual(got["ali hassan"]["code"], "sB")
+        self.assertEqual(got["ساره عمر"], {"code": "sC", "parent": "", "student": ""})             # a student with no code yet is still the same student
+
+    def test_a_grade_never_goes_to_a_guessed_child(self):
+        from app.server.grades_service import pick_person
+        kids = [("a", "محمد أحمد"), ("b", "محمد أحمد علي"), ("c", "سارة عمر حسن")]
+        self.assertEqual(pick_person(kids, "محمد أحمد"), ("a", False))              # the full name wins over a longer one that contains it
+        self.assertEqual(pick_person(kids, "سارة عمر"), ("c", False))               # fewer words, still one child
+        self.assertEqual(pick_person([("a", "محمد أحمد علي"), ("b", "محمد أحمد حسن")], "محمد أحمد"), (None, True))     # two fit: ask, do not guess
+        self.assertEqual(pick_person([("a", "علياء محمد")], "علي محمد"), (None, False))        # a different name is not matched by its letters
+        self.assertEqual(pick_person(kids, "علي"), (None, False))                     # one word is never enough
+        self.assertEqual(pick_person(kids, "", "  "), (None, False))
+
+    def test_signing_in_only_adds_links_and_never_removes_them(self):
+        from app.core.errors import AppError
+        from app.server.service import Service
+        calls = []
+
+        class C:
+            def select(self, t, q): return [{"class_id": "old-class", "subject": "ICT"}]           # the server already links the teacher to a class
+            def insert(self, t, row):
+                calls.append(("insert", row["class_id"]))
+                if row["class_id"] == "g4-a": raise AppError("cloud_error", "new row violates row-level security policy", status=403)
+                return [row]
+            def upsert(self, *a): calls.append(("upsert",))
+            def delete(self, *a): calls.append(("delete",))
+        with tempfile.TemporaryDirectory() as d:
+            svc = Service(); svc.store = DataStore(d)
+            svc._cloud_cfg = lambda: {"role": "teacher", "uid": "u1"}
+            svc._cloud_client = lambda: C()
+            svc.build_structure({"kg1": ["A"], "g4": ["A"]}); svc.put_settings({"teacher_name": "Mr Omar", "subject": "ICT"})
+            tt = svc.store.load_timetable(); tt.grid = {}; svc.store.save_timetable(tt)
+            self.assertEqual(svc.cloud_sync_classes(), {"classes": 1, "added": 0, "skipped": []})        # an empty local timetable removes nothing
+            tt.grid = {"Sunday": {"1": "g4-a", "2": "kg1-a"}}; svc.store.save_timetable(tt)
+            r = svc.cloud_sync_classes()
+            self.assertEqual((r["added"], r["skipped"]), (1, ["g4-a"]))                                    # a class the school timetable does not give them is skipped, the rest goes through
+            self.assertFalse([c for c in calls if c[0] in ("delete", "upsert")])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -118,12 +118,12 @@ def _set_autostart(on: bool) -> None:
 
 
 def _tray_available() -> bool:
+    """Is the tray icon library installed? Only looked for (importing it is slow on Windows, where every file is scanned): it is loaded when a tray is really needed."""
     if sys.platform != "win32":
         return False
+    import importlib.util
     try:
-        import PIL  # noqa: F401
-        import pystray  # noqa: F401
-        return True
+        return importlib.util.find_spec("pystray") is not None and importlib.util.find_spec("PIL") is not None
     except Exception:
         return False
 
@@ -273,10 +273,39 @@ def _selftest(server, out_file: str) -> int:
     return 0 if not problems else 1
 
 
+_MY_SOUND = {"path": lambda kind: None}     # set when the window starts: finds the file behind a tone the teacher added ("my:<id>")
+_MCI = "dlisring"
+
+
+def _mci(command: str) -> int:
+    import ctypes
+    return ctypes.windll.winmm.mciSendStringW(command, None, 0, None)
+
+
+def _mci_stop() -> None:
+    if sys.platform == "win32":
+        try:
+            _mci(f"stop {_MCI}"); _mci(f"close {_MCI}")
+        except Exception:
+            pass
+
+
 def _native_play(kind: str) -> float:
     """Plays the chosen tone with the computer's own sound (a minimised web page is not allowed to make sound). Returns the seconds to wait before the next one."""
     from .core import sounds
     try:
+        mine = _MY_SOUND["path"](kind)
+        if mine:                                                    # the teacher's own file: the first 20 seconds of it
+            if sys.platform == "win32":
+                _mci(f"close {_MCI}")
+                if _mci(f'open "{mine}" alias {_MCI}') == 0:
+                    _mci(f"play {_MCI} from 0 to 20000 wait"); _mci(f"close {_MCI}")
+            elif sys.platform == "darwin":
+                import subprocess
+                subprocess.run(["afplay", "-t", "20", str(mine)], timeout=25)
+            else:
+                print("\a", end="", flush=True)
+            return 0.8
         data = sounds.wav_bytes(kind)
         if sys.platform == "win32":
             import winsound
@@ -361,6 +390,7 @@ def _run_app_window(server, args) -> int:
     holder: dict = {}
 
     ring = {"stop": None}
+    _MY_SOUND["path"] = svc.sound_path
 
     def stop_ring():
         ev = ring["stop"]
@@ -372,6 +402,7 @@ def _run_app_window(server, args) -> int:
                 winsound.PlaySound(None, winsound.SND_PURGE)         # the tone that is playing stops too
             except Exception:
                 pass
+            _mci_stop()
 
     def start_ring(seconds, kind="bell"):
         stop_ring()              # one ring at a time: every ring has its own stop flag, so an old one can never keep going beside the new one
@@ -420,6 +451,7 @@ def _run_app_window(server, args) -> int:
     if not _single_instance(show_window, lambda: hooks.get("quit") and hooks["quit"]()):
         server.shutdown()
         return 0
+    paths.startup_mark("single copy checked")
 
     ar = paths.read_prefs().get("language") == "ar"
 
@@ -544,7 +576,10 @@ def _run_app_window(server, args) -> int:
     svc.apply_background = apply_background
     saved_bg = paths.read_prefs().get("background") or {}
     if saved_bg.get("keep_running"):
-        start_tray()
+        if args.background:
+            start_tray()                                   # a hidden start needs the tray at once: it is the only way back to the window
+        else:
+            threading.Thread(target=start_tray, daemon=True).start()     # a normal start does not wait for the tray library
     start_hidden = bool(args.background and state["tray"])
 
     paths.startup_mark("creating the window")
@@ -576,6 +611,7 @@ def _run_app_window(server, args) -> int:
                 pass
 
     window.events.shown += on_shown
+    window.events.loaded += lambda: paths.startup_mark("page loaded")
 
     def native_folder_dialog(start: str = ""):
         kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG

@@ -321,5 +321,8 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   ms_notice_title: "رسالة جديدة", ms_notice_report: "بلاغ جديد على رسالة", ms_today_new: "عندك {n} رسالة جديدة من الأهالي والطلاب", ms_today_open: "افتح الرسايل",
   cd_removed_old: "اتمسح {n} نسخة قديمة مكررة لطلبة (اتصحح اسمهم).", cd_old_in_use: "فيه {n} نسخة قديمة لسه مستخدمة من ولي أمر أو درجات، سبناها.",
   rem_tone: "نغمة المنبه", rem_tone_play: "اسمعها", snd_bell: "جرس", snd_school: "جرس المدرسة", snd_chime: "رنين ناعم", snd_marimba: "ماريمبا", snd_melody: "نغمة هادية", snd_soft: "هادي جدًا", snd_digital: "ديجيتال", snd_classic: "منبه قديم (بيب)",
+  rem_tone_add: "إضافة نغمة من جهازي", rem_tone_remove: "حذف النغمة دي", rem_tone_removed: "اتحذفت النغمة", rem_tone_hint: "ملف wav أو mp3 قصير (أقل من 2.5 ميجا)، وبيرن أول 20 ثانية منه.",
+  err_sound_bad_file: "اختار ملف wav أو mp3 سليم.", err_sound_too_big: "الملف أكبر من 2.5 ميجا. اختار نغمة أقصر.", err_sound_too_many: "تقدر تحتفظ بـ10 نغمات بس. احذف واحدة الأول.", err_sound_missing: "النغمة دي مش موجودة تاني.",
+  gr_ambiguous: "{n} اسم بيشبه أكتر من طالب، ماتبعتش (اكتب الاسم كامل):",
   err_school_students_none: "مش لاقي طلبة ليهم فصول في الملف. لازم كل صف فيه الفصل واسم الطالب.",
 };

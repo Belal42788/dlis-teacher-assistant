@@ -12,7 +12,7 @@ import time
 
 from ..core.errors import AppError
 
-POLL_SLOW, POLL_FAST, FULL_EVERY, KEEP_MSGS, KEEP_THREADS = 30, 8, 120, 60, 80     # seconds: nothing open / a conversation open / a full reload of the list
+POLL_SLOW, POLL_FAST, FULL_EVERY, KEEP_MSGS, KEEP_THREADS = 10, 3, 120, 60, 80     # seconds: nothing open / a conversation open / a full reload of the list
 _NET = ("cloud_offline", "cloud_error", "cloud_session_expired", "cloud_signed_out", "cloud_bad_login")
 
 
@@ -190,7 +190,7 @@ class MsgHub:
 
     def thread_rows(self, tid: str, expect_empty: bool) -> tuple[list, bool]:
         """(messages, fresh). From the copy at once; the server is asked in the background (only the newer ones, all of them once a minute)."""
-        self.fast_until = time.time() + 20
+        self.fast_until = time.time() + 30
         with self.lock:
             e = self.msgs.get(tid)
         if e is None:
@@ -205,7 +205,7 @@ class MsgHub:
                 return [], False
             with self.lock:
                 return list(self.msgs[tid]["rows"]), True
-        if time.time() - e["at"] > 3 and tid not in self.busy:
+        if time.time() - e["at"] > 1.5 and tid not in self.busy:
             self.busy.add(tid)
             threading.Thread(target=self._bg_fetch, args=(tid,), daemon=True).start()
         with self.lock:

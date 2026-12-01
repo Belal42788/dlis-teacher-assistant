@@ -149,7 +149,7 @@ async function boot() {
     const before = S.unread; await refreshUnread().catch(() => {}); paintBadge(); paintNew();
     if (S.unread > before && route.tab !== "messages") toast(t("newMsgToast"));    // a new message while the site is open (a phone notification needs the Android app, which comes later)
   };
-  poll = setInterval(tick, 30000);
+  poll = setInterval(tick, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 }
 

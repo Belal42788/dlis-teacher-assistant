@@ -40,7 +40,7 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean default false);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, owner_id text);
 alter table storage.objects enable row level security;
 grant usage on schema public, auth, storage to anon, authenticated;
 grant all on storage.objects to anon, authenticated;
@@ -222,11 +222,11 @@ class TestServerRules(unittest.TestCase):
         self.ok(T1, send % (THREAD_S, "Yes, go on"))
         self.no(P1, send % (THREAD_S, "Parents only watch the student's talks"))
         self.no(S1, send % (THREAD_P, "A student is not in the parents' talk"))
-        who_reads = {P1: (2, 2), S1: (2, 2), T1: (2, 2), T2: (0, 0), P2: (0, 0), P3: (0, 0), ADMIN: (2, 2)}      # (parent talk, student talk)
+        who_reads = {P1: (2, 2), S1: (0, 2), T1: (2, 2), T2: (0, 0), P2: (0, 0), P3: (0, 0), ADMIN: (2, 2)}      # (parent talk, student talk): a student reads only their own talks with the teachers, never the parents' talk
         for who, (a, b) in who_reads.items():
             self.assertEqual(self.count(who, "messages", f"thread_id = '{THREAD_P}'"), a, f"{who[-2:]} parent talk")
             self.assertEqual(self.count(who, "messages", f"thread_id = '{THREAD_S}'"), b, f"{who[-2:]} student talk")
-            self.assertEqual(self.count(who, "threads"), 3 if who in (T1, ADMIN) else {P1: 2, S1: 2}.get(who, 0), f"{who[-2:]} threads")
+            self.assertEqual(self.count(who, "threads"), 3 if who in (T1, ADMIN) else {P1: 2, S1: 1}.get(who, 0), f"{who[-2:]} threads")
         self.assertEqual(self.count("anon", "messages"), 0)
         # every message says who wrote it, set by the server (a client cannot choose it)
         who = lambda body: self.run_sql(f"select sender_role || '|' || sender_name from messages where body = '{body}';")
@@ -270,11 +270,18 @@ class TestServerRules(unittest.TestCase):
     def test_08_files_follow_the_same_rules(self):
         self.run_sql("insert into publications (class_id, kind, title, approved, file_path, teacher_id, visible_until) values "
                      f"('c1','presentation','old',true,'c1/old.pdf','{T1}', now() - interval '1 day'), ('c1','presentation','now',true,'c1/now.pdf','{T1}', null);"
-                     "insert into storage.objects (bucket_id, name) values ('files','c1/old.pdf'),('files','c1/now.pdf'),('files','c2/x.pdf');")
+                     f"insert into storage.objects (bucket_id, name, owner) values ('files','c1/old.pdf','{T1}'),('files','c1/now.pdf','{T1}'),('files','c2/x.pdf','{T2}');")
         for who, want in ((P1, ["c1/now.pdf"]), (S1, ["c1/now.pdf"]), (P2, []), (P3, [])):
             got = self.ok(who, "select name from storage.objects where bucket_id = 'files' order by name;").splitlines()
             self.assertEqual(got, want, who[-2:])
-        self.assertEqual(self.count(T1, "storage.objects"), 3)
+        self.assertEqual(self.count(T1, "storage.objects"), 2)         # a teacher sees only the files they added
+        self.assertEqual(self.count(T2, "storage.objects"), 1)
+        self.assertEqual(self.count(ADMIN, "storage.objects"), 3)
+        self.untouched(T2, "delete from storage.objects where name = 'c1/now.pdf';")      # and cannot delete or replace another teacher's file
+        self.untouched(T2, "update storage.objects set name = 'c2/mine.pdf' where name = 'c1/now.pdf';")
+        self.ok(T1, "delete from storage.objects where name = 'c1/old.pdf';")
+        self.ok(T2, "insert into storage.objects (bucket_id, name, owner) values ('files','c2/new.pdf', auth.uid());")
+        self.no(P1, "insert into storage.objects (bucket_id, name) values ('files','c1/p.pdf');")
 
     def test_09_class_timetables_only_the_administration_writes(self):
         self.ok(ADMIN, "insert into class_timetable (class_id, day, period, subject, teacher) values ('c1','Sunday','1','Math','Mr A'),('c2','Sunday','1','Art','');")
@@ -289,6 +296,44 @@ class TestServerRules(unittest.TestCase):
         self.untouched(T1, "delete from class_timetable;")
         self.assertEqual(self.count(ADMIN, "class_timetable"), 2)
         self.run_sql("delete from class_timetable;")
+
+    def test_10_teachers_work_only_with_their_own_classes(self):
+        self.assertEqual(self.count(T1, "students"), 2)                # the children of the classes they teach (c1), not c2
+        self.assertEqual(self.count(T2, "students"), 1)
+        self.assertEqual(self.count(ADMIN, "students"), 3)
+        self.assertEqual(self.count(T1, "parent_students"), 0)         # a teacher does not see who the parents are
+        self.assertEqual(self.count(P1, "parent_students"), 1)
+        grade = "insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('%s',1,2,'ICT','quiz',1,2);"
+        self.ok(T1, grade % "st1")
+        self.no(T1, grade % "st2")                                     # a child of a class they do not teach
+        self.untouched(T1, "update grades set score = 9 where student_code = 'st2';")
+        pub = "insert into publications (class_id, kind, title) values ('%s','%s','x');"
+        self.ok(T1, pub % ("c1", "link"))
+        self.ok(T1, pub % ("c1", "message"))                           # a note for the family's files
+        self.no(T1, pub % ("c2", "link"))
+        self.ok(ADMIN, pub % ("c2", "link"))
+        plan = "insert into week_plans (class_id, trimester, week, subject) values ('%s',1,5,'ICT');"
+        self.ok(T1, plan % "c1")
+        self.no(T1, plan % "c2")
+        # a teacher is linked to a class by the class timetable (the account's name on the lessons), never by their own say
+        self.run_sql("insert into class_timetable (class_id, day, period, subject, teacher) values ('c3','Sunday','1','Math','Mr A / Ms B'),('c4','Sunday','1','Math','Mr C');"
+                     f"update profiles set full_name = 'mr a' where id = '{T1}';")
+        link = "insert into teacher_classes (teacher_id, class_id, subject) values (auth.uid(), '%s', 'ICT');"
+        self.ok(T1, link % "c3")
+        self.no(T1, link % "c4")                                       # not on their timetable
+        self.no(T2, link % "c3")                                       # the account has no name on those lessons
+        self.untouched(T1, "delete from teacher_classes where class_id = 'c3';")      # only the administration unlinks
+        self.untouched(T1, "update teacher_classes set subject = 'x' where class_id = 'c3';")
+        self.ok(ADMIN, "insert into teacher_classes (teacher_id, class_id, subject) values ('%s', 'c4', 'ICT');" % T1)
+        self.ok(ADMIN, "delete from teacher_classes where class_id in ('c3','c4');")
+        self.run_sql("delete from class_timetable where class_id in ('c3','c4'); delete from grades where week = 2; delete from week_plans where week = 5;"
+                     "delete from publications where title = 'x';")
+
+    def test_11_message_time_is_the_servers(self):
+        self.ok(T1, "insert into messages (thread_id, body, created_at) values ('%s', 'from the future', now() + interval '2 days');" % THREAD_P)
+        self.assertEqual(self.run_sql("select created_at <= now() from messages where body = 'from the future';"), "t")
+        self.run_sql("delete from messages where body = 'from the future';")
+        self.run_sql(f"update threads t set last_at = (select max(created_at) from messages where thread_id = t.id) where t.id = '{THREAD_P}';")
 
 
 if __name__ == "__main__":

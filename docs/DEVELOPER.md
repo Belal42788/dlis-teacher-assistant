@@ -45,19 +45,20 @@ Feature files (each is a mixin of `Service`):
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 109 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 215 |
 | `BellMixin` | `app/server/bell_service.py` | 97 |
+| `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
 | `HealthMixin` | `app/server/health_service.py` | 61 |
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 266 |
-| `GradesMixin` | `app/server/grades_service.py` | 266 |
+| `InsightsMixin` | `app/server/grades_service.py` | 284 |
+| `GradesMixin` | `app/server/grades_service.py` | 284 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
 | `LibraryMixin` | `app/server/library_service.py` | 594 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 524 |
+| `CloudMixin` | `app/server/cloud_service.py` | 575 |
 | `MessagesMixin` | `app/server/messages_service.py` | 214 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -139,7 +140,10 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/bootstrap` | `bootstrap` |
 | PUT | `/api/prefs` | `set_language` |
 | POST | `/api/data-folder` | `set_data_folder` |
-| GET | `/api/reminders/sounds` |  |
+| GET | `/api/reminders/sounds` | `sounds_list` |
+| POST | `/api/reminders/sounds` | `sound_add` |
+| POST | `/api/reminders/sounds/remove` | `sound_remove` |
+| GET | `/api/reminders/sound-data` | `sound_data` |
 | GET | `/api/reminders` | `get_reminders` |
 | GET | `/api/sources` | `list_sources` |
 | GET | `/api/sources/pick` | `list_pickable_sources` |

@@ -328,5 +328,8 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   ms_notice_title: "New message", ms_notice_report: "A message was reported", ms_today_new: "You have {n} new messages from families and students", ms_today_open: "Open messages",
   cd_removed_old: "{n} old duplicate copies of students were removed (their names had been corrected).", cd_old_in_use: "{n} old copies are still used by a parent or grades, so they were kept.",
   rem_tone: "Alarm sound", rem_tone_play: "Play", snd_bell: "Bell", snd_school: "School bell", snd_chime: "Soft chime", snd_marimba: "Marimba", snd_melody: "Calm melody", snd_soft: "Very soft", snd_digital: "Digital", snd_classic: "Old beep",
+  rem_tone_add: "Add my own tone", rem_tone_remove: "Remove this tone", rem_tone_removed: "Tone removed", rem_tone_hint: "A short .wav or .mp3 file (under 2.5 MB); the first 20 seconds are played.",
+  err_sound_bad_file: "Choose a valid .wav or .mp3 file.", err_sound_too_big: "The sound is bigger than 2.5 MB. Choose a shorter one.", err_sound_too_many: "You can keep up to 10 sounds. Remove one first.", err_sound_missing: "This sound is not here any more.",
+  gr_ambiguous: "{n} name(s) fit more than one student, nothing was sent for them (use the full name):",
   err_school_students_none: "No students with a class were found. Every row needs the class and the student's name.",
 };

@@ -15,6 +15,7 @@ from ..core import paths
 from ..core.cloud import Cloud, clean_url
 from ..core.errors import AppError
 from ..core.upload_check import check_document, check_picture
+from .grades_service import norm_name
 
 def _small_jpeg(b64: str, side: int = 1280) -> bytes:
     """A picture from the teacher's computer, made small (free server space is limited)."""
@@ -167,11 +168,22 @@ class CloudMixin:
         st = store.load_settings()
         uid, c = cfg["uid"], self._cloud_client()
         mine = {(r, st.subject) for r in rooms}
-        c.upsert("teacher_classes", [{"teacher_id": uid, "class_id": r, "subject": sub, "teacher_name": st.teacher_name} for r, sub in sorted(mine)], "teacher_id,class_id,subject")
-        for row in c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{uid}"):
-            if (row["class_id"], row["subject"]) not in mine:             # a class the teacher no longer has
-                c.delete("teacher_classes", f"teacher_id=eq.{uid}&class_id=eq.{urllib.parse.quote(row['class_id'], safe='')}&subject=eq.{urllib.parse.quote(row['subject'], safe='')}")
-        return {"classes": len(mine)}
+        if cfg["role"] == "admin":                                          # the administration may link itself to anything
+            c.upsert("teacher_classes", [{"teacher_id": uid, "class_id": r, "subject": sub, "teacher_name": st.teacher_name} for r, sub in sorted(mine)], "teacher_id,class_id,subject")
+            return {"classes": len(mine), "added": len(mine), "skipped": []}
+        # A teacher only ADDS the links the school's class timetable allows (the server checks the name on the lessons). Nothing is ever removed from here:
+        # an empty or half-filled local timetable must not unlink the teacher from the families (the administration unlinks).
+        have = {(r["class_id"], r["subject"]) for r in c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{uid}")}
+        added, skipped = 0, []
+        for room, sub in sorted(mine - have):
+            try:
+                c.insert("teacher_classes", {"teacher_id": uid, "class_id": room, "subject": sub, "teacher_name": st.teacher_name})
+                added += 1
+            except AppError as e:
+                if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
+                    raise
+                skipped.append(room)                                        # not a class of this teacher in the school's timetable
+        return {"classes": len(have) + added, "added": added, "skipped": skipped}
 
     def cloud_logout(self) -> dict:
         cfg = self._cloud_cfg()
@@ -452,8 +464,9 @@ class CloudMixin:
         c = self._cloud_client()
         mapping = store.read_json(self._codes_path(), {}) or {}
         taken = {v["activation"] for v in mapping.values()} | {v["student_activation"] for v in mapping.values() if v.get("student_activation")}
+        on_server: dict = {}
         structure = store.load_structure()
-        new_students, new_codes, sheet, everyone, filled = [], [], [], [], set()
+        new_students, new_codes, sheet, everyone, filled, reused = [], [], [], [], set(), 0
         for room in structure.rooms:
             got = self.get_students(room.id)
             names = got["names"]
@@ -463,10 +476,23 @@ class CloudMixin:
                 key = f"{room.id}|{name}"
                 english = (got["english"][i] if i < len(got["english"]) else "") or (got["auto"][i] if i < len(got["auto"]) else "")
                 if key not in mapping:
-                    act = self._new_activation(taken); taken.add(act)
-                    mapping[key] = {"student": "s" + secrets.token_hex(5), "activation": act}
-                    new_students.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": name})
-                    new_codes.append({"code": act, "student_code": mapping[key]["student"], "kind": "parent", "max_uses": 2})
+                    if room.id not in on_server:
+                        on_server[room.id] = self._server_students(c, room.id)
+                    typed = _typed_name(name, got["english"][i] if i < len(got["english"]) else "")
+                    old = on_server[room.id].get(norm_name(typed)) or on_server[room.id].get(norm_name(name))
+                    if old:                                  # this computer has no code for the student, but the server already has them (a reinstall, or another computer): the same student keeps the same code
+                        mapping[key] = {"student": old["code"], "activation": old.get("parent") or "", "student_activation": old.get("student", "")}
+                        taken |= {x for x in (mapping[key]["activation"], mapping[key]["student_activation"]) if x}
+                        if not mapping[key]["activation"]:
+                            act = self._new_activation(taken); taken.add(act)
+                            mapping[key]["activation"] = act
+                            new_codes.append({"code": act, "student_code": old["code"], "kind": "parent", "max_uses": 2})
+                        reused += 1
+                    else:
+                        act = self._new_activation(taken); taken.add(act)
+                        mapping[key] = {"student": "s" + secrets.token_hex(5), "activation": act}
+                        new_students.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": name})
+                        new_codes.append({"code": act, "student_code": mapping[key]["student"], "kind": "parent", "max_uses": 2})
                 if has_login and not mapping[key].get("student_activation"):
                     sact = self._new_activation(taken); taken.add(sact)
                     mapping[key]["student_activation"] = sact
@@ -483,7 +509,36 @@ class CloudMixin:
             c.upsert("activation_codes", new_codes, "code")
         store.write_json(self._codes_path(), mapping)
         out = self._codes_sheet(sheet)
-        return {**self._result(out), "new": len(new_students), "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+        return {**self._result(out), "new": len(new_students), "reused": reused, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+
+    @staticmethod
+    def _in_use(c, codes: list) -> set:
+        """Which of these students a parent, a student account, a grade or a conversation already uses."""
+        used: set = set()
+        for i in range(0, len(codes), 50):
+            part = ",".join(urllib.parse.quote(x, safe="") for x in codes[i:i + 50])
+            for table, col in (("parent_students", "student_code"), ("student_accounts", "student_code"), ("grades", "student_code"), ("threads", "student_code")):
+                used |= {r[col] for r in c.select(table, f"select={col}&{col}=in.({part})&limit=1000")}
+        return used
+
+    def _server_students(self, c, class_id: str) -> dict:
+        """The students the server already has in a class, by normalised name: {name: {"code", "parent", "student"}}. When a name is there twice, the copy that is already used wins."""
+        rows = c.select("students", f"select=code,display_name,display_name_en&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=2000")
+        if not rows:
+            return {}
+        used = self._in_use(c, [r["code"] for r in rows])
+        codes: dict = {}
+        for i in range(0, len(rows), 50):
+            part = ",".join(urllib.parse.quote(r["code"], safe="") for r in rows[i:i + 50])
+            for r in c.select("activation_codes", f"select=code,student_code,kind&student_code=in.({part})&limit=2000"):
+                codes.setdefault(r["student_code"], {}).setdefault(r["kind"], r["code"])
+        out: dict = {}
+        for r in sorted(rows, key=lambda r: r["code"] not in used):         # used copies first, so they are the ones kept
+            entry = {"code": r["code"], "parent": codes.get(r["code"], {}).get("parent", ""), "student": codes.get(r["code"], {}).get("student", "")}
+            for n in (r["display_name"], r.get("display_name_en") or ""):
+                if norm_name(n):
+                    out.setdefault(norm_name(n), entry)
+        return out
 
     @staticmethod
     def _drop_stale_students(c, class_ids: set, keep: set) -> tuple[int, int]:
@@ -492,11 +547,7 @@ class CloudMixin:
         if not class_ids:
             return 0, 0
         stale = [r["code"] for r in c.select("students", f"select=code&class_id=in.({','.join(urllib.parse.quote(i, safe='') for i in sorted(class_ids))})&limit=5000") if r["code"] not in keep]
-        used: set = set()
-        for i in range(0, len(stale), 50):
-            part = ",".join(urllib.parse.quote(x, safe="") for x in stale[i:i + 50])
-            for table, col in (("parent_students", "student_code"), ("student_accounts", "student_code"), ("grades", "student_code"), ("threads", "student_code")):
-                used |= {r[col] for r in c.select(table, f"select={col}&{col}=in.({part})&limit=1000")}
+        used = CloudMixin._in_use(c, stale)
         free = [x for x in stale if x not in used]
         for i in range(0, len(free), 50):
             c.delete("students", "code=in.(" + ",".join(urllib.parse.quote(x, safe="") for x in free[i:i + 50]) + ")")

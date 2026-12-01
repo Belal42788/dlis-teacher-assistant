@@ -140,7 +140,7 @@ export async function renderMessages(root) {
       log, canWrite ? h("div", { class: "ms-compose" }, text, h("button", { class: "btn primary", onClick: () => send() }, icon("send"), t("ms_send"))) : h("div", { class: "banner info ms-note" }, icon("info"), t("ms_readonly"))));
     log.append(h("div", { class: "empty-note panel" }, th.last_body ? t("ms_loading") : t("ms_no_msgs")));
     await pull();
-    stop(); timer = setInterval(pull, 4000);
+    stop(); timer = setInterval(pull, 2000);
     const list = setInterval(async () => { if (my !== openLoad || !alive()) return clearInterval(list); try { data = await api.get("/api/messages"); fillList(page.querySelector(".ms-list"), pane); badge(); } catch { /* later */ } }, 5000);
   }
 

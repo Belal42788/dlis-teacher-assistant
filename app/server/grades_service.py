@@ -35,6 +35,20 @@ def _same_person(a: str, b: str) -> bool:
     return len(short) >= 2 and all(w in long_ for w in short)
 
 
+def pick_person(items: list, *queries: str) -> tuple:
+    """Which of `items` ((key, name) pairs) is the person called any of `queries`? Returns (key, False) for one clear match, (None, False) for none,
+    and (None, True) when two or more people fit equally well (the caller must not guess: a grade must never go to the wrong child).
+    The same full name wins over a name that merely contains the words."""
+    qs = [q for q in queries if norm_name(q)]
+    exact = [k for k, n in items if any(norm_name(n) == norm_name(q) for q in qs)]
+    if exact:
+        return (exact[0], False) if len(exact) == 1 else (None, True)
+    part = [k for k, n in items if any(_same_person(n, q) for q in qs)]
+    if part:
+        return (part[0], False) if len(part) == 1 else (None, True)
+    return None, False
+
+
 def _table(filename: str, data: bytes) -> list[list[str]]:
     low = (filename or "").lower()
     if low.endswith((".xlsx", ".xlsm")):
@@ -155,14 +169,16 @@ class GradesMixin:
         data = self._grades()
         key = self._gkey(room, tri, week)
         sheet = data.get(key) or {"absent": [], "marks": {}, "lms_max": 0, "uploaded": ""}
-        done, unmatched = 0, []
+        done, unmatched, ambiguous = 0, [], []
         for r in body:
             if name_c >= len(r) or grade_c >= len(r) or not r[name_c].strip():
                 continue
             score = _num(r[grade_c])
             if score is None:
                 continue
-            i = next((i for i, n in enumerate(names) if _same_person(n, r[name_c]) or _same_person(english[i] if i < len(english) else "", r[name_c])), None)
+            i, many = pick_person([(k, n) for k, n in enumerate(names)] + [(k, english[k]) for k in range(len(names)) if k < len(english) and english[k]], r[name_c])
+            if many:
+                ambiguous.append(r[name_c].strip()); continue
             if i is None:
                 unmatched.append(r[name_c].strip()); continue
             sheet["marks"].setdefault(names[i], {})["lms"] = score
@@ -173,7 +189,7 @@ class GradesMixin:
             sheet["lms_max"] = mx or sheet.get("lms_max") or 0
             data[key] = sheet
             self._need_store().write_json(self._grades_path(), data)
-        return {**self.grades_get(room, tri, week), "imported": done, "unmatched": unmatched}
+        return {**self.grades_get(room, tri, week), "imported": done, "unmatched": unmatched, "ambiguous": ambiguous}
 
     def grades_upload(self, b: dict) -> dict:
         """Send this sheet to the parents' portal. Students are found on the school server by name (the administration made their codes)."""
@@ -190,9 +206,11 @@ class GradesMixin:
             raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing = [], [], []
+        rows, gone, missing, ambiguous = [], [], [], []
         for i, s in enumerate(sheet["students"]):
-            code = next((x["code"] for x in theirs if _same_person(x["display_name"], s["name"]) or _same_person(x["display_name"], english[i] if i < len(english) else "")), None)
+            code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
+            if many:
+                ambiguous.append(s["name"]); continue             # two students on the server fit: nothing is sent for this one
             if not code:
                 missing.append(s["name"]); continue
             if s["absent"] or not s["marks"]:
@@ -211,7 +229,7 @@ class GradesMixin:
         if key in data:
             data[key]["uploaded"] = date.today().isoformat()
             self._need_store().write_json(self._grades_path(), data)
-        return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing}
+        return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing, "ambiguous": ambiguous}
 
 
 # ---------------------------------------------------------------- class overview (marks + lesson log)
