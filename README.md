@@ -23,42 +23,42 @@ Open it at **https://belal42788.github.io/dlis-teacher-assistant/**. A parent si
 ### Home
 The child's name, the current trimester and week, this week's homework, new messages, latest files and announcements, and what is coming up at school.
 
-![Portal home](docs/images/portal/home.png)
+![Portal home](docs/images/portal-en/home.png)
 
 ### Study
 The week plan (homework, material links, quiz alerts) and every file the teacher published, sorted by grade and week. New files are marked.
 
-![Week plan](docs/images/portal/week.png)
+![Week plan](docs/images/portal-en/week.png)
 
 ### Grades
 Weekly marks per subject.
 
-![Grades](docs/images/portal/grades.png)
+![Grades](docs/images/portal-en/grades.png)
 
 ### Class timetable
 Today's periods with the teacher of each, and the whole week.
 
-![Timetable](docs/images/portal/timetable.png)
+![Timetable](docs/images/portal-en/timetable.png)
 
 ### School calendar
 The official school calendar with holidays and exams for the child's grade.
 
-![Calendar](docs/images/portal/calendar.png)
+![Calendar](docs/images/portal-en/calendar.png)
 
 ### Messages
 Talk to a teacher and report a message to the school administration.
 
-![Messages](docs/images/portal/chat.png)
+![Messages](docs/images/portal-en/chat.png)
 
 ### Students
 A student account sees the same school information. A parent's conversation with a teacher shows to the student read-only.
 
-![Student](docs/images/portal/student.png)
+![Student](docs/images/portal-en/student.png)
 
 ### Arabic and English
-Both languages, with a text size setting.
+Both languages, with a text size setting. The button at the top switches between them. This is the Arabic home page.
 
-![English](docs/images/portal/english.png)
+![Arabic home page](docs/images/portal/home.png)
 
 ## Android app
 
@@ -67,16 +67,16 @@ The family portal packed with Capacitor, so families get an app icon and a full-
 *The phone pictures show the portal at phone width with invented data. The Android wrapper only adds the app icon and loading screen.*
 
 ### Home
-![Home](docs/images/portal/phone-home.png)
+![Home](docs/images/portal-en/phone-home.png)
 
 ### Files
-![Files](docs/images/portal/phone-files.png)
+![Files](docs/images/portal-en/phone-files.png)
 
 ### Timetable
-![Timetable](docs/images/portal/phone-timetable.png)
+![Timetable](docs/images/portal-en/phone-timetable.png)
 
 ### Messages
-![Messages](docs/images/portal/phone-chat.png)
+![Messages](docs/images/portal-en/phone-chat.png)
 
 ## Desktop app for teachers
 
