@@ -34,10 +34,27 @@ export async function renderMessages(root) {
     const keep = sel; draw(); sel = keep;
   }
 
+  // The saved sign-in ended: sign in again right here (email already filled in, Enter sends it), no trip to Settings.
+  function signInForm(c) {
+    const email = h("input", { type: "email", dir: "ltr", value: c.email || "", required: true, autocomplete: "username", "aria-label": t("cl_email") });
+    const pass = h("input", { type: "password", dir: "ltr", required: true, autocomplete: "current-password", "aria-label": t("cl_pass") });
+    const f = h("form", { class: "row", onSubmit: (e) => { e.preventDefault(); guarded(async () => {
+      const r = await api.post("/api/cloud/login", { email: email.value, password: pass.value });
+      window.dispatchEvent(new CustomEvent("dlis-net", { detail: r }));
+      await refreshNow();
+    }); } }, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass), h("button", { class: "btn primary", type: "submit" }, t("cl_login")));
+    return f;
+  }
+
   function draw() {
     stop();
     if (!data.connected) {
-      return page.replaceChildren(head(), h("div", { class: "panel" }, h("p", {}, data.problem === "cloud_offline" ? t("an_offline") : t("an_not_connected")), h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
+      const ended = ["cloud_session_expired", "cloud_signed_out", "cloud_bad_login"].includes(data.problem);
+      const box = h("div", { class: "panel" }, h("p", {}, data.problem === "cloud_offline" ? t("an_offline") : ended ? t("ms_ended") : t("an_not_connected")));
+      page.replaceChildren(head(), box);
+      if (data.problem !== "cloud_offline") api.get("/api/cloud").then((c) => { if (alive() && !data.connected && c.configured) box.append(signInForm(c)); else if (alive() && !data.connected) box.append(h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))); }).catch(() => {});
+      else box.append(h("button", { class: "btn", onClick: refreshNow }, icon("refresh"), t("ms_refresh")));
+      return;
     }
     if (mode === "reports") return drawReports();
     const list = h("div", { class: "ms-list" }), pane = h("div", { class: "ms-pane" });

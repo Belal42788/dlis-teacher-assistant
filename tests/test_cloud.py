@@ -53,7 +53,7 @@ class TestCloud(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 svc = Service(); svc.store = DataStore(d)
-                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "school": "", "key_set": False, "email": "", "signed_in": False, "role": "", "mode": ""})
+                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "school": "", "key_set": False, "email": "", "signed_in": False, "role": "", "mode": "", "state": ""})
                 with self.assertRaises(AppError):
                     svc.put_cloud({"url": "not a url"})
                 svc.put_cloud({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON"})
@@ -130,6 +130,87 @@ class TestCloud(unittest.TestCase):
                 cfg = svc3._cloud_cfg(); live["tok"] = "R50"; cfg["refresh"] = "R50"; svc3._cloud_save(cfg)
                 self.assertEqual(stale.select("announcements"), [])
                 self.assertEqual(svc3._cloud_cfg()["refresh"], live["tok"])
+        finally:
+            srv.shutdown()
+
+    def test_the_saved_sign_in_stays_on_this_computer_and_survives_a_failed_save(self):
+        """The data folder can be synced, copied or restored from a backup: a copied refresh token is a dead one. So it lives in this computer's own file, and a failure to save it never breaks the request."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from unittest import mock
+        from app.server import cloud_service
+        from app.server.service import Service
+        live = {"tok": "R0", "down": False}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _go(self, body=None):
+                out, code = [], 200
+                if live["down"]:
+                    self.send_response(503); self.send_header("Content-Length", "0"); self.end_headers(); return
+                if self.path.startswith("/auth/v1/token?grant_type=password"):
+                    out = {"access_token": "AT", "refresh_token": live["tok"], "expires_in": 1, "user": {"id": "u1"}}
+                elif self.path.startswith("/auth/v1/token?grant_type=refresh_token"):
+                    if body.get("refresh_token") != live["tok"]:
+                        out, code = {"error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}, 400
+                    else:
+                        live["tok"] = "R" + str(int(live["tok"][1:]) + 1)
+                        out = {"access_token": "AT", "refresh_token": live["tok"], "expires_in": 1}
+                elif self.path.startswith("/rest/v1/profiles"):
+                    out = [{"role": "teacher", "full_name": "T"}]
+                raw = json.dumps(out).encode()
+                self.send_response(code); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            def do_GET(self): self._go()
+            def do_POST(self): self._go(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"))
+
+        srv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                svc = Service(); svc.store = DataStore(d)
+                svc.put_cloud({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON"})
+                self.assertEqual(svc.get_cloud()["state"], "")
+                svc.cloud_login({"email": "a@b.c", "password": "good"})
+                svc._cloud_client().select("announcements")
+                self.assertNotIn("refresh", json.loads(svc._cloud_path().read_text()))         # not in the data folder
+                self.assertTrue(cloud_service._session_file().is_file())
+                self.assertEqual(cloud_service._session_read()[str(svc.store.root)]["refresh"], live["tok"])
+                self.assertEqual(svc.get_cloud()["state"], "ok")
+                # the data folder copied to another computer carries no sign-in
+                with tempfile.TemporaryDirectory() as other, tempfile.TemporaryDirectory() as home2:
+                    import shutil
+                    shutil.copytree(d, other, dirs_exist_ok=True)
+                    with mock.patch.dict(os.environ, {"DLIS_APP_HOME": home2}):
+                        far = Service(); far.store = DataStore(other)
+                        self.assertFalse(far.get_cloud()["signed_in"])
+                # one connection object even when two threads ask at once
+                got = []
+                svc._cloud_live = None
+                ts = [threading.Thread(target=lambda: got.append(svc._cloud_client())) for _ in range(8)]
+                [t.start() for t in ts]; [t.join() for t in ts]
+                self.assertEqual(len({id(c) for c in got}), 1)
+                # a save that fails does not break the request that renewed the token
+                with mock.patch.object(cloud_service, "_session_write", return_value=False), mock.patch.object(type(svc.store), "write_json", side_effect=AppError("disk_error", "x", status=507)):
+                    self.assertEqual(svc._cloud_client().select("announcements"), [])
+                # an older program kept the token in cloud.json: it is used once and then moved to this computer's file
+                with tempfile.TemporaryDirectory() as old, tempfile.TemporaryDirectory() as home3:
+                    with mock.patch.dict(os.environ, {"DLIS_APP_HOME": home3}):
+                        live["tok"] = "R7"
+                        o = Service(); o.store = DataStore(old)
+                        (o.store.root / "cloud.json").write_text(json.dumps({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON", "refresh": "R7", "role": "teacher"}))
+                        self.assertTrue(o.get_cloud()["signed_in"])
+                        self.assertTrue(o.cloud_check()["state"] == "ok")
+                        self.assertNotIn("refresh", json.loads((o.store.root / "cloud.json").read_text()))
+                        self.assertEqual(cloud_service._session_read()[str(o.store.root)]["refresh"], live["tok"])
+                        # the server is unreachable: say so, keep the sign-in
+                        live["down"] = True
+                        o._cloud_live.access_until = 0
+                        self.assertEqual(o.cloud_check()["state"], "offline")
+                        self.assertTrue(o.get_cloud()["signed_in"])
+                        live["down"] = False
+                        # the server really refuses it: the state says ended and the sign-in is cleared
+                        live["tok"] = "R99"; o._cloud_live.access_until = 0
+                        self.assertFalse(o.cloud_check()["signed_in"])
+                        self.assertIn("ended", (cloud_service.paths.app_support_dir() / "cloud.log").read_text())
         finally:
             srv.shutdown()
 

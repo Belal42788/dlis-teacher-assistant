@@ -21,13 +21,22 @@ def clean_url(u: str) -> str:
 
 
 class Cloud:
-    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12, on_refresh=None, reload=None, on_dead=None):
+    def __init__(self, url: str, anon_key: str, refresh_token: str = "", timeout: int = 12, on_refresh=None, reload=None, on_dead=None, on_event=None):
         self.url, self.key, self.refresh, self.timeout = clean_url(url), (anon_key or "").strip(), refresh_token, timeout
         self.access, self.access_until, self.user = "", 0.0, {}
         self.on_refresh = on_refresh                  # called with every new refresh token: the server throws the old one away each time, so it must be saved at once
         self.reload = reload                          # () -> the refresh token saved on disk now (another copy of the program may have renewed it)
         self.on_dead = on_dead                        # called when the saved sign-in is really finished (the person must sign in again)
+        self.on_event = on_event                      # (name, detail) for a small diagnostic log: never gets a password or a token
+        self.state = ""                               # "" not tried yet, "ok" the server accepted the sign-in, "offline" could not reach it, "ended" the saved sign-in is finished
         self._lock = threading.RLock()                # two requests must never use the same refresh token at the same moment
+
+    def _event(self, name: str, detail: str = "") -> None:
+        if self.on_event:
+            try:
+                self.on_event(name, detail)
+            except Exception:
+                pass
 
     def _call(self, method: str, path: str, body=None, token: str = "", extra: dict | None = None, timeout: int | None = None):
         if not self.url or not self.key:
@@ -75,6 +84,7 @@ class Cloud:
 
     def sign_in(self, email: str, password: str) -> dict:
         self._take(self._call("POST", "/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}), notify=False)   # the caller decides what a sign-in saves (a parent's is never kept)
+        self.state = "ok"
         return self.user
 
     def signup(self, email: str, password: str) -> str:
@@ -101,23 +111,37 @@ class Cloud:
             # A slow answer must not be mistaken for a lost one: the server throws the old token away as soon as it renews it, so this call gets a long time to answer.
             try:
                 self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}, timeout=45))
+                self.state = "ok"
+                self._event("renewed")
             except AppError as e:
                 if e.code != "cloud_bad_login":
+                    if e.code in ("cloud_offline", "cloud_error", "cloud_rate_limited"):
+                        self.state = "offline"               # no internet, or the server is not answering well: the saved sign-in is kept
+                    self._event("renew-failed", e.code)
                     raise
                 saved = (self.reload() if self.reload else "") or ""
                 if saved and saved != self.refresh:              # another copy of the program renewed it and saved the newer one: use that
+                    self._event("renew-refused", "a newer saved token exists, trying it")
                     self.refresh = saved
                     try:
                         self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": saved}, timeout=45))
+                        self.state = "ok"
+                        self._event("renewed", "with the saved token")
                         return self.access
                     except AppError as e2:
                         if e2.code != "cloud_bad_login":
                             raise
                 self.access, self.access_until = "", 0.0           # the saved sign-in ran out: that is not a wrong password, the person only has to sign in again
+                self.state = "ended"
+                self._event("ended", "the server refused the saved sign-in")
                 if self.on_dead:
                     self.on_dead()
                 raise AppError("cloud_session_expired", "Your sign-in to the school server ended. Sign in again with your email and password.", status=401) from None
             return self.access
+
+    def ensure(self) -> None:
+        """Make sure the saved sign-in works now (renews it if needed)."""
+        self._token()
 
     def role(self) -> str:
         rows = self.select("profiles", "select=role,full_name&limit=1")

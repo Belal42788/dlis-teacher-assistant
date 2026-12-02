@@ -81,7 +81,7 @@ export async function viewFiles(box) {
     const terms = [...new Set(weeks.map((w) => w.tri))];
     const tree = h("nav", { class: "tree", "aria-label": t("files") },
       terms.map((tri) => [h("div", { class: "stage" }, termName(tri)), h("div", { class: "wks" }, weeks.filter((w) => w.tri === tri).map((w) =>
-        h("button", { class: w === weeks[0] ? "now" : "", "aria-current": w.key === sel ? "true" : "false", onclick: () => { sel = w.key; kind = "all"; draw(); } }, h("span", {}, weekName(w)), h("span", { class: "count" }, w.files.some((p) => isNew(p, since)) ? [newChip(), " "] : null, w.files.length))))]),
+        h("button", { "aria-current": w.key === sel ? "true" : "false", onclick: () => { sel = w.key; kind = "all"; draw(); } }, h("span", {}, weekName(w)), h("span", { class: "badges" }, w.files.some((p) => isNew(p, since)) ? newChip() : null, h("span", { class: "count" }, w.files.length)))))]),
       loose.length ? [h("div", { class: "stage" }, t("files")), h("div", { class: "wks" }, h("button", { "aria-current": sel === "none" ? "true" : "false", onclick: () => { sel = "none"; kind = "all"; draw(); } }, h("span", {}, t("general")), h("span", { class: "count" }, loose.length)))] : null);
     const cur = weeks.find((w) => w.key === sel);
     clear(box, h("div", { class: "lay" }, tree, h("div", { class: "main" },

@@ -111,9 +111,9 @@ input:focus, textarea:focus, select.field:focus { outline: 2px solid var(--blue)
 .tree button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 34px; padding: 0 .7rem; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--ink-2); text-align: start; }
 .tree button:hover { background: var(--paper); }
 .tree button[aria-current="true"] { background: var(--blue-wash); border-color: #bcd9ea; color: var(--blue-dark); font-weight: 700; }
-.tree button.now { box-shadow: inset 3px 0 0 var(--green); } [dir="rtl"] .tree button.now { box-shadow: inset -3px 0 0 var(--green); }
-.count { min-width: 1.5rem; padding: 0 .4rem; border-radius: 999px; background: #eef1f6; color: var(--ink-2); font-size: .76rem; font-weight: 700; text-align: center; }
-[aria-current="true"] > .count { background: var(--blue); color: #fff; }
+.badges { display: inline-flex; align-items: center; gap: .3rem; flex: none; }   /* the "new" mark and the number sit side by side, never on top of each other */
+.count { min-width: 1.5rem; padding: 0 .4rem; border-radius: 999px; background: #eef1f6; color: var(--ink-2); font-size: .76rem; line-height: 1.5; font-weight: 700; text-align: center; }
+[aria-current="true"] .count { background: var(--blue); color: #fff; }
 .main { flex: 1; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .8rem; }
 .chips button { border: 1px solid #b9d8e6; background: #fff; color: #1f6f95; border-radius: 999px; padding: .2rem .85rem; font-size: .88rem; }
@@ -169,8 +169,8 @@ th:first-child { background: #f3f7fa; } td.tot { font-weight: 700; color: var(--
   .sub { padding-inline: .6rem; overflow-x: auto; flex-wrap: nowrap; } .sub button { white-space: nowrap; }
   main { padding: .9rem .8rem 6rem; }
   .grid { grid-template-columns: 1fr; }
-  .lay, .talk { flex-direction: column; } .tree, .threads { width: 100%; position: static; max-height: none; }
-  .tree .wks { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 .3rem; } .tree .wks button { width: auto; border-color: #b9d8e6; border-radius: 999px; min-height: 32px; }
+  .lay, .talk { flex-direction: column; align-items: stretch; } .tree, .threads, .main { width: 100%; } .tree, .threads { position: static; max-height: none; }
+  .tree .wks { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 .3rem; } .tree .wks button { width: auto; border-color: #b9d8e6; border-radius: 999px; min-height: 32px; padding-inline: .7rem .4rem; }
   .talk.open .threads, .talk:not(.open) .chat { display: none !important; }
   .only-phone { display: inline-flex; }
   .bubble { max-width: 90%; } .log { max-height: 50vh; }

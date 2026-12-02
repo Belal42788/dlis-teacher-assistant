@@ -331,5 +331,6 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   rem_tone_add: "Add my own tone", rem_tone_remove: "Remove this tone", rem_tone_removed: "Tone removed", rem_tone_hint: "A short .wav or .mp3 file (under 2.5 MB); the first 20 seconds are played.",
   err_sound_bad_file: "Choose a valid .wav or .mp3 file.", err_sound_too_big: "The sound is bigger than 2.5 MB. Choose a shorter one.", err_sound_too_many: "You can keep up to 10 sounds. Remove one first.", err_sound_missing: "This sound is not here any more.",
   gr_ambiguous: "{n} name(s) fit more than one student, nothing was sent for them (use the full name):",
+  net_checking: "Checking the school server…", net_nointernet: "No internet now — your sign-in is kept", ms_ended: "Your sign-in to the school server ended. Type your password here to continue, no need to open Settings.",
   err_school_students_none: "No students with a class were found. Every row needs the class and the student's name.",
 };

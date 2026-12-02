@@ -86,6 +86,7 @@ async function boot(forceWizardStep) {
   if (state.boot.upgraded_from) { const n = h("div", { class: "notice", role: "status" }, icon("info"), h("div", { class: "grow" }, t("upgraded_note")), h("button", { class: "btn small", onClick: () => n.remove() }, t("ok"))); document.body.append(n); }
   api.get("/api/cloud").then((c) => {
     paintNet(c);
+    if (c.signed_in) api.post("/api/cloud/check", {}).then(paintNet).catch(() => {});
     if (c.signed_in && c.role) watchUnread();
     const today = new Date().toISOString().slice(0, 10);
     if (c.signed_in && (c.role === "teacher" || c.role === "admin") && localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); api.post("/api/status/push", {}).catch(() => {}); }
@@ -221,7 +222,10 @@ function paintNet(c) {
   const n = lastNet; if (!n) return;
   document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
   const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
-  el.textContent = n.signed_in ? `● ${t("net_online")}` : `○ ${t("net_offline")}`; el.classList.toggle("on", !!n.signed_in);
+  // "connected" only once the server accepted the saved sign-in; until then it says it is checking (it used to say connected from the saved file alone)
+  const ok = n.signed_in && n.state === "ok";
+  el.textContent = !n.signed_in ? `○ ${t("net_offline")}` : ok ? `● ${t("net_online")}` : n.state === "offline" ? `○ ${t("net_nointernet")}` : `◐ ${t("net_checking")}`;
+  el.classList.toggle("on", ok);
 }
 function drawShell() {
   const s = state.settings;

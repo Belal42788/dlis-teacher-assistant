@@ -139,6 +139,15 @@ with sync_playwright() as p:
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (home)"; shot(pg, "10-phone-home")
     pg.evaluate("window.scrollTo(0, 400)"); assert pg.evaluate("document.querySelector('.sticky').getBoundingClientRect().top") == 0, "the top bar must stay put when the page scrolls"; pg.evaluate("window.scrollTo(0, 0)")
     nav(pg, "الدراسة"); sub(pg, "الملفات"); pg.wait_for_selector("text=Video lesson"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (files)"; shot(pg, "11-phone-files")
+    def files_fit(lang):   # the week chips: badges side by side inside their chip; the files card as wide as the weeks box; no green arc
+        r = pg.evaluate("""() => { const box = (e) => e.getBoundingClientRect(), tree = box(document.querySelector('.tree')), main = box(document.querySelector('.lay > .main'));
+            const bad = [...document.querySelectorAll('.tree .wks button')].filter((b) => { const k = [...b.querySelectorAll('.chip,.count')].map(box), c = box(b);
+              return k.some((x, i) => x.left < c.left - 1 || x.right > c.right + 1 || k.slice(i + 1).some((y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom && y.top < x.bottom)); }).length;
+            return { dw: Math.abs(tree.width - main.width), bad, arc: getComputedStyle(document.querySelector('.tree .wks button')).boxShadow }; }""")
+        assert r["dw"] < 2, f"the files card must fill the width like the weeks box ({lang}): {r}"
+        assert r["bad"] == 0, f"badges on a week chip overlap or leave the chip ({lang}): {r}"
+        assert r["arc"] == "none", f"no green arc on the newest week ({lang}): {r}"
+    files_fit("ar"); pg.click("#lang"); pg.wait_for_function("document.documentElement.lang === 'en'"); pg.wait_for_selector("text=Video lesson"); shot(pg, "11-phone-files-en"); files_fit("en"); pg.click("#lang"); pg.wait_for_function("document.documentElement.lang === 'ar'"); pg.wait_for_selector("text=Video lesson")
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (grades)"
     sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable day)"; shot(pg, "11a-phone-timetable")
     pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable week)"; shot(pg, "11a-phone-timetable-week")

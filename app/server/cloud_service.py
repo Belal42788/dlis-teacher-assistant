@@ -5,8 +5,11 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import secrets
 import re
+import threading
+import time
 import urllib.parse
 import uuid
 from datetime import date
@@ -37,6 +40,47 @@ def _small_jpeg(b64: str, side: int = 1280) -> bytes:
 
 ROLES = ("admin", "teacher", "parent", "none")
 
+_CLOUD_LOCK = threading.RLock()     # one connection object per program, one writer of the saved sign-in at a time
+
+
+def _session_file():
+    """The saved sign-in lives on THIS computer, not in the data folder: that folder may be synced, copied or restored from a backup, and a copied sign-in is a dead one (the server renews it every time)."""
+    return paths.app_support_dir() / "session.json"
+
+
+def _session_read() -> dict:
+    try:
+        d = json.loads(_session_file().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _session_write(d: dict) -> bool:
+    """Atomic, and a busy file (antivirus, sync) is retried instead of losing the new token."""
+    f = _session_file()
+    tmp = f.with_name(f.name + ".tmp")
+    for attempt in range(6):
+        try:
+            tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, f)
+            return True
+        except OSError:
+            time.sleep(0.15 * (attempt + 1))
+    return False
+
+
+def _cloud_log(name: str, detail: str = "") -> None:
+    """A small log of sign-in events (no passwords, no tokens) so a lost sign-in can be explained: cloud.log next to startup.log."""
+    try:
+        f = paths.app_support_dir() / "cloud.log"
+        if f.exists() and f.stat().st_size > 60000:
+            f.write_text("".join(f.read_text(encoding="utf-8").splitlines(True)[-200:]), encoding="utf-8")
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {name} {detail}".rstrip() + "\n")
+    except OSError:
+        pass
+
 
 def _typed_name(name: str, english: str) -> str:
     """The name as the school typed it. An English-only name gets a machine-made Arabic one (to_arabic): that one is never shown as if somebody typed it."""
@@ -58,52 +102,87 @@ class CloudMixin:
                 base = json.loads(f.read_text(encoding="utf-8"))
             except ValueError:
                 base = {}
+        mine = _session_read().get(str(self._need_store().root))
+        refresh = str(mine.get("refresh", "")) if isinstance(mine, dict) else str(d.get("refresh", ""))     # an older version kept it in this file: used once, then moved
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
-                "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": str(d.get("refresh", "")), "uid": str(d.get("uid", "")), "role": str(d.get("role", "")), "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
+                "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": str(d.get("role", "")), "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
 
     def _cloud_save(self, cfg: dict) -> None:
-        self._need_store().write_json(self._cloud_path(), cfg)
+        """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
+        with _CLOUD_LOCK:
+            cfg = dict(cfg)
+            refresh = str(cfg.pop("refresh", "") or "")
+            key = str(self._need_store().root)
+            all_ = _session_read()
+            if all_.get(key, {}).get("refresh") != refresh or key not in all_:
+                all_[key] = {"refresh": refresh, "at": int(time.time())}
+                if not _session_write(all_):
+                    _cloud_log("save-failed", "could not write session.json")
+            self._need_store().write_json(self._cloud_path(), cfg)
 
     def _cloud_client(self) -> Cloud:
-        cfg = self._cloud_cfg()
-        c = getattr(self, "_cloud_live", None)
-        if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]):
-            c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh, reload=lambda: self._cloud_cfg()["refresh"], on_dead=self._cloud_dead)
-        return c
+        with _CLOUD_LOCK:                                     # two threads asking at the same moment must get the same object: two of them would fight over one refresh token
+            cfg = self._cloud_cfg()
+            c = getattr(self, "_cloud_live", None)
+            if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]):
+                c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh, reload=lambda: self._cloud_cfg()["refresh"], on_dead=self._cloud_dead, on_event=_cloud_log)
+            return c
 
     def _cloud_keep_refresh(self, token: str) -> None:
-        """The server gives a new refresh token every time the old one is used. Keep the newest one, or the next start finds a dead one and asks for the password again."""
-        cfg = self._cloud_cfg()
-        if cfg["refresh"] != token:
-            cfg["refresh"] = token
-            self._cloud_save(cfg)
+        """The server gives a new refresh token every time the old one is used. Keep the newest one, or the next start finds a dead one and asks for the password again.
+        A failure to save must not break the request that is running: it is logged, and the next renewal tries again."""
+        try:
+            with _CLOUD_LOCK:
+                cfg = self._cloud_cfg()
+                if cfg["refresh"] != token:
+                    cfg["refresh"] = token
+                    self._cloud_save(cfg)
+        except Exception as e:
+            _cloud_log("save-failed", type(e).__name__)
 
     def _cloud_dead(self) -> None:
         """The saved sign-in is finished: the program says "not signed in" (and shows the sign-in form with the email filled), instead of pretending."""
+        try:
+            with _CLOUD_LOCK:
+                cfg = self._cloud_cfg()
+                if cfg["refresh"]:
+                    cfg["refresh"] = ""
+                    self._cloud_save(cfg)
+        except Exception as e:
+            _cloud_log("save-failed", type(e).__name__)
+
+    def cloud_check(self) -> dict:
+        """Asks the server once whether the saved sign-in still works (the top chip says "checking" until this answers)."""
         cfg = self._cloud_cfg()
-        if cfg["refresh"]:
-            cfg["refresh"] = ""
-            self._cloud_save(cfg)
+        if cfg["refresh"] and cfg["url"] and cfg["key"]:
+            try:
+                self._cloud_client().ensure()
+            except AppError as e:
+                if e.code not in ("cloud_offline", "cloud_session_expired", "cloud_signed_out", "cloud_error", "cloud_rate_limited"):
+                    raise
+        return self.get_cloud()
 
     def get_cloud(self) -> dict:
         cfg = self._cloud_cfg()
         admin = cfg["role"] == "admin"
         # the address and key are the administration's business: teachers only ever see the school's name
-        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "role": cfg["role"], "mode": cfg["mode"]}
+        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "role": cfg["role"], "mode": cfg["mode"],
+                "state": (getattr(getattr(self, "_cloud_live", None), "state", "") or "") if cfg["refresh"] else ""}
 
     def put_cloud(self, b: dict) -> dict:
-        cfg = self._cloud_cfg()
-        url = clean_url(str(b.get("url", cfg["url"])))
-        key = str(b.get("key") or "").strip() or cfg["key"]
-        if (url, key) != (cfg["url"], cfg["key"]):
-            cfg.update(refresh="", role="")
-            self._cloud_live = None
-        cfg.update(url=url, key=key)
-        if "school" in b:
-            cfg["school"] = " ".join(str(b["school"]).split())[:60]
-        if b.get("mode") in ("online", "offline"):
-            cfg["mode"] = b["mode"]
-        self._cloud_save(cfg)
+        with _CLOUD_LOCK:                                   # read, change and save as one step: a renewal that lands in between must not be overwritten
+            cfg = self._cloud_cfg()
+            url = clean_url(str(b.get("url", cfg["url"])))
+            key = str(b.get("key") or "").strip() or cfg["key"]
+            if (url, key) != (cfg["url"], cfg["key"]):
+                cfg.update(refresh="", role="")
+                self._cloud_live = None
+            cfg.update(url=url, key=key)
+            if "school" in b:
+                cfg["school"] = " ".join(str(b["school"]).split())[:60]
+            if b.get("mode") in ("online", "offline"):
+                cfg["mode"] = b["mode"]
+            self._cloud_save(cfg)
         return self.get_cloud()
 
     def cloud_code_make(self) -> dict:
@@ -127,10 +206,11 @@ class CloudMixin:
         return self.put_cloud({"url": url, "key": key, "school": d.get("n", "")})
 
     def cloud_forget_school(self) -> dict:
-        cfg = self._cloud_cfg()
-        cfg.update(url="", key="", school="", refresh="", role="", email="", mode="")
-        self._cloud_live = None
-        self._cloud_save(cfg)
+        with _CLOUD_LOCK:
+            cfg = self._cloud_cfg()
+            cfg.update(url="", key="", school="", refresh="", role="", email="", mode="")
+            self._cloud_live = None
+            self._cloud_save(cfg)
         self._hub().forget()
         return self.get_cloud()
 
@@ -144,9 +224,11 @@ class CloudMixin:
         if role in ("parent", "student"):
             self._cloud_live = None
             raise AppError("cloud_parent_blocked", "This is the teachers' program. Parents and students use the portal.", status=403)
-        cfg = self._cloud_cfg()
-        cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")))
-        self._cloud_save(cfg)
+        with _CLOUD_LOCK:
+            cfg = self._cloud_cfg()
+            cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")))
+            self._cloud_save(cfg)
+        _cloud_log("signed-in", role)
         try:
             self.cloud_sync_classes()          # so parents and students can pick this teacher; a failure here never blocks the sign-in
         except Exception:
@@ -186,10 +268,12 @@ class CloudMixin:
         return {"classes": len(have) + added, "added": added, "skipped": skipped}
 
     def cloud_logout(self) -> dict:
-        cfg = self._cloud_cfg()
-        cfg.update(refresh="", role="", mode="offline")
-        self._cloud_save(cfg)
-        self._cloud_live = None
+        with _CLOUD_LOCK:
+            cfg = self._cloud_cfg()
+            cfg.update(refresh="", role="", mode="offline")
+            self._cloud_save(cfg)
+            self._cloud_live = None
+        _cloud_log("signed-out")
         self._hub().forget()                   # the messages of this account do not stay on the computer
         return self.get_cloud()
 
@@ -201,10 +285,11 @@ class CloudMixin:
         for t in ("announcements", "students", "grades", "publications", "week_plans"):
             c.select(t, "select=*&limit=1")
             tables[t] = True
-        cfg = self._cloud_cfg()
-        cfg["role"] = role
-        cfg["refresh"] = c.refresh or cfg["refresh"]
-        self._cloud_save(cfg)
+        with _CLOUD_LOCK:
+            cfg = self._cloud_cfg()
+            cfg["role"] = role
+            cfg["refresh"] = c.refresh or cfg["refresh"]
+            self._cloud_save(cfg)
         return {"ok": True, "role": role, "tables": tables}
 
     def cloud_backup(self) -> dict:
