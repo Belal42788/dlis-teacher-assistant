@@ -71,7 +71,7 @@ class TestCloud(unittest.TestCase):
                 with self.assertRaises(AppError):
                     svc.cloud_code_make()
                 self.assertTrue(svc.cloud_test()["ok"])
-                self.assertIn(("GET", "/rest/v1/profiles?select=role,full_name&limit=1", "ANON", "Bearer AT"), seen)
+                self.assertIn(("GET", "/rest/v1/profiles?select=role,full_name&id=eq.u1&limit=1", "ANON", "Bearer AT"), seen)   # asked for by id: an administrator can read every profile
                 svc2 = Service(); svc2.store = DataStore(d)                           # a new start stays signed in through the refresh token
                 self.assertTrue(svc2.cloud_test()["ok"])
                 self.assertTrue(any("refresh_token" in p for _m, p, _k, _a in seen))

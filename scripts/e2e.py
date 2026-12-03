@@ -129,7 +129,9 @@ try:
         page.wait_for_selector("text=عرّفنا بنفسك")
         # about: validation first
         page.click(".wiz-foot .btn.primary"); page.wait_for_selector(".toast.error"); shot("03_about_error")
-        page.fill("input[autocomplete=name]", "بلال عبدالناصر"); page.select_option(".panel select", "ICT"); shot("03_about")
+        page.fill("input[autocomplete=name]", "بلال عبدالناصر"); page.select_option(".panel select", "ICT")
+        page.click(".wiz-foot .btn.primary"); page.wait_for_selector(".toast.error")     # a title (Mr. / Ms.) is still missing
+        page.locator("div.field:has(> span.hint) .chip").first.click(); shot("03_about")
         page.click(".wiz-foot .btn.primary")
         page.wait_for_selector(".grade-row")
         # classes: tick G4 + sections B, G5, whole KG stage

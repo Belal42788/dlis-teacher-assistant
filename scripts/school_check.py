@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -78,6 +79,15 @@ def problems(root: Path = ROOT) -> list[tuple[str, str]]:
                 text = f.read_text(encoding="utf-8", errors="ignore")
                 if re.search(r"sb_secret_[A-Za-z0-9_]{10,}", text) or any(_role(m.group(0)) == "service_role" for m in JWT.finditer(text)):
                     out.append(("error", f"{f.relative_to(root).as_posix()} contains a SECRET Supabase key. Remove it."))
+    # student names and teachers' timetables must never ride inside an installer that is published (a public repository's
+    # downloads are open to everyone): on GitHub the build refuses; on the school's own computer it is only a reminder
+    private = [n for n in ("school_roster.json", "teacher_timetables.json") if (root / "resources" / n).is_file()]
+    if private:
+        names = ", ".join(f"resources/{n}" for n in private)
+        if os.environ.get("GITHUB_ACTIONS"):
+            out.append(("error", f"{names} would be packed into an installer published on GitHub. A school's real names and timetables stay out of builds made on GitHub."))
+        else:
+            out.append(("warning", f"{names} will be packed into this build: keep the installer private (do not upload it to GitHub Releases or share it outside the school)."))
     if not url:
         out.append(("warning", "No server is set: this build has no school server (announcements, parents' page, online backup are off)."))
     if not school and url:

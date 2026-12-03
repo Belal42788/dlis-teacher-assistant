@@ -55,10 +55,10 @@ Feature files (each is a mixin of `Service`):
 | `GradesMixin` | `app/server/grades_service.py` | 284 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
-| `LibraryMixin` | `app/server/library_service.py` | 594 |
+| `LibraryMixin` | `app/server/library_service.py` | 595 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 666 |
+| `CloudMixin` | `app/server/cloud_service.py` | 672 |
 | `MessagesMixin` | `app/server/messages_service.py` | 214 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |

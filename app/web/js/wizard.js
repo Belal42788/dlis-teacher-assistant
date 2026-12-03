@@ -7,6 +7,7 @@ import { pickFolder } from "./components/folder_picker.js";
 import { classPicker } from "./components/class_picker.js";
 import { timetableEditor } from "./components/timetable_editor.js";
 import { calendarEditor } from "./components/calendar_editor.js";
+import { choiceRow } from "./components/choice_row.js";
 import { importOldDialog } from "./pages/settings.js";
 
 // First-run guide: language -> folder -> about you -> classes -> timetable -> calendar -> done.
@@ -105,6 +106,7 @@ export function startWizard(root, onFinished, startAt) {
       const known = subjects.some((x) => x.en === s.subject);
       const name = h("input", { type: "text", value: s.teacher_name, autocomplete: "name", "aria-required": "true", required: true, "data-label": t("your_name") });
       const school = h("input", { type: "text", value: s.school_name });
+      const titlePick = choiceRow(t("title_label"), [["mr", "title_mr"], ["ms", "title_ms"]], s.title);
       const subjSel = h("select", { required: true, "data-label": t("your_subject") }, h("option", { value: "" }, t("choose_subject")),
         subjects.map((x) => h("option", { value: x.en }, subjectLabel(x.en, subjects))), h("option", { value: "__other" }, t("other_subject")));
       subjSel.value = s.subject ? (known ? s.subject : "__other") : "";
@@ -120,7 +122,8 @@ export function startWizard(root, onFinished, startAt) {
         if (!name.value.trim()) { name.focus(); throw new ApiError({ error: "need_name" }, 400); }
         if (!subject) { subjSel.focus(); throw new ApiError({ error: "need_subject" }, 400); }
         if (!days.size) throw new ApiError({ error: "need_days" }, 400);
-        state.settings = await api.put("/api/settings", { teacher_name: name.value.trim(), school_name: school.value.trim(), subject, working_days: [...days] });
+        if (!titlePick.value) throw new ApiError({ error: "need_title" }, 400);
+        state.settings = await api.put("/api/settings", { teacher_name: name.value.trim(), title: titlePick.value, school_name: school.value.trim(), subject, working_days: [...days] });
         state.boot.settings = state.settings;
       };
       return h("div", {},
@@ -129,6 +132,7 @@ export function startWizard(root, onFinished, startAt) {
           h("div", { class: "grid2" },
             h("label", { class: "field" }, h("span", { class: "label" }, t("your_name")), name),
             h("label", { class: "field" }, h("span", { class: "label" }, t("your_subject")), subjSel, other)),
+          h("div", { class: "field" }, h("span", { class: "label" }, t("title_label")), titlePick.el, h("span", { class: "hint" }, t("title_hint"))),
           h("label", { class: "field" }, h("span", { class: "label" }, t("school_name")), school),
           h("div", {}, h("span", { class: "label" }, t("working_days")), dayBox, h("span", { class: "hint" }, t("working_days_hint")))));
     },

@@ -124,7 +124,9 @@ class CloudMixin:
         with _CLOUD_LOCK:                                     # two threads asking at the same moment must get the same object: two of them would fight over one refresh token
             cfg = self._cloud_cfg()
             c = getattr(self, "_cloud_live", None)
-            if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]):
+            root = str(self._need_store().root)
+            if c is None or (c.url, c.key) != (cfg["url"], cfg["key"]) or getattr(self, "_cloud_live_root", root) != root:   # another data folder is another person's sign-in
+                self._cloud_live_root = root
                 c = self._cloud_live = Cloud(cfg["url"], cfg["key"], cfg["refresh"], on_refresh=self._cloud_keep_refresh, reload=lambda: self._cloud_cfg()["refresh"], on_dead=self._cloud_dead, on_event=_cloud_log)
             return c
 
@@ -426,15 +428,19 @@ class CloudMixin:
         if self._cloud_cfg()["role"] not in ("admin", "teacher"):
             raise AppError("cloud_staff_only", "Only teachers and the administration can do this.", status=403)
 
-    @staticmethod
-    def _stamp(v, end=False):
+    def _stamp(self, v, end=False):
         v = str(v or "")
         if not v:
             return None
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
             raise AppError("bad_value", "The date is not right.", status=400)
         clock = "23:59:59" if end else "00:00:00"
-        try:                                              # Egypt moves to +03:00 in summer: a fixed +02:00 would be an hour off for half of the year
+        mode = self._need_store().load_settings().summer_time       # Egypt does not always move its clock: the teacher says which (auto = follow the time-zone rules)
+        if mode == "off":
+            return f"{v}T{clock}+02:00"
+        if mode == "on":
+            return f"{v}T{clock}+03:00"
+        try:
             from datetime import datetime
             from zoneinfo import ZoneInfo
             return datetime.fromisoformat(f"{v}T{clock}").replace(tzinfo=ZoneInfo("Africa/Cairo")).isoformat()

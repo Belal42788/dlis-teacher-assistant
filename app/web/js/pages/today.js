@@ -40,7 +40,7 @@ export async function renderToday(root) {
     const nextBox = h("div", {});   // the next lesson with the time left (only today)
     root.replaceChildren(h("div", { class: "page wide" },
       h("div", { class: "today-head" },
-        h("div", {}, h("h1", {}, isToday && first ? t("td_hello", { name: first }) : isToday ? t("today") : fmtDate(day)),
+        h("div", {}, h("h1", {}, isToday && first ? t(({ mr: "td_hello_mr", ms: "td_hello_ms" })[state.settings?.title] || "td_hello", { name: first }) : isToday ? t("today") : fmtDate(day)),
           h("div", { class: "muted today-sub" }, isToday ? [fmtDate(day, { weekday: "long", day: "numeric", month: "long" }), d.school_day ? ` · ${t("td_day_sum", { a: d.sessions.length, b: (d.duties || []).length })}` : ""] : [t("today_other_day"), " ", fmtDate(day)])),
         weekBadge(pos), h("span", { class: "grow" }),
         h("div", { class: "row" },

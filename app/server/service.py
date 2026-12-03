@@ -266,6 +266,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin,
         except OSError as e:
             raise AppError("folder_not_writable", f"Cannot save files in this folder: {e}") from e
         self.store = DataStore(p)
+        self._cloud_live = None   # the new folder has its own saved sign-in: the old folder's one must not follow it
         paths.write_prefs(data_folder=str(self.store.root))
         return self.bootstrap()
 

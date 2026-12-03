@@ -143,8 +143,22 @@ class Cloud:
         """Make sure the saved sign-in works now (renews it if needed)."""
         self._token()
 
+    def uid(self) -> str:
+        """Who is signed in. A sign-in says it; after a restart the saved sign-in does not, so the server is asked once."""
+        if not (self.user or {}).get("id"):
+            try:
+                got = self._call("GET", "/auth/v1/user", token=self._token())
+                if isinstance(got, dict) and got.get("id"):
+                    self.user = got
+            except AppError:
+                pass
+        return str((self.user or {}).get("id") or "")
+
     def role(self) -> str:
-        rows = self.select("profiles", "select=role,full_name&limit=1")
+        """The signed-in person's own role. An administrator can read every profile, so the row must be asked for by id, never 'the first one'."""
+        uid = self.uid()
+        q = "select=role,full_name&limit=1" if not uid else f"select=role,full_name&id=eq.{urllib.parse.quote(uid, safe='')}&limit=1"
+        rows = self.select("profiles", q)
         return rows[0]["role"] if rows else "none"
 
     def select(self, table: str, query: str = "select=*") -> list:

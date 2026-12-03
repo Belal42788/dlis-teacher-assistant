@@ -1,11 +1,14 @@
 """Rules that keep the code from getting tangled again. Each one fails with a message that says what to fix."""
 import ast
 import collections
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +70,7 @@ class TestLayers(unittest.TestCase):
 
 class TestDeadCode(unittest.TestCase):
     # Names that are called from outside Python: the window's JavaScript bridge, the web server's own method names, the HTML parser's hooks.
-    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "_days", "_time"}
+    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "_days", "_time", "_title", "_summer"}
 
     def test_every_function_in_app_is_used_somewhere(self):
         texts = {p: p.read_text(encoding="utf-8") for p in py_files(ROOT) if ".git" not in p.parts}
@@ -151,6 +154,23 @@ class TestPrivateSchoolData(unittest.TestCase):
         if shutil.which("git") and (ROOT / ".git").exists():
             tracked = subprocess.run(["git", "ls-files", "resources"], cwd=ROOT, capture_output=True, text=True).stdout.split()
             self.assertFalse({"resources/school_roster.json", "resources/teacher_timetables.json"} & set(tracked), "private school data is tracked by git")
+
+    def test_github_builds_never_pack_private_school_data(self):
+        """The repository is public, so every installer built or released on GitHub is public too: no step may put the lists inside."""
+        for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
+            text = wf.read_text(encoding="utf-8")
+            for bad in ("SCHOOL_ROSTER_JSON", "SCHOOL_TIMETABLES_JSON", "resources/school_roster.json", "resources/teacher_timetables.json"):
+                self.assertNotIn(bad, text, f"{wf.name} must not write {bad} into a build")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("school_check", ROOT / "scripts" / "school_check.py")
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "resources").mkdir(); (Path(d) / "resources" / "school_server.json").write_text('{"url":"","key":""}', encoding="utf-8")
+            (Path(d) / "resources" / "school_roster.json").write_text("{}", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+                self.assertTrue([x for x in mod.problems(Path(d)) if x[0] == "error"], "a GitHub build with the private list must be refused")
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+                self.assertFalse([x for x in mod.problems(Path(d)) if x[0] == "error"], "on the school's own computer it is only a reminder")
 
 
 if __name__ == "__main__":

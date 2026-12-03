@@ -55,6 +55,18 @@ class Settings(_Base):
     extra_subjects: list[str] = Field(default_factory=list)
     working_days: list[str] = Field(default_factory=lambda: list(DEFAULT_WORKING_DAYS))
     ai: dict = Field(default_factory=dict)  # filled in a later phase
+    title: str = ""                         # "mr" / "ms" / "" : how the greeting names the teacher (the teacher chooses)
+    summer_time: str = "auto"               # Egypt's summer clock for dates sent to the school server: "auto" / "off" (+02:00) / "on" (+03:00); the teacher chooses
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return v if v in ("mr", "ms") else ""
+
+    @field_validator("summer_time")
+    @classmethod
+    def _summer(cls, v: str) -> str:
+        return v if v in ("auto", "off", "on") else "auto"
 
     @field_validator("working_days")
     @classmethod

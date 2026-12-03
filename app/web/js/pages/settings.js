@@ -7,6 +7,7 @@ import { state } from "../state.js";
 import { DAYS, dayName, subjectLabel } from "../labels.js";
 import { pickFolder } from "../components/folder_picker.js";
 import { segTabs } from "../components/seg.js";
+import { choiceRow } from "../components/choice_row.js";
 import { aiPanel } from "../components/ai_panel.js";
 import { promptEditor } from "../components/prompt_editor.js";
 import { cloudPanel } from "../components/cloud_panel.js";
@@ -43,6 +44,8 @@ export async function renderSettings(root, { reloadApp }) {
 
   const name = h("input", { type: "text", value: settings.teacher_name, required: true, "data-label": t("your_name") });
   const school = h("input", { type: "text", value: settings.school_name });
+  const titlePick = choiceRow(t("title_label"), [["mr", "title_mr"], ["ms", "title_ms"]], settings.title);
+  const summerPick = choiceRow(t("sm_title"), [["auto", "sm_auto"], ["off", "sm_off"], ["on", "sm_on"]], settings.summer_time || "auto");
   const subjSel = h("select", { required: true, "data-label": t("your_subject") }, h("option", { value: "" }, t("choose_subject")),
     subjects.map((x) => h("option", { value: x.en }, subjectLabel(x.en, subjects))), h("option", { value: "__other" }, t("other_subject")));
   subjSel.value = settings.subject ? (known ? settings.subject : "__other") : "";
@@ -63,12 +66,14 @@ export async function renderSettings(root, { reloadApp }) {
       h("div", { class: "grid2" },
         h("label", { class: "field" }, h("span", { class: "label" }, t("your_name")), name),
         h("label", { class: "field" }, h("span", { class: "label" }, t("your_subject")), subjSel, other)),
+      h("div", { class: "field" }, h("span", { class: "label" }, t("title_label")), titlePick.el, h("span", { class: "hint" }, t("title_hint"))),
       h("label", { class: "field" }, h("span", { class: "label" }, t("school_name")), school),
       h("div", { style: { marginBottom: "1rem" } }, h("span", { class: "label" }, t("working_days")), dayBox),
+      h("div", { class: "field" }, h("span", { class: "label" }, t("sm_title")), summerPick.el, h("span", { class: "hint" }, t("sm_hint"))),
       h("button", { class: "btn primary", onClick: async () => {
         const subject = subjSel.value === "__other" ? other.value.trim() : subjSel.value;
         if (!days.size) return toast(t("err_need_days"), "error");
-        const r = await guarded(() => api.put("/api/settings", { teacher_name: name.value.trim(), school_name: school.value.trim(), subject, working_days: [...days] }));
+        const r = await guarded(() => api.put("/api/settings", { teacher_name: name.value.trim(), title: titlePick.value, summer_time: summerPick.value, school_name: school.value.trim(), subject, working_days: [...days] }));
         if (r) { state.settings = r; toast(t("saved")); reloadApp(false); }
       } }, t("save"))),
 

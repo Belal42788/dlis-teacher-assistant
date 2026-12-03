@@ -14,7 +14,8 @@ SRC_EXT = (".docx", ".pptx", ".pdf")   # what the AI can read from a file
 FOLDERS = ("Documents", "Slides", "Books", "Uploads")
 MAX_UPLOAD = 40 * 1024 * 1024
 # What can never go to students: it holds names, grades or the teacher's own planning.
-PRIVATE = ("grading_sheet", "lesson_plan", "trimester_plan", "cover_sheet", "inspection_pack", "feedback", "report_card_comment")
+PRIVATE = ("grading_sheet", "lesson_plan", "trimester_plan", "cover_sheet", "inspection_pack", "feedback", "report_card_comment",
+           "parent_codes", "teacher_accounts")   # the sign-up codes and the teachers' passwords sheets
 
 
 def _auto_week(name: str):
