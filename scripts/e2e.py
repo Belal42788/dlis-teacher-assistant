@@ -356,6 +356,10 @@ try:
         page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000); shot("17s_grades")
         page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() == "18"
+        q = page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4")
+        q.fill("25"); page.wait_for_selector("input.gr-in[aria-invalid=true]", timeout=10000)            # outside its range: marked, nothing sent
+        q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        assert page.locator("input.gr-in[aria-invalid=true]").count() == 0
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input[type=checkbox]").is_checked()
         page.wait_for_selector("text=سجّل دخول سيرفر المدرسة")
         page.click("a.seg-btn[href='#/insights']"); page.wait_for_selector(".bar-col"); assert "%" in page.inner_text(".kpi-v >> nth=0"); shot("17t_insights")

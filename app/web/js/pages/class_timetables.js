@@ -63,10 +63,15 @@ export async function renderClassTimetables(root) {
     if (dirty && !(await confirmBox(t("ctt_discard"), { okLabel: t("ctt_discard_ok") }))) { pick.value = cur; return; }
     cur = id; dirty = false; saveBtn.disabled = true; status.textContent = "";
     if (!id) { area.replaceChildren(h("p", { class: "muted" }, t("ctt_pick_first"))); copyBox.hidden = true; return; }
-    drawGrid();
+    cells.clear(); copyBox.hidden = true;
+    area.replaceChildren(h("p", { class: "muted" }, t("ctt_loading")));
     const d = await guarded(() => api.get(`/api/class-timetables/${id}`));
-    if (!d || cur !== id) return;
-    fill(d.grid);
+    if (cur !== id) return;
+    if (!d) {      // no empty grid to type into: saving it would wipe the timetable that is stored on the server
+      area.replaceChildren(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ctt_load_failed"))), h("button", { class: "btn", onClick: () => choose(id) }, t("retry")));
+      return;
+    }
+    drawGrid(); fill(d.grid);
     // a class that has its own clock times (KG, elementary, middle/high break at different times) shows them in the headings
     for (const th of area.querySelectorAll("th[data-p]")) {
       const own = (d.times || {})[th.dataset.p]; if (!own) continue;

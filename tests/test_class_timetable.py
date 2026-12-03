@@ -91,7 +91,7 @@ class TestClassTimetable(helpers.AiCase):
         self.login("admin")
         self.svc.class_timetable_save("g4-a", {"grid": {"Monday": {"1": {"subject": "Old"}}}})
         f = {"classes": {"g4-a": [{"day": "Sunday", "period": "3", "subject": "Math", "teacher": "Sara Emad", "start": "09:35", "end": "10:15"},
-                                   {"day": "Sunday", "period": "3", "subject": "Duplicate slot is ignored"}, {"day": "Sunday", "period": "4", "subject": ""}],
+                                   {"day": "Sunday", "period": "4", "subject": ""}],
                          "kg2-a": [{"day": "Thursday", "period": "8", "subject": "Science", "teacher": "Eman Adel / Reham Mohamed", "start": "13:40", "end": "14:15"}]}}
         self.assertEqual(self.svc.class_timetables_import(f), {"classes": 2, "lessons": 2})
         got = self.svc.class_timetable_get("g4-a")
@@ -105,6 +105,8 @@ class TestClassTimetable(helpers.AiCase):
         for bad in ({}, {"classes": {}}, {"classes": {"../x": good}}, {"classes": {"g4-a": good, "g5-a": [{"day": "Funday", "period": "1", "subject": "x"}]}},
                     {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "8am"}]}}, {"classes": {"g4-a": "no"}},
                     {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "09:00", "end": "08:00"}]}},       # ends before it starts
+                    {"classes": {"g4-a": good + [{"day": "Sunday", "period": "1", "subject": "Again"}]}},                              # two lessons in one slot
+                    {"classes": {"g4-a": [{"day": "Sunday", "period": "42", "subject": "x"}]}}, {"classes": {"g4-a": [{"day": "Friday", "period": "1", "subject": "x"}]}},   # outside the grid the administration sees
                     {"classes": {"g4-a": good, "g5-a": []}}, {"classes": {"g5-a": [{"day": "Sunday", "period": "1", "subject": ""}]}}):   # an empty class would wipe the real one
             with self.assertRaises(AppError):
                 self.svc.class_timetables_import(bad)

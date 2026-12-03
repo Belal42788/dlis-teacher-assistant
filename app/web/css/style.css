@@ -1343,6 +1343,7 @@ table.grid.ctt { min-width: 62rem; table-layout: auto; }
 table.grid.ctt th.p { min-width: 7rem; }
 table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 .gr-table th { white-space: nowrap; }
+.gr-in[aria-invalid="true"] { border-color: var(--margin); background: var(--margin-wash); }
 
 /* messages: sending state, "new messages" line, links */
 .ms-bubble.pending { opacity: .65; }

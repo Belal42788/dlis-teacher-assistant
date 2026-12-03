@@ -336,5 +336,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gr_ambiguous: "{n} name(s) fit more than one student, nothing was sent for them (use the full name):",
   net_checking: "Checking the school server…", net_nointernet: "No internet now — your sign-in is kept", ms_ended: "Your sign-in to the school server ended. Type your password here to continue, no need to open Settings.",
   gr_clear_confirm: "Clear every mark typed on this page? (Nothing is saved until you press Save.)",
+  gr_not_saved: "Not saved yet", gr_out_of_range: "A mark is outside its range (marked in red). Fix it and it will be saved.", gr_fix_first: "Some marks are not saved. Fix the ones marked in red first.", gr_invalid: "{n} marks outside the range were skipped",
+  ctt_loading: "Loading the timetable…", ctt_load_failed: "The timetable could not be loaded. Nothing was changed. Try again before typing.", retry: "Try again",
   err_school_students_none: "No students with a class were found. Every row needs the class and the student's name.",
 };

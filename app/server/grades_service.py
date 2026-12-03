@@ -76,9 +76,13 @@ def _table(filename: str, data: bytes) -> list[list[str]]:
 def _num(v):
     try:
         x = float(str(v).replace(",", ".").strip())
-        return int(x) if x == int(x) else round(x, 2)
     except (ValueError, TypeError):
         return None
+    if x != x:                                   # "nan" is not a number
+        return None
+    if x in (float("inf"), float("-inf")):       # "inf" / "1e999" are numbers far outside any range: the range check says so, nothing crashes
+        return 1e18 if x > 0 else -1e18
+    return int(x) if x == int(x) else round(x, 2)
 
 
 class GradesMixin:
@@ -169,13 +173,15 @@ class GradesMixin:
         data = self._grades()
         key = self._gkey(room, tri, week)
         sheet = data.get(key) or {"absent": [], "marks": {}, "lms_max": 0, "uploaded": ""}
-        done, unmatched, ambiguous = 0, [], []
+        done, unmatched, ambiguous, invalid = 0, [], [], []
         for r in body:
             if name_c >= len(r) or grade_c >= len(r) or not r[name_c].strip():
                 continue
             score = _num(r[grade_c])
             if score is None:
                 continue
+            if score < 0 or (mx and score > mx):                     # a grade outside 0..max is a mistake in the file: it is reported, never stored
+                invalid.append(r[name_c].strip()); continue
             i, many = pick_person([(k, n) for k, n in enumerate(names)] + [(k, english[k]) for k in range(len(names)) if k < len(english) and english[k]], r[name_c])
             if many:
                 ambiguous.append(r[name_c].strip()); continue
@@ -189,7 +195,7 @@ class GradesMixin:
             sheet["lms_max"] = mx or sheet.get("lms_max") or 0
             data[key] = sheet
             self._need_store().write_json(self._grades_path(), data)
-        return {**self.grades_get(room, tri, week), "imported": done, "unmatched": unmatched, "ambiguous": ambiguous}
+        return {**self.grades_get(room, tri, week), "imported": done, "unmatched": unmatched, "ambiguous": ambiguous, "invalid": invalid}
 
     def grades_upload(self, b: dict) -> dict:
         """Send this sheet to the parents' portal. Students are found on the school server by name (the administration made their codes)."""
@@ -206,7 +212,7 @@ class GradesMixin:
             raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous = [], [], [], []
+        rows, gone, missing, ambiguous, kept = [], [], [], [], {}
         for i, s in enumerate(sheet["students"]):
             code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
             if many:
@@ -220,13 +226,18 @@ class GradesMixin:
                     rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": label, "score": s["marks"][k], "max_score": D.GRADE_TOTALS[k]})
             if "lms" in s["marks"]:
                 rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": "Total", "score": s["marks"]["lms"], "max_score": sheet["lms_max"] or None})
+            kept.setdefault(tuple(sorted(r["item"] for r in rows if r["student_code"] == code)), []).append(code)
         for code in gone:        # an absent student shows nothing for that week
             c.delete("grades", f"student_code=eq.{code}&trimester=eq.{tri}&week=eq.{week}&subject=eq.{urllib.parse.quote(subject, safe='')}")
         if rows:
             c.upsert("grades", rows, "student_code,trimester,week,subject,item")
+        q = urllib.parse.quote
+        for items, codes in kept.items():       # a mark the teacher cleared must disappear from the portal too: students with the same items share one delete
+            have = ",".join('"' + i + '"' for i in items)
+            c.delete("grades", f"student_code=in.({','.join(codes)})&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}&item=not.in.({q(have, safe='(),\"')})")
         data = self._grades()
         key = self._gkey(room, tri, week)
-        if key in data:
+        if key in data and (rows or gone):        # a sheet nobody received is not "uploaded"
             data[key]["uploaded"] = date.today().isoformat()
             self._need_store().write_json(self._grades_path(), data)
         return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing, "ambiguous": ambiguous}

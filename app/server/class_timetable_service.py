@@ -123,6 +123,8 @@ class ClassTimetableMixin:
         if not isinstance(classes, dict) or not classes:
             raise AppError("bad_request", "The file has no classes in it.", status=400)
         clean: dict[str, list[dict]] = {}
+        periods = {p["name"] for p in self._ctt_periods()}                       # the grid the administration sees: lessons outside it could not be seen, and the next save in the grid would delete them
+        days = set(self._need_store().load_settings().working_days)
         for cid, rows in classes.items():
             if not is_safe_id(cid) or not isinstance(rows, list):
                 raise AppError("bad_request", f"Invalid class: {cid!r}", status=400)
@@ -137,8 +139,12 @@ class ClassTimetableMixin:
                 if start and end and end <= start:
                     raise AppError("bad_request", f"The lesson ends before it starts in {cid}: {day} {period} ({start}–{end}).", status=400)
                 subject = _text(r.get("subject"))
-                if not subject or (day, period) in seen:
+                if not subject:
                     continue
+                if period not in periods or day not in days:
+                    raise AppError("bad_request", f"{cid}: {day} period {period} is not in the school's timetable grid (working days and periods in Settings), so it would be invisible.", status=400)
+                if (day, period) in seen:
+                    raise AppError("bad_request", f"{cid} has two lessons at {day} period {period}.", status=400)
                 seen.add((day, period))
                 out.append({"class_id": cid, "day": day, "period": period, "subject": subject, "teacher": _text(r.get("teacher"), 120), "start_time": start, "end_time": end})
             if not out:                                        # an empty class would wipe the real lessons of that class: a damaged file, not a wish
