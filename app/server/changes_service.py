@@ -67,6 +67,8 @@ class ChangesMixin:
                 raise AppError("no_session", "There is no lesson in that period.", status=409)
             clear(period)
         elif action == "uncancel":
+            if extra_at(period):          # another lesson (a cover or a moved one) took this period: bringing the old one back would double-book it
+                raise AppError("period_busy", "Another lesson is in that period now.", status=409)
             ov["cancel"] = [x for x in ov["cancel"] if x != period]
         elif action == "cover":
             room = str(b.get("room_id", ""))

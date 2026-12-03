@@ -11,7 +11,21 @@ function codesBox() {
       res.textContent = t("cl_testing");
       let r; try { r = await api.post("/api/codes/prepare", {}); } catch (e) { res.textContent = ""; throw e; }
       res.replaceChildren(`${t("cd_done", { n: r.new, total: r.total })}${r.removed_old ? " " + t("cd_removed_old", { n: r.removed_old }) : ""}${r.old_in_use ? " " + t("cd_old_in_use", { n: r.old_in_use }) : ""} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("cd_open")));
-    }) }, icon("file"), t("cd_make")), res);
+    }) }, icon("file"), t("cd_make")), res, reissueBox());
+}
+
+// One student whose parent code is used up or lost: a new code for that student only (the old one stops working, the linked parents stay).
+function reissueBox() {
+  const res = h("p", { class: "small" });
+  const pick = h("select", { "aria-label": t("cd_re_pick") }, h("option", { value: "" }, t("cd_re_pick")));
+  api.get("/api/students/all").then((o) => pick.append(...o.students.map((x) => h("option", { value: JSON.stringify([x.room_id, x.ar]) }, x.ar)))).catch(() => {});
+  return h("div", { style: { marginTop: "1rem" } }, h("h4", {}, t("cd_re_title")), h("p", { class: "muted small" }, t("cd_re_hint")),
+    h("div", { class: "row" }, pick, h("button", { class: "btn", onClick: () => guarded(async () => {
+      if (!pick.value) return res.replaceChildren(t("cd_re_pick"));
+      const [room_id, name] = JSON.parse(pick.value);
+      const r = await api.post("/api/codes/reissue", { room_id, name });
+      res.replaceChildren(t("cd_re_done", { name: r.name }), " ", h("b", { class: "dir-ltr" }, r.code));
+    }) }, icon("file"), t("cd_re_go"))), res);
 }
 
 // Administration: one account for every teacher whose name is in the class timetables. The sheet with the first passwords is made once (they are not kept anywhere else).

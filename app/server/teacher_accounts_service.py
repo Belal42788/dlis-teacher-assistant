@@ -16,6 +16,21 @@ _DOMAIN = re.compile(r"[a-z0-9][a-z0-9.-]{0,60}\.[a-z]{2,24}")
 _PASS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no look-alike letters (l, 1, I, O, 0)
 
 
+def name_key(name: str) -> str:
+    """The same teacher written two ways («Sara  Emad», «sara emad», Arabic with or without marks) is one teacher."""
+    s = unicodedata.normalize("NFKC", str(name or ""))
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn" and ch != "\u0640")     # Arabic marks and the stretching line
+    return re.sub(r"\s+", "", s).casefold()
+
+
+def unique_names(names) -> list[str]:
+    """Each teacher once (the first spelling seen wins), in a steady order."""
+    seen: dict[str, str] = {}
+    for n in sorted({" ".join(str(x).split()) for x in names if str(x).strip()}):
+        seen.setdefault(name_key(n), n)
+    return sorted(seen.values())
+
+
 def email_for(name: str, domain: str, taken: set[str]) -> str:
     """«Sara Emad» -> sara.emad@school.com ; a second «Sara Emad» gets sara.emad2."""
     ascii_ = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
@@ -45,11 +60,10 @@ class TeacherAccountsMixin:
 
     def teacher_accounts_overview(self) -> dict:
         c = self._ta_admin()
-        key = lambda x: re.sub(r"\s+", "", x).casefold()
-        have = {key(r.get("full_name") or ""): r for r in c.select("profiles", "select=id,full_name&role=eq.teacher&limit=1000")}
-        names = sorted({p.strip() for r in c.select("class_timetable", "select=teacher&limit=20000") for p in str(r.get("teacher", "")).split("/") if p.strip()})
+        have = {name_key(r.get("full_name") or ""): r for r in c.select("profiles", "select=id,full_name&role=eq.teacher&limit=1000")}
+        names = unique_names(p for r in c.select("class_timetable", "select=teacher&limit=20000") for p in str(r.get("teacher", "")).split("/"))
         domain = (self._cloud_cfg().get("email") or "").split("@")[-1].lower()
-        return {"teachers": [{"name": n, "has_account": key(n) in have} for n in names], "domain": domain if _DOMAIN.fullmatch(domain) else ""}
+        return {"teachers": [{"name": n, "has_account": name_key(n) in have} for n in names], "domain": domain if _DOMAIN.fullmatch(domain) else ""}
 
     def teacher_accounts_create(self, b: dict) -> dict:
         """Makes an account (email + a first password) for every listed teacher that has none, and a printable sheet with them.

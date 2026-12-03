@@ -180,6 +180,7 @@ $$
 declare v activation_codes%rowtype; me text; n int;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
+  if replace(btrim(coalesce(p_code, '')), '-', '') = '' then return '!bad'; end if;      -- nothing typed: not a wrong try
   select wrong into n from claim_attempts where user_id = auth.uid();
   if coalesce(n, 0) >= 20 then return '!locked'; end if;
   select * into v from activation_codes where code = upper(replace(trim(p_code), '-', '')) for update;

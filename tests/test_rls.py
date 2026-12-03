@@ -158,6 +158,9 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(ADMIN, "claim_attempts", f"user_id = '{LOCK}'"), 1)   # the administration sees the counter
         self.ok(ADMIN, f"update claim_attempts set wrong = 0 where user_id = '{LOCK}';")     # the administration lets the account try again
         self.refused(LOCK, "GUESSAGAIN")                                # turned away, but no longer locked
+        self.refused(LOCK, "   ")                                      # nothing typed: turned away, but it does not count as a wrong try
+        self.refused(LOCK, "-")
+        self.assertEqual(self.run_sql(f"select wrong from claim_attempts where user_id = '{LOCK}';"), "1")
         self.no(LOCK, "select claim_fail();")                           # the counter cannot be raised by hand
 
     def test_02_nobody_can_make_themselves_more_important(self):

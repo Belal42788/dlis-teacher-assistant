@@ -37,7 +37,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/prepare|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -309,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/publications/([0-9a-f-]{36})/delete", lambda m, b: svc.delete_publication(m.group(1))),
             ("GET", r"/api/codes", lambda m, b: svc.codes_status()),
             ("POST", r"/api/codes/prepare", lambda m, b: svc.prepare_codes()),
+            ("POST", r"/api/codes/reissue", lambda m, b: svc.reissue_parent_code(b)),
             ("POST", r"/api/cloud/backup", lambda m, b: svc.cloud_backup()),
             ("POST", r"/api/cloud/test", lambda m, b: svc.cloud_test()),
             ("POST", r"/api/cloud/check", lambda m, b: svc.cloud_check()),

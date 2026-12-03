@@ -1,0 +1,74 @@
+"""Batch K: a new parent code for one student, one teacher written two ways is one teacher, a teacher in two classes at once is warned about,
+and a lesson cannot be 'un-cancelled' on top of another one."""
+import json
+from datetime import date
+from unittest import mock
+
+from helpers import AiCase
+from app.core.errors import AppError
+from app.server.teacher_accounts_service import name_key, unique_names
+
+
+class Fake:
+    def __init__(self, rows=None):
+        self.rows, self.calls = rows or [], []
+
+    def select(self, table, q): return self.rows
+    def upsert(self, table, rows, on): self.calls.append(("upsert", table, rows))
+    def delete(self, table, q): self.calls.append(("delete", table, q))
+
+
+class TestBatchK(AiCase):
+    def patched(self, role, fake):
+        return mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": role}), mock.patch.object(self.svc, "_cloud_client", return_value=fake)
+
+    def test_reissue_makes_a_new_code_and_removes_the_old_one(self):
+        path = self.svc._codes_path()
+        path.write_text(json.dumps({"g4-a|Omar Samy": {"student": "s2", "activation": "AAAA1111"}}), encoding="utf-8")
+        fake = Fake()
+        a, b = self.patched("admin", fake)
+        with a, b:
+            r = self.svc.reissue_parent_code({"room_id": "g4-a", "name": "Omar Samy"})
+        new = r["code"].replace("-", "")
+        self.assertNotEqual(new, "AAAA1111")
+        self.assertEqual(fake.calls[0][:2], ("upsert", "activation_codes"))     # the new one is there before the old one goes
+        self.assertEqual(fake.calls[0][2][0]["max_uses"], 2)
+        self.assertEqual(fake.calls[1][0], "delete"); self.assertIn("AAAA1111", fake.calls[1][2])
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["g4-a|Omar Samy"]["activation"], new)
+
+    def test_reissue_is_for_the_administration_and_for_students_with_a_code(self):
+        a, b = self.patched("teacher", Fake())
+        with a, b, self.assertRaises(AppError) as e:
+            self.svc.reissue_parent_code({"room_id": "g4-a", "name": "Omar Samy"})
+        self.assertEqual(e.exception.status, 403)
+        a, b = self.patched("admin", Fake())
+        with a, b, self.assertRaises(AppError) as e:
+            self.svc.reissue_parent_code({"room_id": "g4-a", "name": "Nobody"})
+        self.assertEqual(e.exception.code, "codes_not_ready")
+
+    def test_one_teacher_written_two_ways_is_one_teacher(self):
+        self.assertEqual(name_key("Sara  Emad"), name_key("sara emad"))
+        self.assertEqual(name_key("مُحَمَّد علي"), name_key("محمد علي"))
+        self.assertNotEqual(name_key("Sara Emad"), name_key("Sara Emad Ali"))
+        self.assertEqual(unique_names(["Sara  Emad", "sara emad", "Omar Samy", " "]), ["Omar Samy", "Sara Emad"])
+
+    def test_a_teacher_in_two_classes_at_the_same_time_is_reported(self):
+        other = [{"class_id": "g5-a", "day": "Sunday", "period": "1", "teacher": "Sara Emad / Omar Samy"},
+                 {"class_id": "g5-a", "day": "Sunday", "period": "2", "teacher": "Sara Emad"}]
+        rows = [{"day": "Sunday", "period": "1", "teacher": "sara  emad"}, {"day": "Monday", "period": "2", "teacher": "Sara Emad"}]
+        clashes = self.svc._teacher_clashes(Fake(other), "g4-a", rows)
+        self.assertEqual([(x["day"], x["period"], x["class_id"]) for x in clashes], [("Sunday", "1", "g5-a")])
+        self.assertEqual(self.svc._teacher_clashes(Fake(other), "g4-a", [{"day": "Sunday", "period": "1", "teacher": ""}]), [])
+
+    def test_a_period_taken_by_another_lesson_cannot_be_uncancelled(self):
+        day = date.today().strftime("%A")
+        if day in ("Friday", "Saturday"):
+            self.skipTest("weekend")
+        self.svc.put_timetable({"grid": {day: {"1": "g4-a"}}})
+        if not self.svc.today()["school_day"]:
+            self.skipTest("holiday today")
+        self.svc.change_today({"action": "cancel", "period": "1"})
+        self.svc.change_today({"action": "cover", "period": "1", "room_id": "g4-a", "note": "x"})
+        with self.assertRaises(AppError) as e:
+            self.svc.change_today({"action": "uncancel", "period": "1"})
+        self.assertEqual(e.exception.status, 409)

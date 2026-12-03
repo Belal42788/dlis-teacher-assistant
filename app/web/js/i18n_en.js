@@ -338,5 +338,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gr_clear_confirm: "Clear every mark typed on this page? (Nothing is saved until you press Save.)",
   gr_not_saved: "Not saved yet", gr_out_of_range: "A mark is outside its range (marked in red). Fix it and it will be saved.", gr_fix_first: "Some marks are not saved. Fix the ones marked in red first.", gr_invalid: "{n} marks outside the range were skipped",
   ctt_loading: "Loading the timetable…", ctt_load_failed: "The timetable could not be loaded. Nothing was changed. Try again before typing.", retry: "Try again",
+  cd_re_title: "New code for one student", cd_re_hint: "If a parent code was used twice or lost: pick the student and make a new code. The old code stops working; parents already linked stay linked.", cd_re_pick: "Pick the student", cd_re_go: "Make a new code", cd_re_done: "New code for {name}:",
+  ttc_clash: "Saved, but note: {n} teacher(s) already have another class at the same time: {list}. If that is on purpose (a shared lesson) leave it.", ttc_clash_one: "{teacher} on {day}, period {period} (with {cls})",
   err_school_students_none: "No students with a class were found. Every row needs the class and the student's name.",
 };

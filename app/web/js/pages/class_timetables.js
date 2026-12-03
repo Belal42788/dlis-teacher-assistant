@@ -104,6 +104,10 @@ export async function renderClassTimetables(root) {
     dirty = false; saveBtn.disabled = true; status.textContent = "✓ " + t("saved"); toast(t("saved"));
     const c = ov.classes.find((x) => x.id === cur);
     if (c) { c.lessons = r.saved; [...pick.options].find((o) => o.value === cur).textContent = label(c); }
+    if (r.clashes && r.clashes.length) {
+      const names = r.clashes.slice(0, 4).map((x) => t("ttc_clash_one", { teacher: x.teacher, day: dayName(x.day), period: x.period, cls: x.class_name })).join(" — ");
+      toast(t("ttc_clash", { n: r.clashes.length, list: names }), "error");
+    }
   }
 
   // The administration can load the timetables of many classes at once from a file the school was given (see «Import» in the guide).

@@ -612,6 +612,27 @@ class CloudMixin:
         out = self._codes_sheet(sheet)
         return {**self._result(out), "new": len(new_students), "reused": reused, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
 
+    def reissue_parent_code(self, b: dict) -> dict:
+        """A parent code that is used up (two parents) or lost: a new one for the same student. The old one stops working, the student and the parents already linked are untouched."""
+        if self._cloud_cfg()["role"] != "admin":
+            raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
+        room, name = str((b or {}).get("room_id") or ""), str((b or {}).get("name") or "")
+        store = self._need_store()
+        mapping = store.read_json(self._codes_path(), {}) or {}
+        entry = mapping.get(f"{room}|{name}")
+        if not entry or not entry.get("student"):
+            raise AppError("codes_not_ready", "This student has no code yet. Prepare the codes first.", status=400)
+        taken = {v["activation"] for v in mapping.values()} | {v["student_activation"] for v in mapping.values() if v.get("student_activation")}
+        new, old = self._new_activation(taken), entry.get("activation", "")
+        c = self._cloud_client()
+        c.upsert("activation_codes", [{"code": new, "student_code": entry["student"], "kind": "parent", "max_uses": 2}], "code")      # the new one exists before the old one goes
+        if old:
+            c.delete("activation_codes", f"code=eq.{urllib.parse.quote(old, safe='')}")
+        entry["activation"] = new
+        store.write_json(self._codes_path(), mapping)
+        _cloud_log("code-reissued", entry["student"])
+        return {"name": name, "code": f"{new[:4]}-{new[4:]}"}
+
     @staticmethod
     def _in_use(c, codes: list) -> set:
         """Which of these students a parent, a student account, a grade or a conversation already uses."""

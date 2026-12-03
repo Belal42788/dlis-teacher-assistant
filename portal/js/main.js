@@ -105,7 +105,7 @@ function subBar() {
 const addKidBox = () => {
   const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", placeholder: "XXXX-XXXX", "aria-label": t("code") }), msg = h("div", {});
   return h("div", { class: "card" }, h("h2", {}, icon("plus"), t("addKid")), h("p", { class: "muted" }, S.kids.length ? t("addKidText") : t("noKids")), code, msg,
-    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
+    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
 };
 const segs = (labels, value, onpick) => h("div", { class: "seg", role: "group" }, labels.map((l, i) => h("button", { type: "button", "aria-pressed": String(i === value), onclick: () => onpick(i) }, l)));
 function account(box) {

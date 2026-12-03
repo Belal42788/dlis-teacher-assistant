@@ -42,8 +42,8 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 109 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 225 |
+| `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 245 |
 | `BellMixin` | `app/server/bell_service.py` | 102 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
@@ -58,7 +58,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 676 |
+| `CloudMixin` | `app/server/cloud_service.py` | 697 |
 | `MessagesMixin` | `app/server/messages_service.py` | 214 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 167 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -67,7 +67,7 @@ Feature files (each is a mixin of `Service`):
 | `AiChatMixin` | `app/server/ai_chat_service.py` | 101 |
 | `ChatsMixin` | `app/server/chats_service.py` | 62 |
 | `AlarmsMixin` | `app/server/alarms_service.py` | 88 |
-| `ChangesMixin` | `app/server/changes_service.py` | 97 |
+| `ChangesMixin` | `app/server/changes_service.py` | 99 |
 | `LogMixin` | `app/server/log_service.py` | 86 |
 | `SlidesMixin` | `app/server/slides_service.py` | 373 |
 | `RevisionMixin` | `app/server/revision_service.py` | 104 |
@@ -226,6 +226,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/publications/([0-9a-f-]{36})/delete` | `delete_publication` |
 | GET | `/api/codes` | `codes_status` |
 | POST | `/api/codes/prepare` | `prepare_codes` |
+| POST | `/api/codes/reissue` | `reissue_parent_code` |
 | POST | `/api/cloud/backup` | `cloud_backup` |
 | POST | `/api/cloud/test` | `cloud_test` |
 | POST | `/api/cloud/check` | `cloud_check` |

@@ -10,6 +10,7 @@ from ..core.errors import AppError
 from ..core.models import SCHOOL_WEEK, is_safe_id
 from ..core.presets import COMMON_SUBJECTS, GRADE_PRESET_BY_ID
 from ..core.structure_service import build_from_selection
+from .teacher_accounts_service import name_key, unique_names
 
 _ROOM = re.compile(r"(kg[12]|g\d{1,2})-([a-h])")
 _PERIOD = re.compile(r"[1-9]\d?")
@@ -61,14 +62,14 @@ class ClassTimetableMixin:
         for row in c.select("teacher_classes", "select=subject,teacher_name&limit=2000"):
             if row.get("subject") and row["subject"] not in subjects:
                 subjects.append(row["subject"])
-            if row.get("teacher_name") and row["teacher_name"] not in teachers:
+            if row.get("teacher_name"):
                 teachers.append(row["teacher_name"])
         for en, _ar in COMMON_SUBJECTS:
             if en not in subjects:
                 subjects.append(en)
         ids = {i for i in ids if is_safe_id(i)}
         return {"classes": [{"id": i, "name": class_label(i), "lessons": counts.get(i, 0)} for i in sorted(ids, key=_order)],
-                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": sorted(teachers)}
+                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": unique_names(teachers)}
 
     def class_timetable_get(self, class_id: str) -> dict:
         c = self._ctt_admin()
@@ -112,7 +113,26 @@ class ClassTimetableMixin:
             if (row["day"], row["period"]) not in keep:
                 c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
                 removed += 1
-        return {"class_id": class_id, "saved": len(rows), "removed": removed}
+        return {"class_id": class_id, "saved": len(rows), "removed": removed, "clashes": self._teacher_clashes(c, class_id, rows)}
+
+    @staticmethod
+    def _teacher_clashes(c, class_id: str, rows: list) -> list[dict]:
+        """Teachers written in this class's lessons who already teach ANOTHER class in the same period. A warning only: the administration decides (two classes may really share a lesson)."""
+        mine: dict[tuple, str] = {}
+        for r in rows:
+            for n in str(r["teacher"]).split("/"):
+                if n.strip():
+                    mine[(r["day"], r["period"], name_key(n))] = n.strip()
+        if not mine:
+            return []
+        out, seen = [], set()
+        for r in c.select("class_timetable", f"select=class_id,day,period,teacher&class_id=neq.{urllib.parse.quote(class_id, safe='')}&limit=20000"):
+            for n in str(r.get("teacher", "")).split("/"):
+                k = (r["day"], r["period"], name_key(n))
+                if n.strip() and k in mine and k not in seen:
+                    seen.add(k)
+                    out.append({"teacher": mine[k], "day": r["day"], "period": r["period"], "class_id": r["class_id"], "class_name": class_label(r["class_id"])})
+        return out[:50]
 
     def class_timetables_import(self, b: dict) -> dict:
         """Loads the timetables of many classes from a file the administration was given:
