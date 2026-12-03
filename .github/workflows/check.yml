@@ -51,3 +51,17 @@ jobs:
           name: screenshots-${{ matrix.os }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+  # The installer program is built with the newest Python, but a teacher running start_windows.bat may have Python 3.11 (the oldest we promise):
+  # the unit tests also run there, so a newer-only way of writing code is caught before it reaches a teacher.
+  oldest-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11" }
+      - run: python -m pip install -r requirements.txt pyyaml
+      - name: Unit tests on Python 3.11
+        run: python -m unittest discover -s tests

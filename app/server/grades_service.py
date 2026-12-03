@@ -233,8 +233,9 @@ class GradesMixin:
             c.upsert("grades", rows, "student_code,trimester,week,subject,item")
         q = urllib.parse.quote
         for items, codes in kept.items():       # a mark the teacher cleared must disappear from the portal too: students with the same items share one delete
-            have = ",".join('"' + i + '"' for i in items)
-            c.delete("grades", f"student_code=in.({','.join(codes)})&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}&item=not.in.({q(have, safe='(),\"')})")
+            have = q(",".join('"' + i + '"' for i in items), safe='(),"')
+            who = ",".join(codes)
+            c.delete("grades", f"student_code=in.({who})&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}&item=not.in.({have})")
         data = self._grades()
         key = self._gkey(room, tri, week)
         if key in data and (rows or gone):        # a sheet nobody received is not "uploaded"
