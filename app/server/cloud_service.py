@@ -104,6 +104,9 @@ class CloudMixin:
                 base = {}
         mine = _session_read().get(str(self._need_store().root))
         refresh = str(mine.get("refresh", "")) if isinstance(mine, dict) else str(d.get("refresh", ""))     # an older version kept it in this file: used once, then moved
+        # when this computer's own file could not be written, the newest sign-in was kept here as a spare: the newer of the two wins (an old one would be refused by the server)
+        if isinstance(mine, dict) and d.get("refresh") and int(d.get("refresh_at") or 0) >= int(mine.get("at") or 0):
+            refresh = str(d["refresh"])
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
                 "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": str(d.get("role", "")), "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
 
@@ -117,7 +120,8 @@ class CloudMixin:
             if all_.get(key, {}).get("refresh") != refresh or key not in all_:
                 all_[key] = {"refresh": refresh, "at": int(time.time())}
                 if not _session_write(all_):
-                    _cloud_log("save-failed", "could not write session.json")
+                    _cloud_log("save-failed", "could not write session.json: keeping the new sign-in in the data folder as a spare")
+                    cfg["refresh"], cfg["refresh_at"] = refresh, int(time.time())      # never go on with a token that is only in memory: the next start would find the old, refused one
             self._need_store().write_json(self._cloud_path(), cfg)
 
     def _cloud_client(self) -> Cloud:

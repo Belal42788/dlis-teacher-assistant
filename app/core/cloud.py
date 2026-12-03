@@ -2,6 +2,7 @@
 Passwords are never saved; only the refresh token is kept so the teacher stays signed in."""
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import threading
@@ -29,6 +30,7 @@ class Cloud:
         self.on_dead = on_dead                        # called when the saved sign-in is really finished (the person must sign in again)
         self.on_event = on_event                      # (name, detail) for a small diagnostic log: never gets a password or a token
         self.state = ""                               # "" not tried yet, "ok" the server accepted the sign-in, "offline" could not reach it, "ended" the saved sign-in is finished
+        self.retry_wait = 2.0                         # seconds before the one more try of a renewal whose answer was lost
         self._lock = threading.RLock()                # two requests must never use the same refresh token at the same moment
 
     def _event(self, name: str, detail: str = "") -> None:
@@ -70,9 +72,12 @@ class Cloud:
                 if e.code in (400, 401, 403):
                     raise AppError("cloud_bad_login", "The email or password is not right.", status=401) from None
             raise AppError("cloud_error", f"The server said no ({e.code}). {msg}".strip(), status=502) from None
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):    # HTTPException: the answer was cut off half way (IncompleteRead, RemoteDisconnected)
             raise AppError("cloud_offline", "Could not reach the server. Check the internet and the server address.", status=502) from None
-        return json.loads(raw) if raw else None
+        try:
+            return json.loads(raw) if raw else None
+        except ValueError:                                  # a body that stops in the middle is a bad connection, not a crash
+            raise AppError("cloud_offline", "The server's answer was cut off. Check the internet and try again.", status=502) from None
 
     def _take(self, j: dict, notify: bool = True) -> None:
         self.access = j.get("access_token", "")
@@ -102,6 +107,18 @@ class Cloud:
             raise AppError("cloud_error", "The server did not say who the new account is.", status=502)
         return uid
 
+    def _renew(self, refresh: str):
+        """Ask for a new access token. If the answer was lost on a bad connection the server may already have renewed: asking once more with the same token
+        is accepted for a few seconds (the server's reuse window), so one more try is made before giving up."""
+        try:
+            return self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh}, timeout=45)
+        except AppError as e:
+            if e.code != "cloud_offline":
+                raise
+            self._event("renew-retry", "the answer was lost, asking again")
+            time.sleep(self.retry_wait)
+            return self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh}, timeout=45)
+
     def _token(self) -> str:
         with self._lock:
             if self.access and time.time() < self.access_until:
@@ -110,7 +127,7 @@ class Cloud:
                 raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
             # A slow answer must not be mistaken for a lost one: the server throws the old token away as soon as it renews it, so this call gets a long time to answer.
             try:
-                self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": self.refresh}, timeout=45))
+                self._take(self._renew(self.refresh))
                 self.state = "ok"
                 self._event("renewed")
             except AppError as e:
@@ -124,7 +141,7 @@ class Cloud:
                     self._event("renew-refused", "a newer saved token exists, trying it")
                     self.refresh = saved
                     try:
-                        self._take(self._call("POST", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": saved}, timeout=45))
+                        self._take(self._renew(saved))
                         self.state = "ok"
                         self._event("renewed", "with the saved token")
                         return self.access

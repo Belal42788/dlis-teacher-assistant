@@ -219,6 +219,7 @@ window.addEventListener("dlis-net", (e) => paintNet(e.detail));
 // Paints the "connected to school server" chip and the admin-only nav links; re-run after every shell redraw.
 function paintNet(c) {
   if (c) lastNet = c;
+  if (c && c.signed_in && c.role) watchUnread();      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
   document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
   const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
