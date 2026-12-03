@@ -134,11 +134,15 @@ class ClassTimetableMixin:
                 start, end = str(r.get("start") or ""), str(r.get("end") or "")
                 if day not in SCHOOL_WEEK or not _PERIOD.fullmatch(period) or any(x and not _CLOCK.fullmatch(x) for x in (start, end)):
                     raise AppError("bad_request", f"Invalid lesson in {cid}: {day!r} {period!r}", status=400)
+                if start and end and end <= start:
+                    raise AppError("bad_request", f"The lesson ends before it starts in {cid}: {day} {period} ({start}–{end}).", status=400)
                 subject = _text(r.get("subject"))
                 if not subject or (day, period) in seen:
                     continue
                 seen.add((day, period))
                 out.append({"class_id": cid, "day": day, "period": period, "subject": subject, "teacher": _text(r.get("teacher"), 120), "start_time": start, "end_time": end})
+            if not out:                                        # an empty class would wipe the real lessons of that class: a damaged file, not a wish
+                raise AppError("bad_request", f"{cid} has no lessons in the file, so it was not changed. Remove the class from the file if it should stay as it is.", status=400)
             clean[cid] = out
         lessons = 0
         for cid, rows in clean.items():

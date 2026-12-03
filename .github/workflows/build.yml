@@ -22,7 +22,7 @@ jobs:
           if [ -n "$TIMETABLES" ]; then printf '%s' "$TIMETABLES" > resources/teacher_timetables.json; fi
       - run: pip install -r requirements.txt pyinstaller
       - run: python -m unittest discover -s tests
-      - run: pyinstaller --noconfirm --clean --windowed --icon resources/icon.ico --name DLIS_Teacher_Assistant --add-data "app/web;app/web" --add-data "resources;resources" --collect-data docx --collect-data certifi --collect-all pypdfium2 --hidden-import webview --hidden-import pystray._win32 run.py
+      - run: pyinstaller --noconfirm --clean --windowed --icon resources/icon.ico --name DLIS_Teacher_Assistant --add-data "app/web;app/web" --add-data "resources;resources" --collect-data docx --collect-data certifi --collect-data tzdata --collect-all pypdfium2 --hidden-import webview --hidden-import pystray._win32 run.py
       - name: Check the built program is complete
         shell: pwsh
         run: |

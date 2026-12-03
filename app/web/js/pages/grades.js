@@ -1,4 +1,4 @@
-import { h, icon, toast, readFileB64 } from "../dom.js";
+import { h, icon, toast, readFileB64, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
@@ -77,7 +77,7 @@ export async function renderGrades(root) {
           h("div", { class: "row small", style: { flexWrap: "wrap", margin: ".4rem 0" } }, h("span", {}, t("gr_full_parts")), data.parts.map((p) => h("label", { class: "row" }, partBoxes[p.key], plabel(p)))),
           h("div", { class: "row", style: { flexWrap: "wrap" } },
             h("button", { class: "btn primary", onClick: () => { inputs.forEach((r) => { if (r.abs.checked) return; data.parts.forEach((p) => { if (memo.fullParts[p.key]) r.parts[p.key].value = p.max; }); }); later(); recompute(); toast(t("gr_filled")); } }, icon("check"), t("gr_full")),
-            h("button", { class: "btn", onClick: () => { inputs.forEach((r) => { Object.values(r.parts).forEach((el) => { el.value = ""; }); if (r.lms) r.lms.value = ""; }); later(); recompute(); } }, icon("trash"), t("gr_clear")),
+            h("button", { class: "btn", onClick: async () => { if (!(await confirmBox(t("gr_clear_confirm"), { okLabel: t("gr_clear") }))) return; inputs.forEach((r) => { Object.values(r.parts).forEach((el) => { el.value = ""; }); if (r.lms) r.lms.value = ""; }); later(); recompute(); } }, icon("trash"), t("gr_clear")),
             h("label", { class: "btn" }, icon("download"), t("gr_import"), h("input", { type: "file", accept: ".xlsx,.csv,.txt", hidden: true, onChange: async (e) => {
               const f = e.target.files[0]; if (!f) return; e.target.value = "";
               const r = await guarded(async () => api.post("/api/grades/import", { room_id: memo.room, trimester: memo.tri, week: memo.week, filename: f.name, data_b64: await readFileB64(f), max: num(lmsMax.value) || 0 }));

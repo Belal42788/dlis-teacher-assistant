@@ -34,16 +34,23 @@ export function timetableEditor({ timetable, structure, workingDays, onChange })
     : h("th", { class: `p ${isDuty(c) ? "duty-h" : "info-h"} ${c.kind}`, scope: "col" },
       h("div", { class: "pn" }, t(isDuty(c) ? `duty_${c.kind}` : `slot_${c.kind}`)), timeText(c.span.start, c.span.end)));
 
+  // KG and primary have their break earlier, so the same lesson number is at another time for them: a lesson of such a class shows its own time under the box.
+  const ownTime = (roomId, p) => {
+    const room = rooms.find((x) => x.id === roomId), grade = room && (structure.grades || []).find((g) => g.id === room.grade_id);
+    const own = ((timetable.stages || {})[grade && grade.stage_id] || {}).periods?.find((x) => x.name === p.name);
+    return own && (own.start !== p.start || own.end !== p.end) ? own : null;
+  };
   function cell(day, c) {
     if (c.kind === "period") {
       const sel = h("select", {
         "aria-label": `${dayName(day)} - ${t("period_n", { n: c.p.name })}`,
         onChange: (e) => { (grid[day] ||= {})[c.p.name] = e.target.value; sel.classList.toggle("filled", !!e.target.value); tint(); changed(); },
       }, options());
-      const tint = () => { const r = rooms.find((x) => x.id === sel.value); sel.style.setProperty("--tone", r ? stageTone(r.grade_id) : ""); };
+      const alt = h("div", { class: "times alt dir-ltr" });
+      const tint = () => { const r = rooms.find((x) => x.id === sel.value); sel.style.setProperty("--tone", r ? stageTone(r.grade_id) : ""); const o = ownTime(sel.value, c.p); alt.textContent = o ? `${fmt12(o.start)} – ${fmt12(o.end)}` : ""; alt.hidden = !o; };
       sel.value = (grid[day] || {})[c.p.name] || ""; tint();
       sel.classList.toggle("filled", !!sel.value);
-      return h("td", {}, sel);
+      return h("td", {}, sel, alt);
     }
     if (!isDuty(c)) return h("td", { class: "info-cell" });
     const on = (duties[day] || []).includes(c.kind);

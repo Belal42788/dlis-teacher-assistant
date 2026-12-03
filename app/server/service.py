@@ -478,6 +478,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin,
         tt.duties = {d: [k for k in v if k in have] for d, v in tt.duties.items() if d in WEEKDAYS and v}
         out = tt.model_dump(mode="json")
         out["bell"] = {k: bell[k] for k in ("breakfast", "break", "prayer", "late") if k in bell}
+        out["stages"] = self._bell_stages()
         return out
 
     def _seed_timetable(self, store) -> None:
@@ -632,7 +633,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin,
         cal = self._calendar_service()
         self._seed_timetable(store)
         tt = self._with_fixed(store.load_timetable())
-        sessions = sessions_on(d, tt, cal, store.load_structure())
+        sessions = sessions_on(d, tt, cal, store.load_structure(), self._bell_stages())
         bell = self._bell()
         duties, cancelled_duties = [], []
         if cal.is_school_day(d):
@@ -653,7 +654,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin,
             "holiday": holiday.model_dump() if holiday else None,
             "events": cal.events_on(d),
             "sessions": sessions,
-            "cancelled": cancelled_on(d, tt, store.load_structure()) if cal.is_school_day(d) else [],
+            "cancelled": cancelled_on(d, tt, store.load_structure(), self._bell_stages()) if cal.is_school_day(d) else [],
             "changed": bool(tt.overrides.get(d.isoformat())),
             "periods": [p.model_dump() for p in tt.periods],
             "duties": duties,

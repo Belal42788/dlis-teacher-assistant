@@ -1,4 +1,5 @@
 // Fails if a word used on screen is missing in Arabic or English.
+// Run it with  sh scripts/check_i18n.sh  (that makes the .mjs copies of the two word files that this script reads).
 import fs from "node:fs";
 import path from "node:path";
 import en from "../app/web/js/i18n_en.mjs";

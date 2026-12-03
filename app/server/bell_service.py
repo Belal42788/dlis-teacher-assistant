@@ -79,6 +79,11 @@ class BellMixin:
     def _bell(self) -> dict:
         return self._bell_custom() or paths.bell_schedule()
 
+    def _bell_stages(self) -> dict:
+        """Stages with their own lesson times (KG, primary): the school's, not editable by a teacher."""
+        st = paths.bell_schedule().get("stages", {})
+        return st if isinstance(st, dict) else {}
+
     def get_bell(self) -> dict:
         custom = self._bell_custom()
         return {"bell": custom or paths.bell_schedule(), "default": paths.bell_schedule(), "custom": bool(custom)}

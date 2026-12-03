@@ -433,7 +433,13 @@ class CloudMixin:
             return None
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
             raise AppError("bad_value", "The date is not right.", status=400)
-        return f"{v}T{'23:59:59' if end else '00:00:00'}+02:00"
+        clock = "23:59:59" if end else "00:00:00"
+        try:                                              # Egypt moves to +03:00 in summer: a fixed +02:00 would be an hour off for half of the year
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            return datetime.fromisoformat(f"{v}T{clock}").replace(tzinfo=ZoneInfo("Africa/Cairo")).isoformat()
+        except Exception:                                 # no time-zone data on this computer: the winter offset
+            return f"{v}T{clock}+02:00"
 
     @staticmethod
     def _week_columns(b: dict) -> dict:

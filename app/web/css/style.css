@@ -179,6 +179,7 @@ table.grid th.info-h { background: #eef1f6; color: var(--muted); min-width: 0; f
 table.grid td.duty-cell { text-align: center; }
 .duty-btn { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--rule-strong); background: #fff; color: #fff; display: inline-grid; place-items: center; padding: 0; }
 table.grid .times { display: grid; gap: 0; margin-top: 2px; font-size: .78rem; font-weight: 500; text-align: center; }
+table.grid td .times.alt { display: block; font-size: .72rem; color: var(--muted, #5b6b7a); white-space: nowrap; } table.grid td .times.alt[hidden] { display: none; }
 table.weeks { width: 100%; border-collapse: collapse; }
 table.weeks th, table.weeks td { text-align: start; padding: .35rem .5rem; border-bottom: 1px solid var(--rule); }
 table.weeks th { color: var(--muted); font-weight: 600; font-size: var(--step--1); }

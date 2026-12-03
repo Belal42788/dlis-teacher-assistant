@@ -103,7 +103,9 @@ class TestClassTimetable(helpers.AiCase):
         self.login("admin")
         good = [{"day": "Sunday", "period": "1", "subject": "Math"}]
         for bad in ({}, {"classes": {}}, {"classes": {"../x": good}}, {"classes": {"g4-a": good, "g5-a": [{"day": "Funday", "period": "1", "subject": "x"}]}},
-                    {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "8am"}]}}, {"classes": {"g4-a": "no"}}):
+                    {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "8am"}]}}, {"classes": {"g4-a": "no"}},
+                    {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "x", "start": "09:00", "end": "08:00"}]}},       # ends before it starts
+                    {"classes": {"g4-a": good, "g5-a": []}}, {"classes": {"g5-a": [{"day": "Sunday", "period": "1", "subject": ""}]}}):   # an empty class would wipe the real one
             with self.assertRaises(AppError):
                 self.svc.class_timetables_import(bad)
         self.assertEqual(self.fake.calls, [])                                               # one bad class: nothing at all is written
