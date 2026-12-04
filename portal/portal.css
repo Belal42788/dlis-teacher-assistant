@@ -263,6 +263,7 @@ table.tt-week td:first-child { min-width: 4.8rem; }
 .newline { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; color: var(--blue-dark, #1f5f86); font-size: .85rem; font-weight: 700; }
 .newline::before, .newline::after { content: ""; flex: 1; border-top: 1px solid currentColor; opacity: .4; }
 .lnk { color: var(--blue-dark, #1f5f86); text-decoration: underline; overflow-wrap: anywhere; }
+.news-row { display: block; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .news-img { display: block; max-width: 100%; max-height: 22rem; width: auto; height: auto; object-fit: contain; border-radius: 10px; margin: .3rem 0; background: var(--paper); }
 @media (max-width: 720px) { .talk.open .chat { height: calc(100dvh - 9rem); min-height: 0; } .talk.open .log { max-height: none; min-height: 0; } }
 .link-row { width: 100%; text-align: start; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: .45rem 0; }

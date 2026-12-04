@@ -44,7 +44,14 @@ export const classTimetable = (k) => cached("tt" + k.code, async () => {
   try { return await api("GET", `/rest/v1/class_timetable?select=day,period,subject,teacher,start_time,end_time&class_id=eq.${cls(k)}&limit=500`); }
   catch (e) { if (e.status === 404) return []; throw e; }
 }, 120000);
-export const news = () => cached("news", () => api("GET", "/rest/v1/announcements?select=title,body,starts_on,image_path,created_at&order=starts_on.desc,created_at.desc&limit=40"));
+const NEWS_Q = "&order=starts_on.desc,created_at.desc&limit=40";
+export const news = () => cached("news", async () => {
+  try { return await api("GET", `/rest/v1/announcements?select=id,title,body,title_en,body_en,starts_on,image_path,image_path_en,created_at${NEWS_Q}`); }
+  catch (e) { if (e.status === 400) return api("GET", `/rest/v1/announcements?select=id,title,body,starts_on,image_path,created_at${NEWS_Q}`); throw e; }   // the server has not got the English columns yet
+});
+// An announcement has an Arabic side and an English side: the reader sees their own language, and the other one when theirs is empty.
+export const annText = (a, f) => { const ar = a[f] || "", en = a[f + "_en"] || ""; return (state.lang === "en" ? en || ar : ar || en); };
+export const annImage = (a) => (state.lang === "en" ? a.image_path_en || a.image_path : a.image_path || a.image_path_en) || "";
 export const teachersCopy = (k) => lsGet("tch_" + k.code);
 export const teachers = (k) => cached("teachers" + k.code, async () => {
   const rows = await api("GET", `/rest/v1/teacher_classes?select=teacher_id,subject,teacher_name&class_id=eq.${cls(k)}`);

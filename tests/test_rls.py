@@ -180,6 +180,11 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(P1, "announcements"), 2)
         self.assertEqual(self.count(T1, "announcements"), 2)           # staff + all
         self.run_sql("delete from announcements;")
+        self.ok(ADMIN, "insert into announcements (title, title_en, body_en, image_path_en, audience) values ('', 'English only', 'Text', 'e.jpg', 'all');")   # one language is enough
+        self.assertEqual(self.run_sql("select title_en from announcements;"), "English only")
+        self.assertEqual(self.count(P1, "announcements"), 1)                                   # parents read the English side too
+        self.untouched(P1, "update announcements set title_en = 'Hacked';")                       # only the administration writes
+        self.run_sql("delete from announcements;")
         self.assertEqual(self.count(T1, "grades"), 1)                  # a teacher reads only the grades they wrote
         self.assertEqual(self.count(T2, "grades", "student_code = 'st1'"), 0)
         self.assertEqual(self.count(ADMIN, "grades"), 2)

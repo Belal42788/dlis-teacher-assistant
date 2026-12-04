@@ -1,0 +1,80 @@
+"""Batch L: an announcement has an Arabic side and an English side (title, text, picture); one side is enough."""
+from unittest import mock
+
+from helpers import AiCase
+from app.core.errors import AppError
+from app.server import cloud_service
+
+AID = "11111111-1111-1111-1111-111111111111"
+
+
+class Fake:
+    def __init__(self, rows=None, old_server=False):
+        self.rows, self.calls, self.old_server = rows or [], [], old_server
+
+    def select(self, table, q):
+        self.calls.append(("select", q))
+        if self.old_server and "title_en" in q.split("&")[0]:
+            raise AppError("cloud_error", "column does not exist", status=400)
+        return [dict(r) for r in self.rows]
+
+    def insert(self, table, row): self.calls.append(("insert", row))
+    def update(self, table, q, row): self.calls.append(("update", row))
+    def delete(self, table, q): self.calls.append(("delete", q))
+    def upload(self, bucket, path, data, ctype): self.calls.append(("upload", path))
+    def remove_object(self, bucket, path): self.calls.append(("remove", path))
+
+
+class TestAnnouncementsBatchL(AiCase):
+    def run_with(self, fake, fn, role="admin"):
+        cfg = {"role": role, "url": "http://x", "key": "k", "refresh": "r"}
+        with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=fake), \
+                mock.patch.object(cloud_service, "_small_jpeg", return_value=b"jpg"):
+            return fn()
+
+    def post(self, fake, **b):
+        return self.run_with(fake, lambda: self.svc.post_announcement({"audience": "all", **b}))
+
+    def test_one_language_is_enough_and_both_can_be_given(self):
+        f = Fake(); self.post(f, title_en="  Trip   day ", body_en="Bring food")
+        row = next(c[1] for c in f.calls if c[0] == "insert")
+        self.assertEqual((row["title"], row["title_en"], row["body_en"]), ("", "Trip day", "Bring food"))
+        f = Fake(); self.post(f, title="رحلة", title_en="Trip")
+        row = next(c[1] for c in f.calls if c[0] == "insert")
+        self.assertEqual((row["title"], row["title_en"]), ("رحلة", "Trip"))
+        with self.assertRaises(AppError):
+            self.post(Fake(), title="  ", title_en="")
+
+    def test_each_side_has_its_own_picture(self):
+        f = Fake(); self.post(f, title="a", image={"data_b64": "x"}, image_en={"data_b64": "y"})
+        row = next(c[1] for c in f.calls if c[0] == "insert")
+        self.assertTrue(row["image_path"].endswith(".jpg") and row["image_path_en"].endswith(".jpg"))
+        self.assertNotEqual(row["image_path"], row["image_path_en"])
+        self.assertEqual(len([c for c in f.calls if c[0] == "upload"]), 2)
+
+    def test_changing_one_side_leaves_the_other_alone_and_removes_the_old_picture(self):
+        old = {"image_path": "ar.jpg", "image_path_en": "en.jpg", "title": "عنوان", "title_en": "Title"}
+        f = Fake([old])
+        self.run_with(f, lambda: self.svc.update_announcement(AID, {"title_en": "New title", "remove_image_en": True}))
+        row = next(c[1] for c in f.calls if c[0] == "update")
+        self.assertEqual(row, {"title_en": "New title", "image_path_en": ""})      # the Arabic side is untouched
+        self.assertEqual([c[1] for c in f.calls if c[0] == "remove"], ["en.jpg"])
+
+    def test_an_update_cannot_leave_the_announcement_without_any_title(self):
+        f = Fake([{"image_path": "", "image_path_en": "", "title": "", "title_en": "Title"}])
+        with self.assertRaises(AppError):
+            self.run_with(f, lambda: self.svc.update_announcement(AID, {"title_en": ""}))
+        self.assertFalse([c for c in f.calls if c[0] == "update"])
+
+    def test_delete_removes_both_pictures(self):
+        f = Fake([{"image_path": "ar.jpg", "image_path_en": "en.jpg"}])
+        self.run_with(f, lambda: self.svc.delete_announcement(AID))
+        self.assertEqual(sorted(c[1] for c in f.calls if c[0] == "remove"), ["ar.jpg", "en.jpg"])
+
+    def test_the_list_gives_picture_links_for_both_sides_and_works_on_an_old_server(self):
+        row = {"id": AID, "title": "ع", "body": "", "audience": "all", "starts_on": "2020-01-01", "ends_on": None, "created_at": "", "image_path": "ar.jpg"}
+        out = self.run_with(Fake([row]), lambda: self.svc.list_announcements())
+        it = out["items"][0]
+        self.assertTrue(it["image_url"].endswith("/announce/ar.jpg")); self.assertEqual((it["image_url_en"], it["title_en"]), ("", ""))
+        old = self.run_with(Fake([row], old_server=True), lambda: self.svc.list_announcements())
+        self.assertTrue(old["connected"]); self.assertEqual(old["items"][0]["title"], "ع")

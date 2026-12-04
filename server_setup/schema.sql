@@ -31,6 +31,10 @@ create table if not exists announcements (
 );
 
 alter table announcements add column if not exists image_path text not null default '';
+-- the English side of an announcement (title / body / picture are the Arabic side). One of the two sides is enough: readers see the other one when theirs is empty.
+alter table announcements add column if not exists title_en text not null default '';
+alter table announcements add column if not exists body_en text not null default '';
+alter table announcements add column if not exists image_path_en text not null default '';
 
 -- students: a code instead of a name goes to parents; the name stays here only if the school wants it
 create table if not exists students (

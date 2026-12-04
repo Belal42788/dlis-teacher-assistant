@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
 import { fmtShort, fmtDay, triName, localName, fmt12 } from "../labels.js";
+import { annPick } from "./announce_list.js";
 
 // Pieces of the Today page that do not depend on which day is shown.
 
@@ -32,7 +33,7 @@ export function sideBoxes(isToday) {
       if (live.length || admin) annBox.append(h("div", { class: "panel", style: { marginTop: ".9rem" } },
         h("div", { class: "row" }, h("h3", { style: { margin: 0 } }, t("an_today")), h("span", { class: "grow" }),
           admin ? h("a", { class: "btn small primary", href: "#/announcements" }, icon("plus"), t("an_add_short")) : null),
-        ...live.map((x) => h("a", { class: "ann-title", href: "#/announcements" }, icon("megaphone"), h("span", {}, x.title))))); }).catch(() => {});
+        ...live.map((x) => h("a", { class: "ann-title", href: `#/announcements?id=${x.id}` }, icon("megaphone"), h("span", {}, annPick(x, "title")))))); }).catch(() => {});
   return { aiBox, prepBox, annBox };
 }
 

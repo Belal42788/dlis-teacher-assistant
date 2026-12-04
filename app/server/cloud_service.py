@@ -324,32 +324,47 @@ class CloudMixin:
         return {"path": str(out), "name": out.name, "counts": counts}
 
     # ------------------------------------------------------------ announcements (only the administration writes them)
+    _ANN_OLD = "id,title,body,audience,starts_on,ends_on,created_at,image_path"
+    _ANN_SIDES = (("image_path", "image", "remove_image"), ("image_path_en", "image_en", "remove_image_en"))     # (column, picture sent, "remove it" sent): Arabic side, English side
+
+    def _announcement_rows(self, c) -> list:
+        order = "&order=starts_on.desc,created_at.desc&limit=100"
+        try:
+            return c.select("announcements", f"select={self._ANN_OLD},title_en,body_en,image_path_en{order}")
+        except AppError as e:
+            if e.code in ("cloud_offline", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
+                raise
+            return c.select("announcements", f"select={self._ANN_OLD}{order}")       # the server has not been updated yet (schema.sql): the Arabic side only
+
     def list_announcements(self) -> dict:
         cfg = self._cloud_cfg()
         if not (cfg["url"] and cfg["key"] and cfg["refresh"]):
             return {"connected": False, "role": "", "items": []}
         try:
-            c = self._cloud_client()
-            rows = c.select("announcements", "select=id,title,body,audience,starts_on,ends_on,created_at,image_path&order=starts_on.desc,created_at.desc&limit=100")
+            rows = self._announcement_rows(self._cloud_client())
         except AppError as e:
             if e.code in ("cloud_offline", "cloud_error", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
                 return {"connected": False, "role": cfg["role"], "items": [], "problem": e.code}
             raise
         today = date.today().isoformat()
+        base = f"{cfg['url']}/storage/v1/object/public/announce/"
         for r in rows:
-            r["image_url"] = f"{cfg['url']}/storage/v1/object/public/announce/{r['image_path']}" if r.get("image_path") else ""
+            r.setdefault("title_en", ""); r.setdefault("body_en", ""); r.setdefault("image_path_en", "")
+            r["image_url"] = base + r["image_path"] if r.get("image_path") else ""
+            r["image_url_en"] = base + r["image_path_en"] if r.get("image_path_en") else ""
             r["active"] = (r.get("starts_on") or "") <= today and (not r.get("ends_on") or r["ends_on"] >= today)
         return {"connected": True, "role": cfg["role"], "items": rows}
 
     def _announcement_row(self, b: dict, partial: bool) -> dict:
         row = {}
-        if not partial or "title" in b:
-            title = " ".join(str(b.get("title", "")).split())[:120]
-            if not title:
-                raise AppError("bad_value", "Write a title for the announcement.", status=400)
-            row["title"] = title
-        if not partial or "body" in b:
-            row["body"] = str(b.get("body", "")).strip()[:2000]
+        for k, n in (("title", 120), ("title_en", 120)):
+            if not partial or k in b:
+                row[k] = " ".join(str(b.get(k, "")).split())[:n]
+        for k in ("body", "body_en"):
+            if not partial or k in b:
+                row[k] = str(b.get(k, "")).strip()[:2000]
+        if not partial and not (row["title"] or row["title_en"]):
+            raise AppError("bad_value", "Write a title for the announcement (Arabic, English or both).", status=400)
         if not partial or "audience" in b:
             if b.get("audience") not in ("staff", "parents", "all"):
                 raise AppError("bad_value", "Choose who the announcement is for.", status=400)
@@ -368,37 +383,45 @@ class CloudMixin:
             raise AppError("bad_value", "The end date is before the start date.", status=400)
         return row
 
+    def _announcement_pictures(self, c, b: dict, row: dict, old: dict) -> list:
+        """Uploads the new pictures (Arabic side / English side) into `row` and returns the old picture files that are no longer used."""
+        gone = []
+        for col, key, remove in self._ANN_SIDES:
+            img = b.get(key)
+            if isinstance(img, dict) and img.get("data_b64"):
+                row[col] = f"{uuid.uuid4().hex}.jpg"
+                c.upload("announce", row[col], _small_jpeg(img["data_b64"]), "image/jpeg")
+            elif b.get(remove):
+                row[col] = ""
+            if old.get(col) and col in row and row[col] != old[col]:
+                gone.append(old[col])
+        return gone
+
     def post_announcement(self, b: dict) -> dict:
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can post announcements.", status=403)
         row = self._announcement_row(b, False)
-        img = b.get("image")
         c = self._cloud_client()
-        if isinstance(img, dict) and img.get("data_b64"):
-            row["image_path"] = f"{uuid.uuid4().hex}.jpg"
-            c.upload("announce", row["image_path"], _small_jpeg(img["data_b64"]), "image/jpeg")
+        self._announcement_pictures(c, b, row, {})
         c.insert("announcements", row)
         return self.list_announcements()
 
     def update_announcement(self, aid: str, b: dict) -> dict:
-        """Change an announcement that is already out. A new picture replaces the old one; remove_image drops it."""
+        """Change an announcement that is already out. A new picture replaces the old one on its side; remove_image / remove_image_en drop one."""
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can change announcements.", status=403)
         if not re.fullmatch(r"[0-9a-f-]{36}", aid):
             raise AppError("bad_value", "Unknown announcement.", status=400)
         row = self._announcement_row(b, True)
         c = self._cloud_client()
-        old = next(iter(c.select("announcements", f"select=image_path&id=eq.{aid}")), {}).get("image_path") or ""
-        img = b.get("image")
-        if isinstance(img, dict) and img.get("data_b64"):
-            row["image_path"] = f"{uuid.uuid4().hex}.jpg"
-            c.upload("announce", row["image_path"], _small_jpeg(img["data_b64"]), "image/jpeg")
-        elif b.get("remove_image"):
-            row["image_path"] = ""
+        old = next(iter(c.select("announcements", f"select=image_path,image_path_en,title,title_en&id=eq.{aid}")), {})
+        if not ({**old, **row}.get("title") or {**old, **row}.get("title_en")):
+            raise AppError("bad_value", "Write a title for the announcement (Arabic, English or both).", status=400)
+        gone = self._announcement_pictures(c, b, row, old)
         if row:
             c.update("announcements", f"id=eq.{aid}", row)
-        if old and "image_path" in row and row["image_path"] != old:
-            c.remove_object("announce", old)
+        for path in gone:
+            c.remove_object("announce", path)
         return self.list_announcements()
 
     def delete_announcement(self, aid: str) -> dict:
@@ -407,9 +430,10 @@ class CloudMixin:
         if not re.fullmatch(r"[0-9a-f-]{36}", aid):
             raise AppError("bad_value", "Unknown announcement.", status=400)
         c = self._cloud_client()
-        for r in c.select("announcements", f"select=image_path&id=eq.{aid}"):
-            if r.get("image_path"):
-                c.remove_object("announce", r["image_path"])
+        for r in c.select("announcements", f"select=image_path,image_path_en&id=eq.{aid}"):
+            for col in ("image_path", "image_path_en"):
+                if r.get(col):
+                    c.remove_object("announce", r[col])
         c.delete("announcements", f"id=eq.{aid}")
         return self.list_announcements()
 
