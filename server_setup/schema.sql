@@ -15,9 +15,13 @@ alter table profiles add constraint profiles_role_check check (role in ('admin',
 create or replace function my_role() returns text language sql stable security definer set search_path = public as
 $$ select coalesce((select role from profiles where id = auth.uid()), 'none') $$;
 
+-- the sign-in email, so the administration can find a parent to link to a student (the email itself lives in a table only the server reads)
+alter table profiles add column if not exists email text not null default '';
+update profiles p set email = u.email from auth.users u where u.id = p.id and p.email = '' and u.email is not null;
+
 -- every new account starts as a parent; the school promotes teachers/admins in the dashboard (Table editor -> profiles)
 create or replace function new_user() returns trigger language plpgsql security definer set search_path = public as
-$$ begin insert into profiles (id) values (new.id) on conflict do nothing; return new; end $$;
+$$ begin insert into profiles (id, email) values (new.id, coalesce(new.email, '')) on conflict do nothing; return new; end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function new_user();
 

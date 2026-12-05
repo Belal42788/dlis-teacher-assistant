@@ -1,4 +1,5 @@
-import { h, icon } from "../dom.js";
+import { h, icon, toast } from "../dom.js";
+import { roomLabel } from "../labels.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { confirmBox } from "../dom.js";
@@ -51,6 +52,26 @@ function teachersBox() {
   }
   return h("div", {}, h("hr"), h("h3", {}, t("ta_title")), h("p", { class: "muted" }, t("ta_lead")),
     h("div", { class: "row" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ta_domain")), domain), h("button", { class: "btn primary", onClick: make }, icon("user"), t("ta_make"))), res);
+}
+
+// The administration links a parent (by the email they signed up with) to a student, or removes a link.
+function linksBox() {
+  const list = h("div", {}), cls = h("select", { "aria-label": t("lk_class") }, h("option", { value: "" }, t("lk_pick_class")));
+  Promise.all([api.get("/api/results/admin/classes"), api.get("/api/structure")]).then(([o, st]) => cls.append(...o.classes.map((id) => {
+    const r = st.rooms.find((x) => x.id === id); return h("option", { value: id }, r ? roomLabel(r, st) : id);
+  }))).catch(() => {});
+  const draw = (d) => list.replaceChildren(...d.students.map((s) => {
+    const mail = h("input", { type: "email", dir: "ltr", placeholder: t("lk_email"), "aria-label": `${s.name} — ${t("lk_email")}`, style: { minWidth: "14rem" } });
+    const done = (r) => { draw(r); };
+    const who = (p, account) => h("span", { class: "chip on", style: { marginInlineEnd: ".3rem" } }, p.email || p.id.slice(0, 8), " ",
+      h("button", { class: "linklike", "aria-label": t("remove"), onClick: () => guarded(async () => { if (await confirmBox(t("lk_remove_confirm", { name: s.name, who: p.email || p.id.slice(0, 8) }), { danger: true })) done(await api.post("/api/links/remove", { student_code: s.code, user_id: p.id, account })); }) }, "✕"));
+    return h("div", { class: "panel", style: { marginBottom: ".5rem" } }, h("b", {}, s.name),
+      h("div", { class: "small" }, s.parents.length ? s.parents.map((p) => who(p, false)) : h("span", { class: "muted" }, t("lk_no_parents")),
+        s.account ? [" · ", t("lk_student_acct"), " ", who(s.account, true)] : null),
+      h("div", { class: "row", style: { marginTop: ".4rem" } }, mail, h("button", { class: "btn small", onClick: () => guarded(async () => { if (!mail.value.trim()) { mail.focus(); return; } done(await api.post("/api/links/add", { student_code: s.code, email: mail.value })); toast(t("lk_added")); }) }, icon("plus"), t("lk_add"))));
+  }));
+  cls.addEventListener("change", () => { if (!cls.value) return list.replaceChildren(); guarded(async () => draw(await api.get(`/api/links?class=${encodeURIComponent(cls.value)}`))); });
+  return h("div", { class: "panel" }, h("h3", {}, t("lk_title")), h("p", { class: "muted small" }, t("lk_lead")), cls, list);
 }
 
 function backupBox() {
@@ -109,6 +130,7 @@ export function cloudPanel() {
       admin ? h("div", {}, h("hr"), adminBox(c)) : null,
       admin ? codesBox() : null,
       admin ? teachersBox() : null,
+      admin ? linksBox() : null,
       admin ? backupBox() : null,
       out);
   }

@@ -377,6 +377,19 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, "insert into school_settings (key, value) values ('x', '1');")
         self.untouched(P1, "update school_settings set value = '[]';")
 
+    def test_14_only_the_administration_links_and_unlinks_parents_and_emails_are_kept(self):
+        self.assertEqual(self.run_sql(f"select email from profiles where id = '{P3}';"), "p3")                 # the email is copied to the profile by the trigger
+        self.assertEqual(self.count(P1, "profiles"), 1)                                                         # a parent sees only their own profile (and email)
+        self.assertEqual(self.count(T1, "profiles"), 1)
+        self.no(P3, f"insert into parent_students (parent_id, student_code) values ('{P3}', 'st1');")         # a parent cannot link themselves
+        self.no(T1, f"insert into parent_students (parent_id, student_code) values ('{P3}', 'st1');")
+        self.ok(ADMIN, f"insert into parent_students (parent_id, student_code) values ('{P3}', 'st1');")
+        self.assertEqual(self.count(P3, "grades"), self.count(P1, "grades"))                                  # linked: P3 sees what the other parent of st1 sees
+        self.untouched(P3, f"delete from parent_students where parent_id = '{P3}';")                           # they cannot remove it either
+        self.ok(ADMIN, f"delete from parent_students where parent_id = '{P3}' and student_code = 'st1';")
+        self.assertEqual(self.count(P3, "grades"), 0)
+
+
 
 if __name__ == "__main__":
     unittest.main()

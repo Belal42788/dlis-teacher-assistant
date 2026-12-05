@@ -55,6 +55,7 @@ Feature files (each is a mixin of `Service`):
 | `GradesMixin` | `app/server/grades_service.py` | 322 |
 | `ResultsMixin` | `app/server/results_service.py` | 120 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 96 |
+| `LinksMixin` | `app/server/links_service.py` | 81 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
@@ -178,6 +179,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/results` | `results_get` |
 | PUT | `/api/results` | `results_put` |
 | POST | `/api/results/upload` | `results_upload` |
+| GET | `/api/links` | `links_get` |
+| POST | `/api/links/add` | `link_add` |
+| POST | `/api/links/remove` | `link_remove` |
 | GET | `/api/results/admin/classes` | `results_admin_classes` |
 | GET | `/api/results/admin` | `results_admin_overview` |
 | POST | `/api/results/release` | `results_release` |

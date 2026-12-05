@@ -1356,3 +1356,4 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 .ms-link { color: var(--blue-dark); text-decoration: underline; overflow-wrap: anywhere; }
 .ms-today { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; }
 .ms-today-go { color: var(--blue-dark); font-weight: 600; }
+.chip .linklike { background: none; border: 0; padding: 0 .2rem; color: inherit; font: inherit; cursor: pointer; }
