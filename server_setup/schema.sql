@@ -413,3 +413,53 @@ drop policy if exists p_files_teacher on storage.objects;
 create policy p_files_teacher on storage.objects for all
   using (bucket_id = 'files' and (select my_role()) = 'teacher' and (owner = (select auth.uid()) or owner_id = (select auth.uid())::text))
   with check (bucket_id = 'files' and (select my_role()) = 'teacher');
+
+-- ============================================================ final results (per student, subject and trimester)
+-- avg_score = the average of the weekly marks turned into a mark out of 85 (worked out in the teacher's app); final_score = the 15 marks the teacher writes at the end.
+-- Families see a result only after the administration publishes the class for that trimester (results_release).
+create table if not exists results (
+  student_code text not null references students(code) on delete cascade,
+  trimester int not null, subject text not null,
+  avg_score numeric check (avg_score is null or (avg_score >= 0 and avg_score <= 85)),
+  final_score numeric check (final_score is null or (final_score >= 0 and final_score <= 15)),
+  teacher_id uuid references auth.users default auth.uid(), updated_at timestamptz not null default now(),
+  primary key (student_code, trimester, subject)
+);
+create table if not exists results_release (
+  class_id text not null, trimester int not null,
+  released_at timestamptz not null default now(), released_by uuid references auth.users default auth.uid(),
+  primary key (class_id, trimester)
+);
+-- small settings for the whole school, written by the administration (for now: "grade_scale", the labels Excellent / Very good / ...)
+create table if not exists school_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
+create index if not exists i_results_teacher on results (teacher_id);
+alter table results enable row level security;  alter table results_release enable row level security;  alter table school_settings enable row level security;
+
+drop policy if exists p_release_read on results_release;
+create policy p_release_read on results_release for select using (
+  (select my_role()) = 'admin'
+  or ((select my_role()) = 'teacher' and class_id in (select my_taught_classes()))
+  or class_id in (select my_classes()));
+drop policy if exists p_release_write on results_release;
+create policy p_release_write on results_release for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+
+drop policy if exists p_results_read on results;
+create policy p_results_read on results for select using (
+  (select my_role()) = 'admin'
+  or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))
+  or (exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)
+      and (student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
+           or student_code in (select student_code from student_accounts where user_id = (select auth.uid())))));
+drop policy if exists p_results_write on results;
+create policy p_results_write on results for all
+  using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())
+    and student_code in (select code from students where class_id in (select my_taught_classes()))
+    and not exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)))
+  with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())
+    and student_code in (select code from students where class_id in (select my_taught_classes()))
+    and not exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)));
+
+drop policy if exists p_settings_read on school_settings;
+create policy p_settings_read on school_settings for select using ((select my_role()) is not null);
+drop policy if exists p_settings_write on school_settings;
+create policy p_settings_write on school_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');

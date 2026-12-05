@@ -361,6 +361,14 @@ try:
         q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000)
         assert page.locator("input.gr-in[aria-invalid=true]").count() == 0
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input[type=checkbox]").is_checked()
+        # the final result: the weekly marks averaged (out of 85) + the 15 marks typed by hand
+        page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
+        fin = page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]")
+        fin.fill("20"); page.wait_for_selector("input[aria-invalid=true]", timeout=10000)            # over 15: marked, nothing sent
+        fin.fill("12"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
+        assert page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]").input_value() == "12"
+        page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         page.wait_for_selector("text=سجّل دخول سيرفر المدرسة")
         page.click("a.seg-btn[href='#/insights']"); page.wait_for_selector(".bar-col"); assert "%" in page.inner_text(".kpi-v >> nth=0"); shot("17t_insights")
         assert page.locator("text=غايب 1 أسابيع").count() == 0 and page.locator(".bar-col").count() >= 1

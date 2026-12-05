@@ -1,5 +1,6 @@
 """The teacher's side of the conversations with the families, against a fake school server that keeps its rows in memory."""
 import json
+import shutil
 import tempfile
 import threading
 import unittest
@@ -72,12 +73,24 @@ class TestMessages(unittest.TestCase):
     def setUp(self):
         from app.server.service import Service
         Fake.db, Fake.seen = make_db(), []
+        # the hub's own worker polls every few seconds; here it asks once and then sleeps, so it cannot refresh the list at the same moment as a test does
+        from unittest import mock
+        for name in ("POLL_FAST", "POLL_SLOW"):
+            p = mock.patch(f"app.server.msg_hub.{name}", 3600); p.start(); self.addCleanup(p.stop)
         self.srv = HTTPServer(("127.0.0.1", 0), Fake); threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.tmp = tempfile.TemporaryDirectory(); self.svc = Service(); self.svc.store = DataStore(self.tmp.name)
         ROLE["v"] = "teacher"; self.svc.put_cloud({"url": f"http://127.0.0.1:{self.srv.server_port}", "key": "ANON"}); self.svc.cloud_login({"email": "t@x.com", "password": "pw"})
 
     def tearDown(self):
-        self.svc._hub().stop.set(); self.srv.shutdown(); self.tmp.cleanup()
+        hub = self.svc._hub(); hub.stop.set()
+        if hub.worker:
+            hub.worker.join(5)                    # the hub may be saving its copy to the folder this moment: wait for it before the folder is removed
+        self.srv.shutdown(); self.srv.server_close()
+        shutil.rmtree(self.tmp.name, ignore_errors=True)
+        try:
+            self.tmp.cleanup()
+        except OSError:
+            pass
 
     def test_inbox_unread_and_reading(self):
         d = self.svc.msg_threads()
@@ -96,12 +109,17 @@ class TestMessages(unittest.TestCase):
         d = self.svc.msg_threads()
         self.assertEqual((d["unread"], d["unread_msgs"], d["threads"][0]["unread_n"]), (1, 1, 1))
         hub = self.svc._hub()
+        hub.stop.set(); hub.worker.join(5)                                                 # the worker finishes its first look at the server; from here on the test is the only one asking
         self.assertEqual(hub.notices(None)["events"], [])                                # what was there at the start is not a "new message"
         base = hub.seq
         Fake.db["messages"].append({"id": M2, "thread_id": TH1, "sender_id": "p9", "sender_role": "parent", "sender_name": "", "body": "Second", "hidden": False, "created_at": "2026-11-20T11:00:00Z"})
         Fake.db["threads"][0]["last_at"] = "2026-11-20T11:00:00Z"
         hub.tick()
-        n = hub.notices(base)
+        for _ in range(60):                       # the hub's own worker may be doing this very refresh at the same moment: give it a moment to finish
+            n = hub.notices(base)
+            if n["events"]:
+                break
+            threading.Event().wait(0.05)
         self.assertEqual([(e["kind"], e["title"], e["body"]) for e in n["events"]], [("msg", "Ali", "Second")])
         self.assertEqual((n["unread"], n["unread_msgs"]), (1, 2))                          # one conversation, two messages waiting
         self.assertEqual(self.svc.msg_threads()["threads"][0]["unread_n"], 2)
@@ -131,7 +149,8 @@ class TestMessages(unittest.TestCase):
         Fake.seen.clear()
         r = self.svc.msg_thread(made["id"])
         self.assertEqual((r["messages"], r["fresh"]), ([], True))
-        self.assertFalse([s for s in Fake.seen if "/messages" in s[1] and made["id"] in s[1]])   # nothing asked: there is nothing to load
+        # nothing asked for THIS conversation: there is nothing to load (the hub's own poll of the whole list, which may run at any moment, is not that)
+        self.assertFalse([s for s in Fake.seen if "/messages" in s[1] and f"thread_id=eq.{made['id']}" in s[1]])
 
     def test_send_is_checked_before_it_leaves(self):
         for bad in ({"thread_id": TH1, "body": "   "}, {"thread_id": TH1, "body": "x" * 1001}, {"thread_id": "not-an-id", "body": "hi"}, {"thread_id": "1; drop", "body": "hi"}):

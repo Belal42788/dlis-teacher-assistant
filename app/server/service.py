@@ -49,6 +49,7 @@ from .tools_service import ToolsMixin
 from .class_timetable_service import ClassTimetableMixin
 from .teacher_accounts_service import TeacherAccountsMixin
 from .grades_service import GradesMixin, InsightsMixin
+from .results_service import ResultsMixin
 from .slides_service import SlidesMixin
 from .source_service import SourceMixin
 from .school_students_service import SchoolStudentsMixin
@@ -68,7 +69,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")
@@ -145,7 +146,7 @@ class Service(TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin,
         return {"language": lang}
 
     # ------------------------------------------------------------ how the app is used (stays on this computer: page counts and the teacher's own notes, no names)
-    PAGE_IDS = ("today", "timetable", "calendar", "tasks", "reminders", "scheme", "docs", "tools", "library", "chat", "classes", "log", "progress", "grades",
+    PAGE_IDS = ("today", "timetable", "calendar", "tasks", "reminders", "scheme", "docs", "tools", "library", "chat", "classes", "log", "progress", "grades", "results",
                 "behavior", "seating", "insights", "announcements", "messages", "bank", "followup", "classtt", "map", "settings", "help")   # a test keeps this equal to the pages in main.js
 
     def record_usage(self, page: str) -> dict:

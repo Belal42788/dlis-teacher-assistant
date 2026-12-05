@@ -37,7 +37,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/upload|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -254,6 +254,9 @@ class Handler(BaseHTTPRequestHandler):
             ("PUT", r"/api/grades", lambda m, b: svc.grades_put(b)),
             ("POST", r"/api/grades/import", lambda m, b: svc.grades_import(b)),
             ("POST", r"/api/grades/upload", lambda m, b: svc.grades_upload(b)),
+            ("GET", r"/api/results", lambda m, b: svc.results_get(q.get("room", ""), int(q.get("tri", 0)))),
+            ("PUT", r"/api/results", lambda m, b: svc.results_put(b)),
+            ("POST", r"/api/results/upload", lambda m, b: svc.results_upload(b)),
             ("GET", r"/api/week-prep", lambda m, b: svc.week_prep_status(q.get("date", ""))),
             ("GET", r"/api/tools", lambda m, b: svc.tools_catalog()),
             ("POST", r"/api/tools/run", lambda m, b: svc.tools_run(b)),

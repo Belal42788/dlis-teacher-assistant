@@ -343,6 +343,40 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("delete from messages where body = 'from the future';")
         self.run_sql(f"update threads t set last_at = (select max(created_at) from messages where thread_id = t.id) where t.id = '{THREAD_P}';")
 
+    def test_12_final_results_stay_hidden_until_the_administration_publishes(self):
+        self.ok(T1, "insert into results (student_code, trimester, subject, avg_score, final_score) values ('st1',1,'ICT',70,12),('st3',1,'ICT',60,null);")
+        self.assertEqual(self.count(T1, "results"), 2)                  # the teacher sees what they sent
+        self.assertEqual(self.count(T2, "results"), 0)                  # another teacher does not
+        self.assertEqual(self.count(P1, "results"), 0)                  # the family sees nothing yet
+        self.assertEqual(self.count(S1, "results"), 0)
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score) values ('st2',1,'ICT',50);")      # st2 is in a class T1 does not teach
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score) values ('st1',1,'Art',90.5), ('st1',1,'Art2',86);")   # over 85
+        self.no(T1, "insert into results (student_code, trimester, subject, final_score) values ('st1',1,'Art3',16);")                       # over 15
+        self.no(P1, "insert into results (student_code, trimester, subject, avg_score) values ('st1',1,'Hack',80);")
+        self.no(T1, "insert into results_release (class_id, trimester) values ('c1',1);")                                    # only the administration publishes
+        self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1',1);")
+        self.assertEqual(self.count(P1, "results"), 1)                  # published: the family sees their own child's result, only
+        self.assertEqual(self.count(S1, "results"), 1)
+        self.assertEqual(self.count(P2, "results"), 0)                  # another family sees nothing
+        self.assertEqual(self.count(P1, "results_release"), 1)
+        self.assertEqual(self.count(P2, "results_release"), 0)
+        self.assertEqual(self.count(T1, "results_release"), 1)
+        self.assertEqual(self.count(T2, "results_release"), 0)
+        self.untouched(T1, "update results set final_score = 15 where student_code = 'st1';")       # published: the teacher cannot change it silently
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score) values ('st3',1,'Art',50);")
+        self.assertEqual(self.count(ADMIN, "results"), 2)               # the administration sees all
+        self.ok(ADMIN, "delete from results_release where class_id = 'c1';")                          # taken back
+        self.assertEqual(self.count(P1, "results"), 0)
+        self.ok(T1, "update results set final_score = 15 where student_code = 'st1';")              # and the teacher can correct again
+        self.assertEqual(self.count(ADMIN, "results", "final_score = 15"), 1)
+
+    def test_13_school_settings_are_read_by_everyone_and_written_by_the_administration(self):
+        self.ok(ADMIN, """insert into school_settings (key, value) values ('grade_scale', '[{"min": 50, "ar": "ناجح", "en": "Pass"}]');""")
+        self.assertEqual(self.count(P1, "school_settings"), 1)
+        self.assertEqual(self.count(T1, "school_settings"), 1)
+        self.no(T1, "insert into school_settings (key, value) values ('x', '1');")
+        self.untouched(P1, "update school_settings set value = '[]';")
+
 
 if __name__ == "__main__":
     unittest.main()

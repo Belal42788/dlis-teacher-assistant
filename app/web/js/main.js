@@ -54,6 +54,7 @@ const PAGES = [
   { id: "log", nav: "classes", load: () => import("./pages/log.js").then((m) => m.renderLog) },
   { id: "progress", nav: "classes", load: () => import("./pages/progress.js").then((m) => m.renderProgress) },
   { id: "grades", nav: "classes", load: () => import("./pages/grades.js").then((m) => m.renderGrades) },
+  { id: "results", nav: "classes", load: () => import("./pages/results.js").then((m) => m.renderResults) },
   { id: "behavior", nav: "classes", load: () => import("./pages/behavior.js").then((m) => m.renderBehavior) },
   { id: "seating", nav: "classes", load: () => import("./pages/seating.js").then((m) => m.renderSeating) },
   { id: "insights", nav: "classes", load: () => import("./pages/insights.js").then((m) => m.renderInsights) },
