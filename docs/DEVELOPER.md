@@ -51,9 +51,9 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 296 |
-| `GradesMixin` | `app/server/grades_service.py` | 296 |
-| `ResultsMixin` | `app/server/results_service.py` | 119 |
+| `InsightsMixin` | `app/server/grades_service.py` | 322 |
+| `GradesMixin` | `app/server/grades_service.py` | 322 |
+| `ResultsMixin` | `app/server/results_service.py` | 120 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
@@ -87,7 +87,7 @@ Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), 
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
-`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
+`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
 <!-- /AUTO:datafiles -->
 
 ## Keeping the code healthy
@@ -172,6 +172,8 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | PUT | `/api/grades` | `grades_put` |
 | POST | `/api/grades/import` | `grades_import` |
 | POST | `/api/grades/upload` | `grades_upload` |
+| GET | `/api/grades/parts` | `_parts` |
+| PUT | `/api/grades/parts` | `grade_parts_put` |
 | GET | `/api/results` | `results_get` |
 | PUT | `/api/results` | `results_put` |
 | POST | `/api/results/upload` | `results_upload` |

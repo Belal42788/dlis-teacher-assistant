@@ -254,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             ("PUT", r"/api/grades", lambda m, b: svc.grades_put(b)),
             ("POST", r"/api/grades/import", lambda m, b: svc.grades_import(b)),
             ("POST", r"/api/grades/upload", lambda m, b: svc.grades_upload(b)),
+            ("GET", r"/api/grades/parts", lambda m, b: {"parts": svc._parts()}),
+            ("PUT", r"/api/grades/parts", lambda m, b: svc.grade_parts_put(b)),
             ("GET", r"/api/results", lambda m, b: svc.results_get(q.get("room", ""), int(q.get("tri", 0)))),
             ("PUT", r"/api/results", lambda m, b: svc.results_put(b)),
             ("POST", r"/api/results/upload", lambda m, b: svc.results_upload(b)),

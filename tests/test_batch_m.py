@@ -97,3 +97,52 @@ class TestResultsService(AiCase):
             self.upload(fake)
         self.assertEqual(e.exception.code, "results_released")
         self.assertFalse(fake.calls)
+
+
+class TestGradeParts(AiCase):
+    def setUp(self):
+        super().setUp()
+        self.names = self.svc.get_students("g4-a")["names"]
+
+    def put(self, parts):
+        return self.svc.grade_parts_put({"parts": parts})["parts"]
+
+    def test_the_five_school_parts_are_there_by_default(self):
+        p = self.svc.grades_get("g4-a", 0, 1)["parts"]
+        self.assertEqual([(x["key"], x["max"], x["builtin"]) for x in p], [("behavior", 10, True), ("attendance", 10, True), ("classwork", 15, True), ("homework", 15, True), ("quiz", 20, True)])
+
+    def test_a_part_can_be_added_and_its_mark_changed_and_the_marks_are_kept(self):
+        p = self.put([{"key": "quiz", "max": "25"}, {"key": "", "label": " Monthly  exam ", "max": 30}])
+        self.assertEqual([x["max"] for x in p if x["key"] == "quiz"], [25])
+        extra = [x for x in p if not x["builtin"]]
+        self.assertEqual((extra[0]["label"], extra[0]["max"]), ("Monthly exam", 30))
+        key = extra[0]["key"]
+        self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 1, "rows": [{"name": self.names[0], "marks": {key: 28, "quiz": 24}}]})
+        self.assertEqual(self.svc.grades_get("g4-a", 0, 1)["students"][0]["marks"], {key: 28, "quiz": 24})
+        with self.assertRaises(AppError):                                      # 31 is over its 30
+            self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 1, "rows": [{"name": self.names[0], "marks": {key: 31}}]})
+        self.assertEqual([x["key"] for x in self.svc.grades_get("g4-a", 0, 1)["parts"]][-1], key)
+        again = self.put([{"key": x["key"], "max": x["max"], "label": x["label"]} for x in p])        # saving the same list keeps the same part (same key)
+        self.assertEqual([x["key"] for x in again], [x["key"] for x in p])
+
+    def test_a_part_cannot_be_made_smaller_than_a_mark_already_written(self):
+        self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 1, "rows": [{"name": self.names[0], "marks": {"quiz": 18}}]})
+        with self.assertRaises(AppError) as e:
+            self.put([{"key": "quiz", "max": 15}])
+        self.assertEqual(e.exception.code, "part_has_bigger_marks")
+        self.assertEqual([x["max"] for x in self.svc.grades_get("g4-a", 0, 1)["parts"] if x["key"] == "quiz"], [20])
+
+    def test_bad_parts_are_refused(self):
+        for bad in ([{"key": "", "label": "", "max": 10}], [{"key": "", "label": "Quiz", "max": 10}], [{"key": "", "label": "A", "max": 0}],
+                    [{"key": "", "label": "A", "max": 101}], [{"key": "", "label": "A", "max": "x"}], [{"key": "", "label": "A", "max": 5}, {"key": "", "label": "a", "max": 5}],
+                    [{"key": "", "label": f"P{i}", "max": 5} for i in range(7)], [{"key": "", "label": "Total", "max": 5}]):
+            with self.assertRaises(AppError, msg=str(bad)):
+                self.put(bad)
+
+    def test_the_final_result_counts_an_extra_part_with_its_own_mark(self):
+        key = next(x["key"] for x in self.put([{"key": "", "label": "Monthly exam", "max": 30}]) if not x["builtin"])
+        for week, marks in ((1, {"behavior": 10, key: 15}), (2, {"behavior": 10, key: 30})):
+            self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": week, "rows": [{"name": self.names[0], "marks": marks}]})
+        r = self.svc.results_get("g4-a", 0)
+        self.assertEqual([p["key"] for p in r["parts"]], ["behavior", key])
+        self.assertEqual(r["students"][0]["out85"], 69.06)     # (10 + 22.5) / (10 + 30) * 85, half up

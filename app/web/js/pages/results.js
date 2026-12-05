@@ -3,6 +3,7 @@ import { api, guarded } from "../api.js";
 import { t, getLang } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName } from "../labels.js";
+import { partLabel } from "../components/grade_parts_editor.js";
 
 const memo = { room: "", tri: null };
 const show = (v) => (v === null || v === undefined ? "—" : String(v));
@@ -63,7 +64,7 @@ export async function renderResults(root) {
       h("p", { class: "muted small" }, t("rs_how", { n: r.weeks, a: r.out_of, b: r.final_of })),
       !parts.length ? h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("rs_no_marks"))) : null,
       h("div", { class: "tbl" }, h("table", { class: "tasks-table gr-table" },
-        h("thead", {}, h("tr", {}, h("th", {}, t("students")), parts.map((p) => h("th", {}, t(`gs_part_${p.key}`))), h("th", {}, t("rs_out", { a: r.out_of })), h("th", {}, t("rs_final_of", { b: r.final_of })), h("th", {}, t("rs_total")), h("th", {}, t("rs_label")))),
+        h("thead", {}, h("tr", {}, h("th", {}, t("students")), parts.map((p) => h("th", {}, partLabel(p))), h("th", {}, t("rs_out", { a: r.out_of })), h("th", {}, t("rs_final_of", { b: r.final_of })), h("th", {}, t("rs_total")), h("th", {}, t("rs_label")))),
         h("tbody", {}, rows))),
       h("div", { class: "row", style: { marginTop: ".6rem" } }, status),
       r.role === "teacher" || r.role === "admin"

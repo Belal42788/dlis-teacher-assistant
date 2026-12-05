@@ -7,7 +7,6 @@ from __future__ import annotations
 import urllib.parse
 from datetime import date
 
-from ..core import documents as D
 from ..core import results as R
 from ..core.errors import AppError
 from .grades_service import pick_person
@@ -58,9 +57,11 @@ class ResultsMixin:
         finals = mine.get("finals", {})
         weeks = self._trimester_weeks(room_id, tri)
         scale = self._grade_scale()
-        rows = R.compute(weeks, names, finals, D.GRADE_TOTALS, scale)
-        live = R.active_parts(weeks, names, D.GRADE_TOTALS)
-        return {"room_id": room_id, "trimester": tri, "weeks": len(weeks), "parts": [{"key": k, "max": m} for k, m in live.items()],
+        all_parts = self._parts()
+        maxes = {p["key"]: p["max"] for p in all_parts}
+        rows = R.compute(weeks, names, finals, maxes, scale)
+        live = R.active_parts(weeks, names, maxes)
+        return {"room_id": room_id, "trimester": tri, "weeks": len(weeks), "parts": [p for p in all_parts if p["key"] in live],
                 "out_of": R.AVG_OUT_OF, "final_of": R.FINAL_OUT_OF, "scale": scale, "students": rows,
                 "uploaded": mine.get("uploaded", ""), "subject": self._need_store().load_settings().subject, "role": self._cloud_cfg()["role"]}
 

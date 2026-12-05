@@ -3,6 +3,7 @@ import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
+import { partLabel, openPartsEditor } from "../components/grade_parts_editor.js";
 
 const memo = { room: "", tri: null, week: null, fullParts: { behavior: true, attendance: true, classwork: true, homework: true, quiz: false } };
 
@@ -31,7 +32,7 @@ export async function renderGrades(root) {
   }
   roomSel.value = memo.room; triSel.value = memo.tri; drawWeeks();
 
-  const plabel = (p) => t(`gs_part_${p.key}`);   // e.g. "Behavior (10)" / "السلوك (10)"
+  const plabel = partLabel;   // e.g. "Behavior (10)" / "السلوك (10)": the number is the part's own mark
   const box = h("div", {}), status = h("span", { class: "muted small" });
   let data = null, inputs = [];
 
@@ -132,7 +133,8 @@ export async function renderGrades(root) {
     if (r && mine === loadSeq) { data = r; status.textContent = ""; draw(); }
   }
   root.replaceChildren(h("div", { class: "page" }, tabs,
-    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("gr_title")), h("p", {}, t("gr_lead")))),
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("gr_title")), h("p", {}, t("gr_lead"))),
+      h("button", { class: "btn", onClick: async () => { await save(); openPartsEditor(() => load()); } }, icon("edit"), t("gp_open"))),
     h("div", { class: "panel sticky-pick" }, h("div", { class: "pick-row" }, h("label", {}, h("span", { class: "label" }, t("d_class")), roomSel),
       h("label", {}, h("span", { class: "label" }, t("d_trimester")), triSel), h("label", {}, h("span", { class: "label" }, t("d_week")), weekSel))),
     box));

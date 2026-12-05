@@ -1,6 +1,6 @@
 """Weekly marks: typed on screen (or taken from an LMS file), kept on this computer, and sent to the parents' portal on request.
 
-One sheet = one class, one trimester, one week. The five parts follow the school's grading sheet (see documents.GRADE_TOTALS).
+One sheet = one class, one trimester, one week. The five parts follow the school's grading sheet (see documents.GRADE_TOTALS); their marks can be changed and the teacher can add more (core/gradeparts.py).
 Absent students have no marks (their rows stay empty and are removed from the portal)."""
 from __future__ import annotations
 
@@ -11,12 +11,9 @@ import re
 import urllib.parse
 from datetime import date
 
-from ..core import documents as D
+from ..core import gradeparts as GP
 from ..core.errors import AppError
 from ..core.upload_check import check_document
-
-PARTS = [("behavior", "Behavior"), ("attendance", "Attendance"), ("classwork", "Classwork"), ("homework", "Homework"), ("quiz", "Quiz")]
-
 
 def norm_name(s: str) -> str:
     s = re.sub(r"[ً-ٰٟـ]", "", str(s or "").lower())
@@ -92,6 +89,32 @@ class GradesMixin:
     def _grades(self) -> dict:
         return self._need_store().read_json(self._grades_path(), {}, check=lambda x: isinstance(x, dict) or (_ for _ in ()).throw(ValueError("bad"))) or {}
 
+    def _parts_path(self):
+        return self._need_store().root / "grade_parts.json"
+
+    def _parts(self) -> list[dict]:
+        """The parts of the weekly sheet: the school's five plus the teacher's own, with their marks."""
+        raw = self._need_store().read_json(self._parts_path(), None, check=lambda x: isinstance(x, list) or (_ for _ in ()).throw(ValueError("bad")))
+        try:
+            return GP.clean_parts(raw) if raw else GP.default_parts()
+        except AppError:
+            return GP.default_parts()          # a damaged file never stops the sheet from opening
+
+    def grade_parts_put(self, b: dict) -> dict:
+        """Saves the parts typed in the settings box. A mark already written must still fit: a part cannot be made smaller than the biggest mark in it."""
+        new = GP.clean_parts(b.get("parts"))
+        biggest: dict[str, float] = {}
+        for sheet in self._grades().values():
+            for marks in (sheet.get("marks") or {}).values():
+                for k, v in marks.items():
+                    if k != "lms":
+                        biggest[k] = max(biggest.get(k, 0), v)
+        for p in new:
+            if biggest.get(p["key"], 0) > p["max"]:
+                raise AppError("part_has_bigger_marks", f"{p['label']}: a mark of {biggest[p['key']]} is already written, so this part cannot be less than that.", status=409)
+        self._need_store().write_json(self._parts_path(), new)
+        return {"parts": new}
+
     @staticmethod
     def _gkey(room, tri, week) -> str:
         return f"{room}|{int(tri)}|{int(week)}"
@@ -102,7 +125,7 @@ class GradesMixin:
         cur = self._grades().get(self._gkey(room_id, tri, week), {})
         marks, absent = cur.get("marks", {}), set(cur.get("absent", []))
         return {"room_id": room_id, "trimester": tri, "week": week,
-                "parts": [{"key": k, "label": lab, "max": D.GRADE_TOTALS[k]} for k, lab in PARTS],
+                "parts": self._parts(),
                 "students": [{"name": n, "absent": n in absent, "marks": marks.get(n, {})} for n in names],
                 "lms_max": cur.get("lms_max") or 0, "uploaded": cur.get("uploaded", ""),
                 "role": self._cloud_cfg()["role"]}
@@ -113,6 +136,7 @@ class GradesMixin:
         valid = set(self.get_students(room)["names"])
         lms_max = _num(b.get("lms_max")) or 0
         marks, absent = {}, []
+        parts = self._parts()
         for r in b.get("rows") or []:
             name = str(r.get("name", ""))
             if name not in valid:
@@ -120,12 +144,13 @@ class GradesMixin:
             if r.get("absent"):
                 absent.append(name); continue
             keep = {}
-            for k, _l in PARTS:
+            for p in parts:
+                k = p["key"]
                 v = _num((r.get("marks") or {}).get(k))
                 if v is None:
                     continue
-                if v < 0 or v > D.GRADE_TOTALS[k]:
-                    raise AppError("grade_out_of_range", f"{name}: {k} must be between 0 and {D.GRADE_TOTALS[k]}.", status=400)
+                if v < 0 or v > p["max"]:
+                    raise AppError("grade_out_of_range", f"{name}: {p['label']} must be between 0 and {p['max']}.", status=400)
                 keep[k] = v
             v = _num((r.get("marks") or {}).get("lms"))
             if v is not None:
@@ -221,9 +246,9 @@ class GradesMixin:
                 missing.append(s["name"]); continue
             if s["absent"] or not s["marks"]:
                 gone.append(code); continue
-            for k, label in PARTS:
-                if k in s["marks"]:
-                    rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": label, "score": s["marks"][k], "max_score": D.GRADE_TOTALS[k]})
+            for p in sheet["parts"]:
+                if p["key"] in s["marks"]:
+                    rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": p["label"], "score": s["marks"][p["key"]], "max_score": p["max"]})
             if "lms" in s["marks"]:
                 rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": "Total", "score": s["marks"]["lms"], "max_score": sheet["lms_max"] or None})
             kept.setdefault(tuple(sorted(r["item"] for r in rows if r["student_code"] == code)), []).append(code)
@@ -248,10 +273,10 @@ class GradesMixin:
 ATTENTION_PCT, ATTENTION_ABSENT = 60, 2
 
 
-def _pct(marks: dict, lms_max) -> float | None:
+def _pct(marks: dict, lms_max, maxes: dict) -> float | None:
     """A student's week as a percentage of the parts that were marked (or of the LMS grade when only that exists)."""
-    got = sum(marks[k] for k in D.GRADE_TOTALS if k in marks)
-    out = sum(D.GRADE_TOTALS[k] for k in D.GRADE_TOTALS if k in marks)
+    got = sum(marks[k] for k in maxes if k in marks)
+    out = sum(maxes[k] for k in maxes if k in marks)
     if out:
         return got / out * 100
     if "lms" in marks and lms_max:
@@ -264,6 +289,7 @@ class InsightsMixin:
         room = self._room(room_id)
         names = self.get_students(room_id)["names"]
         sheets = {int(k.split("|")[2]): v for k, v in self._grades().items() if k.startswith(f"{room_id}|{int(tri)}|")}
+        maxes = {x["key"]: x["max"] for x in self._parts()}
         weeks, per = [], {n: {"pcts": [], "absent": 0, "last": None} for n in names}
         for w in sorted(sheets):
             sh = sheets[w]
@@ -272,7 +298,7 @@ class InsightsMixin:
                 if n in sh.get("absent", []):
                     per[n]["absent"] += 1
                     continue
-                p = _pct(sh.get("marks", {}).get(n, {}), sh.get("lms_max"))
+                p = _pct(sh.get("marks", {}).get(n, {}), sh.get("lms_max"), maxes)
                 if p is not None:
                     pcts.append(p); per[n]["pcts"].append(p); per[n]["last"] = round(p)
             weeks.append({"week": w, "avg": round(sum(pcts) / len(pcts)) if pcts else None, "marked": len(pcts), "absent": len(sh.get("absent", []))})
