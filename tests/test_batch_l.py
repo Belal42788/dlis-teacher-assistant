@@ -9,13 +9,17 @@ AID = "11111111-1111-1111-1111-111111111111"
 
 
 class Fake:
-    def __init__(self, rows=None, old_server=False):
-        self.rows, self.calls, self.old_server = rows or [], [], old_server
+    def __init__(self, rows=None, old_server=False, broken=False):
+        self.rows, self.calls, self.old_server, self.broken = rows or [], [], old_server, broken
 
     def select(self, table, q):
         self.calls.append(("select", q))
         if self.old_server and "title_en" in q.split("&")[0]:
-            raise AppError("cloud_error", "column does not exist", status=400)
+            # exactly what app/core/cloud.py raises when the server has an older schema.sql: PostgREST answers 400 with Postgres' 42703
+            raise AppError("cloud_error", "The server said no (400). column announcements.title_en does not exist", status=502, http=400, server_code="42703")
+        if self.broken and "title_en" in q.split("&")[0]:
+            # the server is up and the Arabic columns are fine; only the question that asks for the English columns is answered with a 500
+            raise AppError("cloud_error", "The server said no (500). internal server error", status=502, http=500, server_code="")
         return [dict(r) for r in self.rows]
 
     def insert(self, table, row): self.calls.append(("insert", row))
@@ -78,3 +82,19 @@ class TestAnnouncementsBatchL(AiCase):
         self.assertTrue(it["image_url"].endswith("/announce/ar.jpg")); self.assertEqual((it["image_url_en"], it["title_en"]), ("", ""))
         old = self.run_with(Fake([row], old_server=True), lambda: self.svc.list_announcements())
         self.assertTrue(old["connected"]); self.assertEqual(old["items"][0]["title"], "ع")
+
+    def test_a_broken_server_is_not_mistaken_for_an_old_one(self):
+        """A 500 must reach the teacher as a problem. Before this, every failure fell back to the Arabic-only question, which
+        succeeded on a server that was otherwise fine: the English side of the news simply vanished and nobody was told."""
+        f = Fake(broken=True)
+        out = self.run_with(f, lambda: self.svc.list_announcements())
+        self.assertEqual((out["connected"], out["items"], out["problem"]), (False, [], "cloud_error"))
+        self.assertEqual(len([c for c in f.calls if c[0] == "select"]), 1)        # it did not quietly ask again without the English columns
+
+    def test_an_english_announcement_reaches_the_list_and_the_page(self):
+        row = {"id": AID, "title": "رحلة", "title_en": "School trip", "body": "أحضر طعامًا", "body_en": "Bring food", "audience": "all",
+               "starts_on": "2026-11-28", "ends_on": "", "created_at": "2026-11-28T07:00:00Z", "image_path": "ar.jpg", "image_path_en": "en.jpg"}
+        out = self.run_with(Fake([row]), lambda: self.svc.list_announcements())
+        it = out["items"][0]
+        self.assertEqual((it["title"], it["title_en"], it["body_en"]), ("رحلة", "School trip", "Bring food"))
+        self.assertTrue(it["image_url_en"].endswith("/announce/en.jpg"))

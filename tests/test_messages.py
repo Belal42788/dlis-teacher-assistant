@@ -1,5 +1,6 @@
 """The teacher's side of the conversations with the families, against a fake school server that keeps its rows in memory."""
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -78,6 +79,8 @@ class TestMessages(unittest.TestCase):
         for name in ("POLL_FAST", "POLL_SLOW"):
             p = mock.patch(f"app.server.msg_hub.{name}", 3600); p.start(); self.addCleanup(p.stop)
         self.srv = HTTPServer(("127.0.0.1", 0), Fake); threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.home = tempfile.TemporaryDirectory(); self._old_home = os.environ.get("DLIS_APP_HOME")      # the saved sign-in is one file per computer: never the real one
+        os.environ["DLIS_APP_HOME"] = self.home.name
         self.tmp = tempfile.TemporaryDirectory(); self.svc = Service(); self.svc.store = DataStore(self.tmp.name)
         ROLE["v"] = "teacher"; self.svc.put_cloud({"url": f"http://127.0.0.1:{self.srv.server_port}", "key": "ANON"}); self.svc.cloud_login({"email": "t@x.com", "password": "pw"})
 
@@ -87,10 +90,15 @@ class TestMessages(unittest.TestCase):
             hub.worker.join(5)                    # the hub may be saving its copy to the folder this moment: wait for it before the folder is removed
         self.srv.shutdown(); self.srv.server_close()
         shutil.rmtree(self.tmp.name, ignore_errors=True)
-        try:
-            self.tmp.cleanup()
-        except OSError:
-            pass
+        for d in (self.tmp, self.home):
+            try:
+                d.cleanup()
+            except OSError:
+                pass
+        if self._old_home is None:
+            os.environ.pop("DLIS_APP_HOME", None)
+        else:
+            os.environ["DLIS_APP_HOME"] = self._old_home
 
     def test_inbox_unread_and_reading(self):
         d = self.svc.msg_threads()

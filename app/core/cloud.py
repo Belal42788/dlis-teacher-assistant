@@ -56,11 +56,12 @@ class Cloud:
             with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:
-            msg = why = ""
+            msg = why = code = ""
             try:
                 j = json.loads(e.read() or b"{}")
                 msg = str(j.get("msg") or j.get("message") or j.get("error_description") or j.get("error") or "")
                 why = str(j.get("error_code") or "")
+                code = str(j.get("code") or "")      # PostgREST/Postgres put theirs here ("42703": no such column); the caller needs it to tell an old server from a broken one
             except Exception:
                 pass
             if "/auth/" in path:      # tell the three common sign-in failures apart: they need three different fixes
@@ -71,7 +72,7 @@ class Cloud:
                     raise AppError("cloud_rate_limited", "The server sent too many emails or sign-in tries. Wait a while, then try again.", status=429) from None
                 if e.code in (400, 401, 403):
                     raise AppError("cloud_bad_login", "The email or password is not right.", status=401) from None
-            raise AppError("cloud_error", f"The server said no ({e.code}). {msg}".strip(), status=502) from None
+            raise AppError("cloud_error", f"The server said no ({e.code}). {msg}".strip(), status=502, http=e.code, server_code=code or why) from None
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):    # HTTPException: the answer was cut off half way (IncompleteRead, RemoteDisconnected)
             raise AppError("cloud_offline", "Could not reach the server. Check the internet and the server address.", status=502) from None
         try:

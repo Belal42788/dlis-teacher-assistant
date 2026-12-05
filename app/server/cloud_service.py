@@ -3,6 +3,7 @@ the password is never saved, only the refresh token."""
 from __future__ import annotations
 
 import base64
+import contextlib
 import io
 import json
 import os
@@ -54,6 +55,56 @@ def _session_read() -> dict:
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def _lock_file(fh) -> None:
+    """Hold the sign-in file for the moment it takes to read and rewrite it (Windows and Linux/macOS have different calls)."""
+    if os.name == "nt":
+        import msvcrt
+        for _ in range(400):                      # up to ~4 s: the other program holds it for a few milliseconds
+            try:
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                time.sleep(0.01)
+        raise OSError("session.lock is held by another program")
+    import fcntl
+    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+
+
+def _unlock_file(fh) -> None:
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def _session_lock():
+    """One program writes the sign-in file at a time. Every copy of the program on this computer (the app left open, a
+    second data folder, a test run) rewrites the WHOLE file from what it read: without this lock the last writer silently
+    drops the other one's entry, and that program is then signed out ("sign in to the school server first")."""
+    fh = None
+    try:
+        fh = open(_session_file().with_name("session.lock"), "a+b")
+        _lock_file(fh)
+    except OSError:
+        fh = None                                 # no lock file (read-only folder, file held by a scanner): carry on as before - one program is the normal case
+    try:
+        yield
+    finally:
+        if fh is not None:
+            try:
+                _unlock_file(fh)
+            finally:
+                fh.close()
 
 
 def _session_write(d: dict) -> bool:
@@ -112,7 +163,7 @@ class CloudMixin:
 
     def _cloud_save(self, cfg: dict) -> None:
         """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
-        with _CLOUD_LOCK:
+        with _CLOUD_LOCK, _session_lock():      # the file belongs to the whole computer: read it again under the lock, or the other program's sign-in is dropped
             cfg = dict(cfg)
             refresh = str(cfg.pop("refresh", "") or "")
             key = str(self._need_store().root)
@@ -332,9 +383,17 @@ class CloudMixin:
         try:
             return c.select("announcements", f"select={self._ANN_OLD},title_en,body_en,image_path_en{order}")
         except AppError as e:
-            if e.code in ("cloud_offline", "cloud_signed_out", "cloud_bad_login", "cloud_session_expired"):
-                raise
+            if not self._server_has_no_english(e):
+                raise                                                                # a broken server must reach the teacher, not look like "this school has no English"
             return c.select("announcements", f"select={self._ANN_OLD}{order}")       # the server has not been updated yet (schema.sql): the Arabic side only
+
+    @staticmethod
+    def _server_has_no_english(e: AppError) -> bool:
+        """True only when the server answered "there is no such column" about title_en: an older schema.sql, which is a real state we must live with.
+        A 500, a timeout, a refused sign-in or a permission error is NOT that: those must be shown, or the teacher quietly loses the English side of the news."""
+        d = e.details or {}
+        text = f"{d.get('server_code', '')} {e.message}".lower()
+        return d.get("http") == 400 and "title_en" in text and any(k in text for k in ("42703", "does not exist", "could not find", "pgrst204"))
 
     def list_announcements(self) -> dict:
         cfg = self._cloud_cfg()

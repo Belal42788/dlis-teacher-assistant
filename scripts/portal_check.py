@@ -18,7 +18,8 @@ DB = {
         {"id": "p3", "kind": "quiz", "title": "Quiz 3", "url": "", "file_path": "t1/q3.pdf", "created_at": "2026-10-20T08:00:00Z", "note": "", "trimester": 0, "week": 6, "body": ""},
         {"id": "p4", "kind": "other", "title": "Term books list", "url": "https://x.org/books", "file_path": "", "created_at": "2026-09-01T08:00:00Z", "note": "", "trimester": None, "week": None, "body": ""}],
     "week_plans": [{"trimester": 0, "week": 8, "subject": "ICT", "homework": ["Page 12", "Exercise 4"], "material": [{"title": "Site", "url": "https://x.org"}], "quiz_alerts": ["Quiz on Sunday"]}],
-    "announcements": [{"title": "School trip", "body": "Bring food", "starts_on": "2026-11-28", "image_path": "", "created_at": "2026-11-28T07:00:00Z"}],
+    "announcements": [{"title": "School trip", "body": "Bring food", "title_en": "School trip", "body_en": "Bring food", "starts_on": "2026-11-28", "image_path": "", "image_path_en": "", "created_at": "2026-11-28T07:00:00Z"},
+                      {"title": "يوم الرياضة", "body": "الخميس", "title_en": "Sports day", "body_en": "On Thursday", "starts_on": "2026-11-20", "image_path": "", "image_path_en": "", "created_at": "2026-11-20T07:00:00Z"}],
     "teacher_classes": [{"teacher_id": TEACHER, "subject": "ICT", "teacher_name": "Mr Ahmed"}, {"teacher_id": "u-t2", "subject": "Math", "teacher_name": "Ms Mona"}],
     "class_timetable": [{"day": d, "period": pe, "subject": sb, "teacher": tc, "start_time": a, "end_time": e} for d, pe, sb, tc, a, e in (
         ("Sunday", "1", "Math", "Mr Ahmed", "08:15", "08:55"), ("Sunday", "2", "English", "", "08:55", "09:35"),
