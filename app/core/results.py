@@ -84,3 +84,19 @@ def compute(weeks: list[dict], names: list[str], finals: dict, parts: dict[str, 
         total = round_half_up(out85 + fin) if out85 is not None and fin is not None else None
         rows.append({"name": n, "parts": avgs, "out85": out85, "final": fin, "total": total, "label": label_for(total, scale)})
     return rows
+
+
+def subject_key(name) -> str:
+    """The same course written two ways (case, spaces, Arabic marks, the Arabic or the English name of a known subject) is one course."""
+    import unicodedata
+
+    from .presets import COMMON_SUBJECTS
+    def plain(x):
+        x = unicodedata.normalize("NFKC", str(x or ""))
+        x = "".join(ch for ch in x if unicodedata.category(ch) != "Mn" and ch != "\u0640")
+        return "".join(x.split()).casefold()
+    k = plain(name)
+    for en, ar in COMMON_SUBJECTS:
+        if k in (plain(en), plain(ar)):
+            return plain(en)
+    return k

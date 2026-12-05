@@ -246,20 +246,24 @@ class GradesMixin:
                 missing.append(s["name"]); continue
             if s["absent"] or not s["marks"]:
                 gone.append(code); continue
+            mine = []
             for p in sheet["parts"]:
                 if p["key"] in s["marks"]:
-                    rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": p["label"], "score": s["marks"][p["key"]], "max_score": p["max"]})
+                    mine.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": p["label"], "score": s["marks"][p["key"]], "max_score": p["max"]})
             if "lms" in s["marks"]:
-                rows.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": "Total", "score": s["marks"]["lms"], "max_score": sheet["lms_max"] or None})
-            kept.setdefault(tuple(sorted(r["item"] for r in rows if r["student_code"] == code)), []).append(code)
-        for code in gone:        # an absent student shows nothing for that week
-            c.delete("grades", f"student_code=eq.{code}&trimester=eq.{tri}&week=eq.{week}&subject=eq.{urllib.parse.quote(subject, safe='')}")
-        if rows:
-            c.upsert("grades", rows, "student_code,trimester,week,subject,item")
+                mine.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": "Total", "score": s["marks"]["lms"], "max_score": sheet["lms_max"] or None})
+            if not mine:                                          # the only marks left belong to a part that was deleted: nothing to show, and an empty "item not in ()" filter would be refused by the server
+                gone.append(code); continue
+            rows += mine
+            kept.setdefault(tuple(sorted(r["item"] for r in mine)), []).append(code)
         q = urllib.parse.quote
+        if rows:                                                  # first what is added (it can be sent again safely), then what must disappear
+            c.upsert("grades", rows, "student_code,trimester,week,subject,item")
+        for code in gone:        # an absent student shows nothing for that week
+            c.delete("grades", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}")
         for items, codes in kept.items():       # a mark the teacher cleared must disappear from the portal too: students with the same items share one delete
             have = q(",".join('"' + i + '"' for i in items), safe='(),"')
-            who = ",".join(codes)
+            who = ",".join(q(x, safe="") for x in codes)
             c.delete("grades", f"student_code=in.({who})&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}&item=not.in.({have})")
         data = self._grades()
         key = self._gkey(room, tri, week)

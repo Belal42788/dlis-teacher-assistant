@@ -51,10 +51,10 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 322 |
-| `GradesMixin` | `app/server/grades_service.py` | 322 |
-| `ResultsMixin` | `app/server/results_service.py` | 120 |
-| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 96 |
+| `InsightsMixin` | `app/server/grades_service.py` | 326 |
+| `GradesMixin` | `app/server/grades_service.py` | 326 |
+| `ResultsMixin` | `app/server/results_service.py` | 186 |
+| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 108 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
@@ -179,6 +179,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/results` | `results_get` |
 | PUT | `/api/results` | `results_put` |
 | POST | `/api/results/upload` | `results_upload` |
+| POST | `/api/results/remove` | `results_remove` |
 | GET | `/api/links` | `links_get` |
 | POST | `/api/links/add` | `link_add` |
 | POST | `/api/links/remove` | `link_remove` |

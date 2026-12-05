@@ -1,4 +1,4 @@
-import { h, icon, toast } from "../dom.js";
+import { h, icon, toast, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t, getLang } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
@@ -74,8 +74,17 @@ export async function renderResults(root) {
             if (!(await save())) { toast(t("gr_fix_first"), "error"); return; }
             const o = await api.post("/api/results/upload", { room_id: memo.room, trimester: memo.tri });
             toast(t("rs_sent", { n: o.sent }));
-            if (o.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: o.missing.length }), ": ", o.missing.slice(0, 8).join("، "))));
-            if (o.ambiguous.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: o.ambiguous.length }), ": ", o.ambiguous.slice(0, 8).join("، "))));
+            const note = (...kids) => { const b = h("div", { class: "banner warn" }, icon("warn"), h("div", {}, ...kids)); box.prepend(b); return b; };
+            const removeBtn = (label, ask, body, banner) => h("button", { class: "btn small", style: { marginInlineStart: ".5rem" }, onClick: () => guarded(async () => {
+              if (!(await confirmBox(ask, { danger: true }))) return;
+              await api.post("/api/results/remove", { room_id: memo.room, trimester: memo.tri, ...body }); toast(t("rs_removed")); banner().remove();
+            }) }, label);
+            if (o.missing.length) note(t("gr_missing", { n: o.missing.length }), ": ", o.missing.slice(0, 8).join("، "));
+            if (o.ambiguous.length) note(t("gr_ambiguous", { n: o.ambiguous.length }), ": ", o.ambiguous.slice(0, 8).join("، "));
+            if (o.no_average.length) note(t("rs_no_average", { n: o.no_average.length }), ": ", o.no_average.slice(0, 8).join("، "));
+            for (const old of o.also_sent_as) { let b; b = note(t("rs_also_sent", { list: old, subject: o.subject }), removeBtn(t("rs_remove_old"), t("rs_remove_old_confirm", { subject: old }), { subject: old }, () => b)); }
+            if (o.orphans.length) { let b; b = note(t("rs_orphans", { n: o.orphans.length }), ": ", o.orphans.slice(0, 8).map((x) => x.name).join("، "),
+              removeBtn(t("rs_orphans_remove"), t("rs_orphans_confirm"), { subject: o.subject, codes: o.orphans.map((x) => x.code) }, () => b)); }
             data.uploaded = new Date().toISOString().slice(0, 10);
           }) }, icon("send"), t("rs_upload")),
           r.uploaded ? h("span", { class: "muted small", style: { marginInlineStart: ".6rem" } }, t("gr_uploaded_on", { d: r.uploaded })) : null)

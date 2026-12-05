@@ -37,7 +37,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -259,6 +259,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/results", lambda m, b: svc.results_get(q.get("room", ""), int(q.get("tri", 0)))),
             ("PUT", r"/api/results", lambda m, b: svc.results_put(b)),
             ("POST", r"/api/results/upload", lambda m, b: svc.results_upload(b)),
+            ("POST", r"/api/results/remove", lambda m, b: svc.results_remove(b)),
             ("GET", r"/api/links", lambda m, b: svc.links_get(q.get("class", ""))),
             ("POST", r"/api/links/add", lambda m, b: svc.link_add(b)),
             ("POST", r"/api/links/remove", lambda m, b: svc.link_remove(b)),

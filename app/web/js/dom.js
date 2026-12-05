@@ -132,7 +132,7 @@ export function confirmBox(message, { okLabel, danger = true } = {}) {
     const finish = (v) => { if (!done) { done = true; resolve(v); } };
     modal({
       title: t("are_you_sure"),
-      body: h("p", {}, message),
+      body: h("p", { style: { whiteSpace: "pre-line" } }, message),
       onClose: () => finish(false),
       actions: [
         { label: t("cancel"), onClick: () => finish(false) },

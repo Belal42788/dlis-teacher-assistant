@@ -36,13 +36,23 @@ export async function renderResultsAdmin(root) {
       h("div", { class: "panel" }, h("h3", {}, t("ra_status")),
         h("p", {}, t("ra_students", { n: d.students })),
         d.subjects.length ? h("div", { class: "tbl" }, h("table", { class: "tasks-table" },
-          h("thead", {}, h("tr", {}, h("th", {}, t("ra_subject")), h("th", {}, t("ra_got")), h("th", {}, t("ra_complete")))),
-          h("tbody", {}, d.subjects.map((s) => h("tr", {}, h("td", {}, s.subject), h("td", { dir: "ltr" }, `${s.students} / ${d.students}`), h("td", { dir: "ltr" }, `${s.complete} / ${d.students}`)))))) : h("p", { class: "muted" }, t("ra_no_subjects")),
+          h("thead", {}, h("tr", {}, h("th", {}, t("ra_subject")), h("th", {}, t("ra_got")), h("th", {}, t("ra_complete")), h("th", {}))),
+          h("tbody", {}, d.subjects.map((s) => h("tr", {}, h("td", {}, s.subject), h("td", { dir: "ltr" }, `${s.students} / ${d.students}`), h("td", { dir: "ltr" }, `${s.complete} / ${d.students}`),
+            h("td", {}, d.released ? null : h("button", { class: "btn small", "aria-label": `${t("ra_remove_subject")} ${s.subject}`, onClick: () => guarded(async () => {
+              if (!(await confirmBox(t("ra_remove_confirm", { subject: s.subject }), { danger: true }))) return;
+              await api.post("/api/results/remove", { room_id: memo.cls, trimester: memo.tri, subject: s.subject }); toast(t("ra_removed")); load();
+            }) }, icon("trash"), t("ra_remove_subject")))))))) : h("p", { class: "muted" }, t("ra_no_subjects")),
+        d.missing.length ? h("div", { class: "banner warn", style: { marginTop: ".6rem" } }, icon("warn"), h("div", {}, t("ra_missing", { list: d.missing.join("، ") }))) : null,
         h("div", { class: `banner ${d.released ? "ok" : "info"}`, style: { marginTop: ".8rem" } }, icon(d.released ? "check" : "info"), h("div", {}, d.released ? t("ra_published") : t("ra_hidden"))),
         h("div", { class: "row", style: { marginTop: ".6rem" } },
           d.released
             ? h("button", { class: "btn", onClick: () => guarded(async () => { if (await confirmBox(t("ra_unpublish_confirm"))) { box.dataset.stale = "1"; draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: false })); toast(t("ra_taken_back")); } }) }, icon("close"), t("ra_unpublish"))
-            : h("button", { class: "btn primary", disabled: !d.subjects.length, onClick: () => guarded(async () => { if (await confirmBox(t("ra_publish_confirm", { n: d.subjects.length }), { okLabel: t("ra_publish") })) { draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: true })); toast(t("ra_published_toast")); } }) }, icon("send"), t("ra_publish")),
+            : h("button", { class: "btn primary", disabled: !d.subjects.length, onClick: () => guarded(async () => {
+              const what = [d.missing.length ? t("ra_missing", { list: d.missing.join("، ") }) : "", ...d.short.map((x) => t("ra_short_one", x))].filter(Boolean).join("\n");
+              const incomplete = !!what;
+              if (!(await confirmBox(incomplete ? t("ra_incomplete_confirm", { what }) : t("ra_publish_confirm", { n: d.subjects.length }), incomplete ? { okLabel: t("ra_publish_anyway"), danger: true } : { okLabel: t("ra_publish") }))) return;
+              draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: true, confirm_incomplete: incomplete })); toast(t("ra_published_toast"));
+            }) }, icon("send"), t("ra_publish")),
           h("button", { class: "btn", disabled: !d.subjects.length, onClick: () => guarded(async () => {
             const r = await api.post("/api/results/certificates", { class_id: memo.cls, trimester: memo.tri, lang: getLang() });
             await api.post("/api/open", { path: r.path });

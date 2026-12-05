@@ -42,7 +42,16 @@ class ResultsAdminMixin:
             s["students"] += 1
             s["complete"] += 1 if r.get("avg_score") is not None and r.get("final_score") is not None else 0
         rel = c.select("results_release", f"select=released_at&class_id=eq.{q(class_id, safe='')}&trimester=eq.{tri}")
-        return {"class_id": class_id, "trimester": tri, "students": len(codes), "subjects": sorted(subjects.values(), key=lambda s: s["subject"]),
+        want: dict[str, str] = {}                  # the subjects this class has in its timetable: each must have sent before the families see anything
+        for r in c.select("class_timetable", f"select=subject&class_id=eq.{q(class_id, safe='')}&limit=500"):
+            name = " ".join(str(r.get("subject", "")).split())
+            if name:
+                want.setdefault(R.subject_key(name), name)
+        have = {R.subject_key(s) for s in subjects}
+        listed = sorted(subjects.values(), key=lambda s: s["subject"])
+        return {"class_id": class_id, "trimester": tri, "students": len(codes), "subjects": listed,
+                "expected": sorted(want.values()), "missing": sorted(v for k, v in want.items() if k not in have),
+                "short": [{"subject": s["subject"], "students": s["students"], "complete": s["complete"], "of": len(codes)} for s in listed if s["complete"] < len(codes)],
                 "released": bool(rel), "released_at": (rel[0]["released_at"] if rel else ""), "scale": self._grade_scale()}
 
     def results_release(self, b: dict) -> dict:
@@ -53,8 +62,11 @@ class ResultsAdminMixin:
             raise AppError("bad_value", "Choose a class.", status=400)
         c = self._cloud_client()
         if b.get("release"):
-            if not self.results_admin_overview(class_id, tri)["subjects"]:
+            ov = self.results_admin_overview(class_id, tri)
+            if not ov["subjects"]:
                 raise AppError("results_none", "No teacher has sent results for this class yet.", status=409)
+            if (ov["missing"] or ov["short"]) and not b.get("confirm_incomplete"):
+                raise AppError("results_incomplete", "Some subjects or students are not complete yet. Check, then publish again to confirm.", status=409, missing=ov["missing"], short=ov["short"])
             c.upsert("results_release", [{"class_id": class_id, "trimester": tri}], "class_id,trimester")
         else:
             c.delete("results_release", f"class_id=eq.{urllib.parse.quote(class_id, safe='')}&trimester=eq.{tri}")

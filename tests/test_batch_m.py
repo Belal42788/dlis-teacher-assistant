@@ -52,7 +52,7 @@ class Fake:
     def select(self, table, q):
         if table == "results_release":
             return [{"class_id": "g4-a"}] if self.released else []
-        if table == "school_settings":
+        if table in ("school_settings", "class_timetable", "results"):
             return []
         return [{"code": "s1", "display_name": "Sara Ali Hassan"}, {"code": "s2", "display_name": "Omar Samy"}]
 
@@ -200,7 +200,7 @@ class TestResultsAdmin(AiCase):
 
     def test_publishing_and_taking_back(self):
         f = AdminFake()
-        o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True}))
+        o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True, "confirm_incomplete": True}))     # s2's ICT is not complete: the administration confirms
         self.assertTrue(o["released"])
         self.assertEqual(next(c for c in f.calls if c[0] == "upsert")[2], [{"class_id": "g4-a", "trimester": 0}])
         o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": False}))

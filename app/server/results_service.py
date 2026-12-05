@@ -80,6 +80,27 @@ class ResultsMixin:
         self._need_store().write_json(self._results_path(), data)
         return self.results_get(room, tri)
 
+    @staticmethod
+    def _server_subject(c, room: str, typed: str) -> str:
+        """The course is stored by its name. A teacher who types it slightly differently (case, spaces, the Arabic name) must land on the SAME course
+        the administration wrote in the class timetable, or the family sees it twice."""
+        typed = " ".join(str(typed or "").split())
+        try:
+            rows = c.select("class_timetable", f"select=subject&class_id=eq.{urllib.parse.quote(room, safe='')}&limit=500")
+        except AppError:
+            return typed                                  # an older server without that table: keep what was typed
+        want = R.subject_key(typed)
+        for r in rows:
+            name = " ".join(str(r.get("subject", "")).split())
+            if name and R.subject_key(name) == want:
+                return name
+        return typed
+
+    @staticmethod
+    def _chunks(codes: list, n: int = 50):
+        for i in range(0, len(codes), n):
+            yield ",".join(urllib.parse.quote(x, safe="") for x in codes[i:i + n])
+
     def results_upload(self, b: dict) -> dict:
         """Sends this class's results (for the teacher's own subject) to the school server. Students are found by name, like the weekly marks."""
         cfg = self._cloud_cfg()
@@ -88,8 +109,8 @@ class ResultsMixin:
         room, tri = str(b.get("room_id", "")), int(b.get("trimester", 0))
         self._room(room)
         res = self.results_get(room, tri)
-        subject = res["subject"] or "Subject"
         c = self._cloud_client()
+        subject = self._server_subject(c, room, res["subject"] or "Subject")
         if c.select("results_release", f"select=class_id&class_id=eq.{urllib.parse.quote(room, safe='')}&trimester=eq.{tri}"):
             raise AppError("results_released", "These results are already published to the families. Ask the administration to take them back before changing.", status=409)
         theirs = c.select("students", f"select=code,display_name&class_id=eq.{urllib.parse.quote(room, safe='')}")
@@ -97,7 +118,7 @@ class ResultsMixin:
             raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous = [], [], [], []
+        rows, gone, missing, ambiguous, no_average = [], [], [], [], []
         for i, s in enumerate(res["students"]):
             code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
             if many:
@@ -106,15 +127,60 @@ class ResultsMixin:
                 missing.append(s["name"]); continue
             if s["out85"] is None and s["final"] is None:
                 gone.append(code); continue
+            if s["out85"] is None:
+                no_average.append(s["name"])             # a final mark but no weekly marks at all: the total can never be worked out, say so
             rows.append({"student_code": code, "trimester": tri, "subject": subject, "avg_score": s["out85"], "final_score": s["final"]})
+        # what THIS account already sent for the class and term: a copy under another name, and students who are no longer in the list
+        uid = c.uid() if hasattr(c, "uid") else ""
+        mine = []
+        if uid:
+            for part in self._chunks([x["code"] for x in theirs]):
+                mine += c.select("results", f"select=student_code,subject&trimester=eq.{tri}&teacher_id=eq.{urllib.parse.quote(uid, safe='')}&student_code=in.({part})&limit=2000")
+        known = {r["student_code"] for r in rows} | set(gone)
+        names = {x["code"]: x["display_name"] for x in theirs}
+        also = sorted({m["subject"] for m in mine if m["subject"] != subject})
+        orphans = [{"code": m["student_code"], "name": names.get(m["student_code"], m["student_code"])} for m in mine if m["subject"] == subject and m["student_code"] not in known]
         q = urllib.parse.quote
-        for code in gone:                      # nothing to show for this student any more
-            c.delete("results", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&subject=eq.{q(subject, safe='')}")
-        if rows:
-            c.upsert("results", rows, "student_code,trimester,subject")
+        try:
+            if rows:
+                c.upsert("results", rows, "student_code,trimester,subject")
+            for code in gone:                      # nothing to show for this student any more
+                c.delete("results", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&subject=eq.{q(subject, safe='')}")
+        except AppError as e:
+            if e.details.get("http") == 403:
+                raise AppError("results_not_yours", "The server refused these results. Another teacher may already have sent this subject for this class: ask the administration.", status=409) from e
+            raise
         data = self._results()
         key = f"{room}|{tri}"
         if rows or gone:
             data[key] = {**data.get(key, {}), "uploaded": date.today().isoformat()}
             self._need_store().write_json(self._results_path(), data)
-        return {"sent": len(rows), "missing": missing, "ambiguous": ambiguous, "subject": subject}
+        return {"sent": len(rows), "missing": missing, "ambiguous": ambiguous, "subject": subject, "also_sent_as": also, "orphans": orphans[:50], "no_average": no_average}
+
+    def results_remove(self, b: dict) -> dict:
+        """Takes results off the school server on purpose: an old copy of the subject under another name, or students who left the class.
+        {"room_id", "trimester", "subject", "codes": [optional list]}. A teacher removes only what they sent; the administration can remove any."""
+        cfg = self._cloud_cfg()
+        if cfg["role"] not in ("teacher", "admin"):
+            raise AppError("cloud_staff_only", "Sign in with a teacher account first.", status=403)
+        room, tri = str(b.get("room_id", "")), int(b.get("trimester", 0))
+        subject = " ".join(str(b.get("subject", "")).split())
+        if not room or not subject:
+            raise AppError("bad_value", "Choose the class and the subject.", status=400)
+        c = self._cloud_client()
+        q = urllib.parse.quote
+        if cfg["role"] != "admin" and c.select("results_release", f"select=class_id&class_id=eq.{q(room, safe='')}&trimester=eq.{tri}"):
+            raise AppError("results_released", "These results are already published to the families. Ask the administration to take them back before changing.", status=409)
+        codes = [x["code"] for x in c.select("students", f"select=code&class_id=eq.{q(room, safe='')}&limit=2000")]
+        want = {str(x) for x in (b.get("codes") or [])}
+        if want:
+            codes = [x for x in codes if x in want]           # only students of this class, whatever was asked
+        own = ""
+        if cfg["role"] != "admin":
+            uid = c.uid() if hasattr(c, "uid") else ""
+            if not uid:
+                raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+            own = f"&teacher_id=eq.{q(uid, safe='')}"
+        for part in self._chunks(codes):
+            c.delete("results", f"student_code=in.({part})&trimester=eq.{tri}&subject=eq.{q(subject, safe='')}{own}")
+        return {"removed": len(codes)}
