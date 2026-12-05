@@ -24,7 +24,7 @@ const ar = {
   homeWeek: "الأسبوع الحالي", homeFiles: "آخر الملفات", homeNews: "آخر الإعلانات", homeTalk: "الرسائل", unread: "غير مقروءة", noUnread: "مفيش رسائل جديدة.", startTalk: "ابدأ محادثة مع مدرس",
   // study
   homework: "الواجبات", material: "مواد إضافية", quizzes: "تنبيهات الكويزات", noWeek: "خطة الأسبوع لسه ما اتنشرتش.", weekFiles: "ملفات الأسبوع", pickWeek: "اختر الأسبوع",
-  noFiles: "مفيش ملفات متاحة دلوقتي.", noFilesWeek: "مفيش ملفات في الأسبوع ده.", noGrades: "مفيش درجات متسجلة لسه.", allNews: "كل الإعلانات", noNews: "مفيش إعلانات حاليًا.",
+  noFiles: "مفيش ملفات متاحة دلوقتي.", noFilesWeek: "مفيش ملفات في الأسبوع ده.", results: "النتيجة", noResults: "النتيجة النهائية لسه مش متاحة", noResultsHint: "هتظهر هنا لما إدارة المدرسة تنشرها.", resultOf: "نتيجة", resSubject: "المادة", termWork: "أعمال الترم (من 85)", finalMark: "النهائي (من 15)", totalMark: "المجموع (من 100)", gradeWord: "التقدير", overallAvg: "المتوسط العام", printPdf: "طباعة / حفظ PDF", noGrades: "مفيش درجات متسجلة لسه.", allNews: "كل الإعلانات", noNews: "مفيش إعلانات حاليًا.",
   kind: { presentation: "عرض تقديمي", quiz: "كويز", revision: "مراجعة", link: "رابط", other: "ملف", message: "رسالة من المدرس" },
   items: { Behavior: "السلوك", Attendance: "الحضور", Classwork: "شغل الفصل", Homework: "الواجب", Quiz: "الكويز", "Quiz Score": "درجة الكويز", Total: "المجموع" }, total: "المجموع", itemCol: "البند",
   // messages
@@ -61,7 +61,7 @@ const en = {
   hello: "Hello", following: "Following", classWord: "Class", seeAll: "See all", open: "Open",
   homeWeek: "Current week", homeFiles: "Latest files", homeNews: "Latest announcements", homeTalk: "Messages", unread: "unread", noUnread: "No new messages.", startTalk: "Start a conversation with a teacher",
   homework: "Homework", material: "Extra material", quizzes: "Quiz alerts", noWeek: "The week plan is not published yet.", weekFiles: "This week's files", pickWeek: "Pick the week",
-  noFiles: "Nothing shared right now.", noFilesWeek: "No files in this week.", noGrades: "No grades yet.", allNews: "All announcements", noNews: "No announcements right now.",
+  noFiles: "Nothing shared right now.", noFilesWeek: "No files in this week.", results: "Result", noResults: "The final result is not available yet", noResultsHint: "It will appear here when the school administration publishes it.", resultOf: "Result of", resSubject: "Subject", termWork: "Term work (out of 85)", finalMark: "Final (out of 15)", totalMark: "Total (out of 100)", gradeWord: "Grade", overallAvg: "Overall average", printPdf: "Print / Save as PDF", noGrades: "No grades yet.", allNews: "All announcements", noNews: "No announcements right now.",
   kind: { presentation: "Presentation", quiz: "Quiz", revision: "Revision", link: "Link", other: "File", message: "Message from the teacher" },
   items: { Behavior: "Behavior", Attendance: "Attendance", Classwork: "Classwork", Homework: "Homework", Quiz: "Quiz", "Quiz Score": "Quiz score", Total: "Total" }, total: "Total", itemCol: "Item",
   newMsg: "New message", chooseTeacher: "Choose the teacher", noTeachers: "No teachers are registered for the student's class yet.", noThreads: "No conversations yet.", noThreadsText: "Press “New message” to talk to a teacher.",

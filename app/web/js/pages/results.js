@@ -61,6 +61,7 @@ export async function renderResults(root) {
       return h("tr", {}, h("td", {}, s.name), parts.map((p) => h("td", { dir: "ltr" }, show(s.parts[p.key] === null ? null : Math.round(s.parts[p.key] * 100) / 100))), c.out, h("td", {}, fin), c.total, c.label);
     });
     box.replaceChildren(
+      r.role === "admin" ? h("div", { class: "row", style: { marginBottom: ".6rem" } }, h("a", { class: "btn", href: "#/resultsadmin" }, icon("settings"), t("ra_open"))) : null,
       h("p", { class: "muted small" }, t("rs_how", { n: r.weeks, a: r.out_of, b: r.final_of })),
       !parts.length ? h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("rs_no_marks"))) : null,
       h("div", { class: "tbl" }, h("table", { class: "tasks-table gr-table" },

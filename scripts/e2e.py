@@ -376,6 +376,8 @@ try:
         page.click(".modal button.primary"); page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
+        page.goto(page.url.split("#")[0] + "#/resultsadmin"); page.wait_for_selector(".banner.warn:has-text('للإدارة')")          # no school server here: it says so, nothing breaks
+        page.goto(page.url.split("#")[0] + "#/grades"); page.wait_for_selector(".gr-table tbody tr")
         page.wait_for_selector("text=سجّل دخول سيرفر المدرسة")
         page.click("a.seg-btn[href='#/insights']"); page.wait_for_selector(".bar-col"); assert "%" in page.inner_text(".kpi-v >> nth=0"); shot("17t_insights")
         assert page.locator("text=غايب 1 أسابيع").count() == 0 and page.locator(".bar-col").count() >= 1

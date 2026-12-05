@@ -10,6 +10,8 @@ DB = {
     "students": [{"code": "s1", "class_id": "g4-a", "grade_id": "g4", "display_name": "علي حسن محمد إبراهيم السيد", "display_name_en": "Ali Hassan Mohamed Ibrahim El-Sayed"}],
     "grades": [{"trimester": 0, "week": w, "subject": "ICT", "item": it, "score": sc, "max_score": mx} for w, rows in ((8, (("Behavior", 5, 5), ("Homework", 4, 5), ("Quiz", 17, 20), ("Total", 26, 30))), (7, (("Behavior", 5, 5), ("Homework", 5, 5), ("Total", 10, 10)))) for it, sc, mx in rows]
               + [{"trimester": 0, "week": 8, "subject": "Math", "item": "Total", "score": 9, "max_score": 10}],
+    "results": [{"trimester": 0, "subject": "ICT", "avg_score": 70.5, "final_score": 12}, {"trimester": 0, "subject": "Math", "avg_score": 60, "final_score": None}],
+    "school_settings": [{"key": "grade_scale", "value": [{"min": 90, "ar": "امتياز", "en": "Outstanding"}, {"min": 75, "ar": "جيد جدًا", "en": "Very good"}, {"min": 0, "ar": "مقبول", "en": "Fair"}]}],
     "publications": [
         {"id": "p1", "kind": "link", "title": "Video lesson", "url": "https://youtu.be/x", "file_path": "", "created_at": "2026-11-28T08:00:00Z", "note": "Watch before class", "trimester": 0, "week": 8, "body": ""},
         {"id": "p2", "kind": "presentation", "title": "Fractions slides", "url": "", "file_path": "t1/fractions.pptx", "created_at": "2026-10-29T08:00:00Z", "note": "", "trimester": 0, "week": 8, "body": ""},
@@ -104,6 +106,8 @@ with sync_playwright() as p:
     pg.click(".tree >> text=الأسبوع 6"); pg.wait_for_selector("text=Quiz 3"); assert not pg.is_visible("text=Video lesson")
     pg.click(".tree >> text=ملفات عامة"); pg.wait_for_selector("text=Term books list")
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); pg.wait_for_selector("h2:has-text('Math')"); shot(pg, "05-grades")
+    sub(pg, "النتيجة"); pg.wait_for_selector("td:has-text('82.5')"); assert pg.is_visible("td:has-text('جيد جدًا')"), "the label must come from the school's scale"
+    assert pg.locator("tr:has-text('Math') td").nth(3).inner_text() == "—", "a subject without a final mark has no total yet"; shot(pg, "05-results")
     sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row.now >> text=Science"); assert pg.locator(".tt-row").count() == 4, "the day shows every period of the class, free ones too"
     assert pg.is_visible(".tt-row.free >> text=فاضية") and pg.is_visible(".tt-row >> text=Ms Mona"), "free periods and the teacher must show"; shot(pg, "05a-timetable")
     pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week td >> text=English"); assert pg.is_visible("table.tt-week th.today"), "today's column is marked"; shot(pg, "05a-timetable-week")

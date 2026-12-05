@@ -39,6 +39,20 @@ const cls = (k) => q(k.class_id);
 export const pubs = (k) => cached("pubs" + k.code, () => api("GET", `/rest/v1/publications?select=id,kind,title,url,file_path,created_at,note,trimester,week,body&class_id=eq.${cls(k)}&order=created_at.desc&limit=300`));
 export const plans = (k) => cached("plans" + k.code, () => api("GET", `/rest/v1/week_plans?select=trimester,week,subject,homework,material,quiz_alerts&class_id=eq.${cls(k)}&order=trimester.desc,week.desc&limit=120`));
 export const grades = (k) => cached("grades" + k.code, () => api("GET", `/rest/v1/grades?select=trimester,week,subject,item,score,max_score&student_code=eq.${q(k.code)}&order=trimester,subject,week.desc,item&limit=1000`));
+// The final results: only what the administration has published for the child's class (the server hides the rest).
+export const results = (k) => cached("res" + k.code, async () => {
+  try { return await api("GET", `/rest/v1/results?select=trimester,subject,avg_score,final_score&student_code=eq.${q(k.code)}&order=trimester,subject&limit=300`); }
+  catch (e) { if (e.status === 404 || e.status === 400) return []; throw e; }          // the school has not set the results up yet
+});
+const SCALE = [{ min: 85, ar: "ممتاز", en: "Excellent" }, { min: 75, ar: "جيد جدًا", en: "Very good" }, { min: 65, ar: "جيد", en: "Good" }, { min: 50, ar: "مقبول", en: "Pass" }, { min: 0, ar: "ضعيف", en: "Needs work" }];
+export const gradeScale = () => cached("scale", async () => {
+  try {
+    const raw = (await api("GET", "/rest/v1/school_settings?select=value&key=eq.grade_scale"))[0]?.value;
+    const ok = (Array.isArray(raw) ? raw : []).filter((r) => r && Number.isFinite(+r.min) && +r.min >= 0 && +r.min <= 100 && (r.ar || r.en)).map((r) => ({ min: +r.min, ar: r.ar || r.en, en: r.en || r.ar })).sort((a, b) => b.min - a.min);
+    return ok.length && ok[ok.length - 1].min === 0 ? ok : SCALE;
+  } catch { return SCALE; }
+}, 300000);
+export const labelFor = (total, scale) => { const r = total === null ? null : scale.find((x) => total >= x.min); return r ? (state.lang === "en" ? r.en : r.ar) : "—"; };
 // the class timetable (written by the administration); a school that has not set up the table yet simply has none
 export const classTimetable = (k) => cached("tt" + k.code, async () => {
   try { return await api("GET", `/rest/v1/class_timetable?select=day,period,subject,teacher,start_time,end_time&class_id=eq.${cls(k)}&limit=500`); }

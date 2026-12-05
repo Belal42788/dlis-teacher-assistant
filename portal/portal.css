@@ -269,3 +269,5 @@ table.tt-week td:first-child { min-width: 4.8rem; }
 .link-row { width: 100%; text-align: start; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: .45rem 0; }
 .link-row:focus-visible { outline: 2px solid var(--blue, #2b7bb5); outline-offset: 2px; border-radius: 8px; }
 .card[id^="news-"] { scroll-margin-top: 8rem; }
+
+@media print { header.top, nav.sub, .no-print, .seg { display: none !important; } body { background: #fff; } .card { box-shadow: none; border: 0; } }

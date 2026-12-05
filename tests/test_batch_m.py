@@ -1,4 +1,5 @@
 """Batch M: the final result = each weekly part averaged on its own, turned into a mark out of 85, plus the 15 marks the teacher writes."""
+from pathlib import Path
 from unittest import mock
 
 from helpers import AiCase
@@ -146,3 +147,84 @@ class TestGradeParts(AiCase):
         r = self.svc.results_get("g4-a", 0)
         self.assertEqual([p["key"] for p in r["parts"]], ["behavior", key])
         self.assertEqual(r["students"][0]["out85"], 69.06)     # (10 + 22.5) / (10 + 30) * 85, half up
+
+
+class AdminFake:
+    def __init__(self):
+        self.calls, self.release = [], []
+        self.students = [{"code": "s1", "class_id": "g4-a", "display_name": "سارة علي", "display_name_en": "Sara Ali"}, {"code": "s2", "class_id": "g4-a", "display_name": "عمر سامي", "display_name_en": ""},
+                         {"code": "s9", "class_id": "g5-a", "display_name": "x", "display_name_en": ""}]
+        self.results = [{"student_code": "s1", "subject": "ICT", "avg_score": 70.5, "final_score": 12}, {"student_code": "s2", "subject": "ICT", "avg_score": 60, "final_score": None},
+                        {"student_code": "s1", "subject": "Math", "avg_score": 80, "final_score": 10}, {"student_code": "s9", "subject": "ICT", "avg_score": 99, "final_score": 1}]
+
+    def select(self, table, q):
+        if table == "students":
+            import re
+            want = re.search(r"class_id=eq\.([^&]+)", q)
+            return [s for s in self.students if not want or s["class_id"] == want.group(1)]
+        if table == "results":
+            return list(self.results)
+        if table == "results_release":
+            return list(self.release)
+        return []
+
+    def upsert(self, table, rows, on):
+        self.calls.append(("upsert", table, rows))
+        if table == "results_release":
+            self.release = [{"released_at": "2026-12-05T00:00:00Z"}]
+
+    def delete(self, table, q):
+        self.calls.append(("delete", table, q))
+        if table == "results_release":
+            self.release = []
+
+
+class TestResultsAdmin(AiCase):
+    def run_with(self, fake, fn, role="admin"):
+        cfg = {"role": role, "url": "http://x", "key": "k", "refresh": "r"}
+        with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=fake):
+            return fn()
+
+    def test_only_the_administration_can_do_any_of_it(self):
+        for fn in (lambda: self.svc.results_admin_overview("g4-a", 0), lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True}),
+                   lambda: self.svc.results_scale_put({"scale": []}), lambda: self.svc.results_certificates({"class_id": "g4-a", "trimester": 0}), lambda: self.svc.results_admin_classes()):
+            with self.assertRaises(AppError) as e:
+                self.run_with(AdminFake(), fn, role="teacher")
+            self.assertEqual(e.exception.status, 403)
+
+    def test_the_overview_counts_only_this_class_and_says_how_much_is_complete(self):
+        o = self.run_with(AdminFake(), lambda: self.svc.results_admin_overview("g4-a", 0))
+        self.assertEqual(o["students"], 2)
+        self.assertEqual([(s["subject"], s["students"], s["complete"]) for s in o["subjects"]], [("ICT", 2, 1), ("Math", 1, 1)])      # s9 is in another class
+        self.assertFalse(o["released"])
+
+    def test_publishing_and_taking_back(self):
+        f = AdminFake()
+        o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True}))
+        self.assertTrue(o["released"])
+        self.assertEqual(next(c for c in f.calls if c[0] == "upsert")[2], [{"class_id": "g4-a", "trimester": 0}])
+        o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": False}))
+        self.assertFalse(o["released"])
+
+    def test_nothing_can_be_published_before_any_teacher_sent_results(self):
+        f = AdminFake(); f.results = []
+        with self.assertRaises(AppError) as e:
+            self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True}))
+        self.assertEqual(e.exception.code, "results_none")
+        with self.assertRaises(AppError):
+            self.run_with(AdminFake(), lambda: self.svc.results_release({"class_id": "../x", "trimester": 0, "release": True}))
+
+    def test_the_scale_is_cleaned_before_it_is_saved(self):
+        f = AdminFake()
+        self.run_with(f, lambda: self.svc.results_scale_put({"scale": [{"min": "60", "ar": "ناجح", "en": "Pass"}, {"min": 0, "ar": "راسب", "en": "Fail"}, {"min": "bad", "ar": "x"}]}))
+        saved = next(c for c in f.calls if c[0] == "upsert" and c[1] == "school_settings")[2][0]["value"]
+        self.assertEqual([r["min"] for r in saved], [60, 0])
+
+    def test_the_certificates_have_a_page_per_student_with_every_subject(self):
+        out = self.run_with(AdminFake(), lambda: self.svc.results_certificates({"class_id": "g4-a", "trimester": 0, "lang": "ar"}))
+        self.assertEqual((out["students"], out["subjects"]), (2, 2))
+        page = Path(out["path"]).read_text(encoding="utf-8")
+        self.assertEqual(page.count('<section class="page">'), 2)
+        self.assertIn("سارة علي", page); self.assertIn("تكنولوجيا المعلومات", page)          # a known subject in Arabic
+        self.assertIn("82.5", page); self.assertIn("جيد جدًا", page); self.assertNotIn(">99<", page)   # s9 (another class) is not there
+        self.assertTrue(out["path"].endswith(".html"))

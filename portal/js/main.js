@@ -3,7 +3,7 @@
 import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, getSize, setSize, lastEmail, lsWipe } from "./core.js";
 import "./i18n.js";
 import { S, kid, kidName, kidShort, loadAccount, forget, refreshUnread } from "./data.js";
-import { viewHome, viewWeek, viewFiles, viewGrades, viewNews } from "./study.js";
+import { viewHome, viewWeek, viewFiles, viewGrades, viewResults, viewNews } from "./study.js";
 import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
 import { viewTimetable } from "./timetable.js";
@@ -12,7 +12,7 @@ import { pubs, news } from "./data.js";
 
 const app = document.getElementById("app");
 const NAV = [["home", "home"], ["study", "study"], ["talk", "talk"]];
-const SUBS = { study: [["week", "week"], ["timetable", "timetable"], ["files", "folder"], ["grades", "grades"], ["calendar", "cal"]], talk: [["messages", "mail"], ["news", "news"]] };
+const SUBS = { study: [["week", "week"], ["timetable", "timetable"], ["files", "folder"], ["grades", "grades"], ["results", "grades"], ["calendar", "cal"]], talk: [["messages", "mail"], ["news", "news"]] };
 const route = { tab: "home", sub: { study: "week", talk: "messages" } };
 let leave = [], poll = null;
 const onLeave = (fn) => leave.push(fn);
@@ -128,7 +128,7 @@ async function render() {
     const ctx = { onLeave, badge: paintBadge };
     if (route.tab === "account") return account(body);
     if (route.tab === "home") { refreshUnread().then(paintBadge).catch(() => {}); await viewHome(body, go); return paintNew(); }
-    const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
+    const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, results: viewResults, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
     await view(body, ctx); paintNew();
   } catch (e) {
     if (e.message === "signedout") return loginScreen(false);

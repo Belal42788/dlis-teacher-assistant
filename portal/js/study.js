@@ -1,7 +1,7 @@
 "use strict";
 // Home, this week, files (term -> week), grades and announcements.
 import { h, clear, icon, t, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
-import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage } from "./data.js";
+import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage, results, gradeScale, labelFor } from "./data.js";
 import { enter, lastSeen, isNew } from "./fresh.js";
 import { upcoming, upcomingRow, todayLine } from "./calendar.js";
 
@@ -108,6 +108,27 @@ export async function viewGrades(box) {
         return h("div", { class: "card" }, h("h2", {}, icon("grades"), s), h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, t("wk")), items.map((it) => h("th", {}, t("items")[it] || it)))),
           h("tbody", {}, wks.map((w) => h("tr", {}, h("td", {}, w ? `${t("wk")} ${w}` : "—"), items.map((it) => cell(w, it))))))));
       }));
+  };
+  draw();
+}
+
+// ---------------------------------------------------------------- final results (shown only after the administration publishes the class)
+const num = (v) => (v === null || v === undefined ? "—" : String(Math.round(v * 100) / 100));
+export async function viewResults(box) {
+  const [rows, scale] = await Promise.all([results(kid()), gradeScale()]);
+  if (!rows.length) return clear(box, empty("grades", t("noResults"), t("noResultsHint")));
+  const terms = [...new Set(rows.map((r) => r.trimester))].sort((a, b) => b - a);
+  let tri = terms[0];
+  const draw = () => {
+    const mine = rows.filter((r) => r.trimester === tri);
+    const total = (r) => (r.avg_score === null || r.final_score === null ? null : Math.round((+r.avg_score + +r.final_score) * 100) / 100);
+    const done = mine.map(total).filter((x) => x !== null), mean = done.length ? Math.round((done.reduce((a, b) => a + b, 0) / done.length) * 100) / 100 : null;
+    clear(box, terms.length > 1 ? h("div", { class: "seg no-print" }, terms.map((x) => h("button", { "aria-pressed": x === tri ? "true" : "false", onclick: () => { tri = x; draw(); } }, termName(x)))) : null,
+      h("div", { class: "card" }, h("h2", {}, icon("grades"), `${t("resultOf")} ${termName(tri)} · ${kidShort()}`),
+        h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, t("resSubject")), h("th", {}, t("termWork")), h("th", {}, t("finalMark")), h("th", {}, t("totalMark")), h("th", {}, t("gradeWord")))),
+          h("tbody", {}, mine.map((r) => h("tr", {}, h("td", {}, r.subject), h("td", { dir: "ltr" }, num(r.avg_score)), h("td", { dir: "ltr" }, num(r.final_score)), h("td", { class: "tot", dir: "ltr" }, num(total(r))), h("td", {}, labelFor(total(r), scale)))),
+            mean !== null ? h("tr", { class: "tot" }, h("td", { colspan: "3" }, t("overallAvg")), h("td", { class: "tot", dir: "ltr" }, num(mean)), h("td", {}, labelFor(mean, scale))) : null))),
+        h("div", { class: "row no-print", style: "margin-top:.8rem" }, h("button", { class: "btn", type: "button", onclick: () => window.print() }, icon("file"), t("printPdf")))));
   };
   draw();
 }

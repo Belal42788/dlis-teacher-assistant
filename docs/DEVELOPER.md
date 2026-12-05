@@ -54,6 +54,7 @@ Feature files (each is a mixin of `Service`):
 | `InsightsMixin` | `app/server/grades_service.py` | 322 |
 | `GradesMixin` | `app/server/grades_service.py` | 322 |
 | `ResultsMixin` | `app/server/results_service.py` | 120 |
+| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 96 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
@@ -83,7 +84,7 @@ Pages:
 <!-- AUTO:pages -->
 Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `classtt`, `map`, `followup`, `settings`, `help`.
 
-Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
+Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
@@ -177,6 +178,11 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/results` | `results_get` |
 | PUT | `/api/results` | `results_put` |
 | POST | `/api/results/upload` | `results_upload` |
+| GET | `/api/results/admin/classes` | `results_admin_classes` |
+| GET | `/api/results/admin` | `results_admin_overview` |
+| POST | `/api/results/release` | `results_release` |
+| PUT | `/api/results/scale` | `results_scale_put` |
+| POST | `/api/results/certificates` | `results_certificates` |
 | GET | `/api/week-prep` | `week_prep_status` |
 | GET | `/api/tools` | `tools_catalog` |
 | POST | `/api/tools/run` | `tools_run` |

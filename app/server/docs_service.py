@@ -19,7 +19,7 @@ from ..core.names import english_name
 IMPORTANCE = ("high", "medium", "low")
 
 
-OPENABLE = {".docx", ".xlsx", ".pptx", ".pdf", ".csv", ".zip", ".txt", ".json"}
+OPENABLE = {".docx", ".xlsx", ".pptx", ".pdf", ".csv", ".zip", ".txt", ".json", ".html"}
 
 
 def _check_tasks(d) -> None:

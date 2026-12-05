@@ -1,0 +1,96 @@
+"""Final results, the administration's side: who has sent what, publishing a class to the families, the grade labels, and the printable certificates."""
+from __future__ import annotations
+
+import re
+import urllib.parse
+
+from ..core import presets
+from ..core import result_certificate as RC
+from ..core import results as R
+from ..core.errors import AppError
+from ..core.paths import resources_dir
+from .class_timetable_service import class_label
+from .cloud_service import _cloud_log
+
+
+def _admin(self) -> None:
+    if self._cloud_cfg()["role"] != "admin":
+        raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
+
+
+class ResultsAdminMixin:
+    def results_admin_classes(self) -> dict:
+        """The classes on the school server that have students."""
+        _admin(self)
+        rows = self._cloud_client().select("students", "select=class_id&limit=20000")
+        ids = sorted({r["class_id"] for r in rows if r.get("class_id")})
+        return {"classes": ids}
+
+    def results_admin_overview(self, class_id: str, tri: int) -> dict:
+        _admin(self)
+        c = self._cloud_client()
+        q = urllib.parse.quote
+        tri = int(tri)
+        students = c.select("students", f"select=code&class_id=eq.{q(class_id, safe='')}&limit=2000")
+        codes = {s["code"] for s in students}
+        res = c.select("results", f"select=student_code,subject,avg_score,final_score&trimester=eq.{tri}&limit=50000")
+        subjects: dict[str, dict] = {}
+        for r in res:
+            if r["student_code"] not in codes:
+                continue
+            s = subjects.setdefault(r["subject"], {"subject": r["subject"], "students": 0, "complete": 0})
+            s["students"] += 1
+            s["complete"] += 1 if r.get("avg_score") is not None and r.get("final_score") is not None else 0
+        rel = c.select("results_release", f"select=released_at&class_id=eq.{q(class_id, safe='')}&trimester=eq.{tri}")
+        return {"class_id": class_id, "trimester": tri, "students": len(codes), "subjects": sorted(subjects.values(), key=lambda s: s["subject"]),
+                "released": bool(rel), "released_at": (rel[0]["released_at"] if rel else ""), "scale": self._grade_scale()}
+
+    def results_release(self, b: dict) -> dict:
+        """Publishes a class's results for a trimester to the families, or takes them back."""
+        _admin(self)
+        class_id, tri = str(b.get("class_id", "")), int(b.get("trimester", 0))
+        if not re.fullmatch(r"[\w.\- ]{1,60}", class_id):
+            raise AppError("bad_value", "Choose a class.", status=400)
+        c = self._cloud_client()
+        if b.get("release"):
+            if not self.results_admin_overview(class_id, tri)["subjects"]:
+                raise AppError("results_none", "No teacher has sent results for this class yet.", status=409)
+            c.upsert("results_release", [{"class_id": class_id, "trimester": tri}], "class_id,trimester")
+        else:
+            c.delete("results_release", f"class_id=eq.{urllib.parse.quote(class_id, safe='')}&trimester=eq.{tri}")
+        _cloud_log("results-released" if b.get("release") else "results-taken-back", f"{class_id} T{tri}")
+        return self.results_admin_overview(class_id, tri)
+
+    def results_scale_put(self, b: dict) -> dict:
+        _admin(self)
+        scale = R.clean_scale(b.get("scale"))
+        self._cloud_client().upsert("school_settings", [{"key": "grade_scale", "value": scale}], "key")
+        return {"scale": self._grade_scale()}
+
+    def results_certificates(self, b: dict) -> dict:
+        """Writes one printable page per student (all subjects) into the Exports folder; the screen then opens it."""
+        _admin(self)
+        class_id, tri = str(b.get("class_id", "")), int(b.get("trimester", 0))
+        lang = "en" if b.get("lang") == "en" else "ar"
+        c = self._cloud_client()
+        q = urllib.parse.quote
+        students = c.select("students", f"select=code,display_name,display_name_en&class_id=eq.{q(class_id, safe='')}&limit=2000")
+        if not students:
+            raise AppError("no_server_students", "This class is not on the school server.", status=409)
+        res = c.select("results", f"select=student_code,subject,avg_score,final_score&trimester=eq.{tri}&limit=50000")
+        codes = {s["code"] for s in students}
+        names = {en: ar for en, ar in presets.COMMON_SUBJECTS}
+        shown = lambda s: (names.get(s, s) if lang == "ar" else s)
+        rows = {(r["student_code"], shown(r["subject"])): {"avg": r.get("avg_score"), "final": r.get("final_score")} for r in res if r["student_code"] in codes}
+        subjects = sorted({s for _c, s in rows})
+        people = sorted(({"code": s["code"], "name": (s.get("display_name_en") if lang == "en" and s.get("display_name_en") else s.get("display_name")) or s["code"]} for s in students), key=lambda x: x["name"])
+        cal = self._need_store().load_calendar()
+        st = self._need_store().load_settings()
+        tri_name = cal.trimesters[tri].name if 0 <= tri < len(cal.trimesters) else f"{tri + 1}"
+        html_text = RC.build(school=st.school_name, class_label=class_label(class_id), trimester=str(tri_name), year=cal.academic_year, students=people, subjects=subjects,
+                             rows=rows, scale=self._grade_scale(), lang=lang, logo=resources_dir() / "logo.png")
+        out = self._need_store().exports_dir()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / f"Certificates_{re.sub(r'[^A-Za-z0-9_-]+', '_', class_id)}_T{tri}.html"
+        path.write_text(html_text, encoding="utf-8")
+        return {"path": str(path), "students": len(people), "subjects": len(subjects)}
