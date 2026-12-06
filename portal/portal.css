@@ -271,3 +271,10 @@ table.tt-week td:first-child { min-width: 4.8rem; }
 .card[id^="news-"] { scroll-margin-top: 8rem; }
 
 @media print { header.top, nav.sub, .no-print, .seg { display: none !important; } body { background: #fff; } .card { box-shadow: none; border: 0; } }
+
+/* the result table on a phone: it must fit without sideways scrolling (the last columns, the total and the grade, are the ones that matter) */
+@media (max-width: 520px) {
+  table.res { font-size: .82rem; }
+  table.res th, table.res td { padding: .4rem .3rem; white-space: normal; }
+  table.res th:first-child, table.res td:first-child { min-width: 4.2rem; }
+}

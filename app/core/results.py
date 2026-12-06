@@ -44,6 +44,30 @@ def clean_scale(raw) -> list[dict]:
     return out
 
 
+def validate_scale(raw) -> list[dict]:
+    """The labels the administration typed, checked for SAVING (reading stays forgiving): nothing is thrown away or replaced silently."""
+    from .errors import AppError
+    rows = raw if isinstance(raw, list) else []
+    if not rows or len(rows) > 10:
+        raise AppError("scale_invalid", "Write between 1 and 10 grade labels.", status=400)
+    out, mins = [], set()
+    for r in rows:
+        try:
+            lo = float(str((r or {}).get("min", "")).replace(",", "."))
+        except (TypeError, ValueError, AttributeError):
+            raise AppError("scale_invalid", "Every label needs a percentage from 0 to 100.", status=400) from None
+        ar, en = " ".join(str((r or {}).get("ar", "")).split())[:30], " ".join(str((r or {}).get("en", "")).split())[:30]
+        if not 0 <= lo <= 100 or not (ar or en):
+            raise AppError("scale_invalid", "Every label needs a name and a percentage from 0 to 100.", status=400)
+        if lo in mins:
+            raise AppError("scale_invalid", "Two labels start at the same percentage: the lower one could never be reached.", status=400)
+        mins.add(lo)
+        out.append({"min": int(lo) if lo == int(lo) else lo, "ar": ar or en, "en": en or ar})
+    if 0 not in mins:
+        raise AppError("scale_invalid", "One label must start at 0, or a student with a low total would get no label.", status=400)
+    return sorted(out, key=lambda x: -x["min"])
+
+
 def label_for(total, scale=None) -> dict | None:
     """The label ({"ar", "en"}) of a total out of 100, or None when there is no total yet."""
     if total is None:

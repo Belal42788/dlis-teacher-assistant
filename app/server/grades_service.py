@@ -102,7 +102,7 @@ class GradesMixin:
 
     def grade_parts_put(self, b: dict) -> dict:
         """Saves the parts typed in the settings box. A mark already written must still fit: a part cannot be made smaller than the biggest mark in it."""
-        new = GP.clean_parts(b.get("parts"))
+        new = GP.clean_parts(b.get("parts"), self._parts())
         biggest: dict[str, float] = {}
         for sheet in self._grades().values():
             for marks in (sheet.get("marks") or {}).values():

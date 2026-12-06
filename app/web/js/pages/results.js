@@ -1,6 +1,7 @@
 import { h, icon, toast, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t, getLang } from "../i18n.js";
+import { asciiDigits, markBox } from "../numerals.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName } from "../labels.js";
 import { partLabel } from "../components/grade_parts_editor.js";
@@ -26,8 +27,8 @@ export async function renderResults(root) {
   const box = h("div", {}), status = h("span", { class: "muted small" });
   let data = null, finals = new Map(), timer = null, seq = 0;
 
-  const collect = () => ({ room_id: data.room_id, trimester: data.trimester, finals: Object.fromEntries([...finals].map(([n, el]) => [n, el.value])) });
-  const bad = () => { let n = 0; finals.forEach((el) => { const v = el.value.replace(",", "."), isBad = v !== "" && (isNaN(+v) || +v < 0 || +v > data.final_of); el.setAttribute("aria-invalid", String(isBad)); if (isBad) n++; }); return n; };
+  const collect = () => ({ room_id: data.room_id, trimester: data.trimester, finals: Object.fromEntries([...finals].map(([n, el]) => [n, asciiDigits(el.value)])) });
+  const bad = () => { let n = 0; finals.forEach((el) => { const v = asciiDigits(el.value).replace(",", "."), isBad = v !== "" && (isNaN(+v) || +v < 0 || +v > data.final_of); el.setAttribute("aria-invalid", String(isBad)); if (isBad) n++; }); return n; };
   let saving = Promise.resolve(true);
   const save = () => {
     clearTimeout(timer); timer = null;
@@ -54,7 +55,7 @@ export async function renderResults(root) {
     if (!r.students.length) { box.replaceChildren(h("p", { class: "muted" }, t("rs_no_students"))); return; }
     const parts = r.parts;
     const rows = r.students.map((s) => {
-      const fin = h("input", { type: "text", inputmode: "decimal", dir: "ltr", value: s.final === null ? "" : String(s.final), "aria-label": `${s.name} — ${t("rs_final_short")}`, style: { width: "5rem" }, onInput: later });
+      const fin = markBox(h, { value: s.final === null ? "" : String(s.final), "aria-label": `${s.name} — ${t("rs_final_short")}`, style: { width: "5rem" }, onInput: later });
       finals.set(s.name, fin);
       const c = { out: h("td", { dir: "ltr" }), total: h("td", { dir: "ltr" }), label: h("td", {}) };
       cells.set(s.name, c);

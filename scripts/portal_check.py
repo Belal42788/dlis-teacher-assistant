@@ -109,6 +109,10 @@ with sync_playwright() as p:
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); pg.wait_for_selector("h2:has-text('Math')"); shot(pg, "05-grades")
     sub(pg, "النتيجة"); pg.wait_for_selector("td:has-text('82.5')"); assert pg.is_visible("td:has-text('جيد جدًا')"), "the label must come from the school's scale"
     assert pg.locator("tr:has-text('Math') td").nth(3).inner_text() == "—", "a subject without a final mark has no total yet"; shot(pg, "05-results")
+    w0 = pg.viewport_size["width"]; pg.set_viewport_size({"width": 360, "height": 860})                  # a small phone
+    assert pg.evaluate("(() => { const t = document.querySelector('.tbl'); return t.scrollWidth <= t.clientWidth + 1; })()"), "the result table must fit the screen without sideways scrolling"
+    pg.set_viewport_size({"width": w0, "height": 860})
+    assert not pg.inner_text(".card h2:has-text('نتيجة')").strip().endswith("·"), "the result heading must not end with a lonely dot"
     sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row.now >> text=Science"); assert pg.locator(".tt-row").count() == 4, "the day shows every period of the class, free ones too"
     assert pg.is_visible(".tt-row.free >> text=فاضية") and pg.is_visible(".tt-row >> text=Ms Mona"), "free periods and the teacher must show"; shot(pg, "05a-timetable")
     pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week td >> text=English"); assert pg.is_visible("table.tt-week th.today"), "today's column is marked"; shot(pg, "05a-timetable-week")

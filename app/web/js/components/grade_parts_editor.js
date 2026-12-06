@@ -1,6 +1,7 @@
 import { h, icon, modal, toast } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
+import { markBox } from "../numerals.js";
 
 // The parts of the weekly mark sheet: the school's five (their marks can change) and extra ones, e.g. a monthly exam.
 export const partName = (p) => (p.builtin ? t(`gs_pname_${p.key}`) : p.label);
@@ -16,7 +17,7 @@ export async function openPartsEditor(onSaved) {
       : h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, t("gp_name")),
         h("input", { type: "text", maxlength: 30, value: p.label, placeholder: t("gp_name_ph"), onInput: (e) => { p.label = e.target.value; } })),
     h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, t("gp_max")),
-      h("input", { type: "number", min: 0.5, max: 100, step: 0.5, dir: "ltr", value: p.max, style: { width: "6rem" }, onInput: (e) => { p.max = e.target.value; } })),
+      markBox(h, { value: p.max, style: { width: "6rem" }, onInput: (e) => { p.max = e.target.value; } })),
     p.builtin ? null : h("button", { class: "btn small ghost", onClick: () => { rows.splice(i, 1); draw(); } }, icon("trash"), t("remove")))));
   draw();
   const body = h("div", {}, h("p", { class: "muted small" }, t("gp_lead")), list,

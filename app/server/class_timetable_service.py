@@ -117,21 +117,33 @@ class ClassTimetableMixin:
 
     @staticmethod
     def _teacher_clashes(c, class_id: str, rows: list) -> list[dict]:
-        """Teachers written in this class's lessons who already teach ANOTHER class in the same period. A warning only: the administration decides (two classes may really share a lesson)."""
-        mine: dict[tuple, str] = {}
+        """Teachers written in this class's lessons who already teach ANOTHER class at the same time that day. A warning only: the administration decides
+        (two classes may really share a lesson). "The same time" is the clock when both lessons have one (KG, primary and secondary run on their own period
+        grids, so period 3 of one stage is not period 3 of another), and the same period number when they do not."""
+        def mins(v):
+            m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(v or "").strip())
+            return int(m[1]) * 60 + int(m[2]) if m else None
+
+        def same_time(a, b):
+            a0, a1, b0, b1 = mins(a.get("start_time")), mins(a.get("end_time")), mins(b.get("start_time")), mins(b.get("end_time"))
+            if None in (a0, a1, b0, b1) or a1 <= a0 or b1 <= b0:
+                return str(a["period"]) == str(b["period"])
+            return a0 < b1 and b0 < a1
+        mine: dict[tuple, list] = {}
         for r in rows:
             for n in str(r["teacher"]).split("/"):
                 if n.strip():
-                    mine[(r["day"], r["period"], name_key(n))] = n.strip()
+                    mine.setdefault((r["day"], name_key(n)), []).append((n.strip(), r))
         if not mine:
             return []
         out, seen = [], set()
-        for r in c.select("class_timetable", f"select=class_id,day,period,teacher&class_id=neq.{urllib.parse.quote(class_id, safe='')}&limit=20000"):
+        for r in c.select("class_timetable", f"select=class_id,day,period,teacher,start_time,end_time&class_id=neq.{urllib.parse.quote(class_id, safe='')}&limit=20000"):
             for n in str(r.get("teacher", "")).split("/"):
-                k = (r["day"], r["period"], name_key(n))
-                if n.strip() and k in mine and k not in seen:
-                    seen.add(k)
-                    out.append({"teacher": mine[k], "day": r["day"], "period": r["period"], "class_id": r["class_id"], "class_name": class_label(r["class_id"])})
+                for typed, lesson in mine.get((r["day"], name_key(n)), []) if n.strip() else []:
+                    k = (r["class_id"], r["day"], r["period"], name_key(n))
+                    if k not in seen and same_time(lesson, r):
+                        seen.add(k)
+                        out.append({"teacher": typed, "day": r["day"], "period": r["period"], "class_id": r["class_id"], "class_name": class_label(r["class_id"])})
         return out[:50]
 
     def class_timetables_import(self, b: dict) -> dict:

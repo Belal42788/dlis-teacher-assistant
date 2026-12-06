@@ -3,6 +3,7 @@ import { api, guarded } from "../api.js";
 import { t, getLang } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName } from "../labels.js";
+import { markBox } from "../numerals.js";
 
 const memo = { cls: "", tri: null };
 
@@ -27,10 +28,12 @@ export async function renderResultsAdmin(root) {
   const draw = (d) => {
     const scaleRows = d.scale.map((r) => ({ ...r }));
     const scaleBox = h("div", {});
-    const drawScale = () => scaleBox.replaceChildren(...scaleRows.map((r) => h("div", { class: "row", style: { alignItems: "end", marginBottom: ".4rem" } },
-      h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, t("ra_from_pct")), h("input", { type: "number", min: 0, max: 100, dir: "ltr", value: r.min, style: { width: "5.5rem" }, disabled: r.min === 0 && scaleRows[scaleRows.length - 1] === r, onInput: (e) => { r.min = e.target.value; } })),
+    const drawScale = () => scaleBox.replaceChildren(...scaleRows.map((r, i) => h("div", { class: "row", style: { alignItems: "end", marginBottom: ".4rem" } },
+      h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, t("ra_from_pct")), markBox(h, { value: r.min, style: { width: "5.5rem" }, onInput: (e) => { r.min = e.target.value; } })),
       h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, "العربية"), h("input", { type: "text", maxlength: 30, value: r.ar, dir: "rtl", onInput: (e) => { r.ar = e.target.value; } })),
-      h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, "English"), h("input", { type: "text", maxlength: 30, value: r.en, dir: "ltr", onInput: (e) => { r.en = e.target.value; } })))));
+      h("label", { class: "field", style: { margin: 0 } }, h("span", { class: "label" }, "English"), h("input", { type: "text", maxlength: 30, value: r.en, dir: "ltr", onInput: (e) => { r.en = e.target.value; } })),
+      scaleRows.length > 1 ? h("button", { class: "btn small ghost", "aria-label": t("remove"), onClick: () => { scaleRows.splice(i, 1); drawScale(); } }, icon("trash"), t("remove")) : null)),
+      h("button", { class: "btn small", onClick: () => { if (scaleRows.length >= 10) return toast(t("ra_scale_max"), "error"); scaleRows.push({ min: "", ar: "", en: "" }); drawScale(); } }, icon("plus"), t("ra_scale_add")));
     drawScale();
     box.replaceChildren(
       h("div", { class: "panel" }, h("h3", {}, t("ra_status")),

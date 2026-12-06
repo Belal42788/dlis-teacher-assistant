@@ -40,6 +40,8 @@ class TestCloud(unittest.TestCase):
                         out, code = {"access_token": "AT", "refresh_token": "RT", "expires_in": 3600, "user": {"id": "u1"}}, 200
                 elif self.path.startswith("/auth/v1/token?grant_type=refresh_token"):
                     out, code = {"access_token": "AT2", "refresh_token": "RT2", "expires_in": 3600}, 200
+                elif self.path.startswith("/auth/v1/user"):
+                    out, code = {"id": "u1"}, 200                         # who is signed in: a real server always answers this
                 elif self.path.startswith("/rest/v1/profiles"):
                     out, code = [{"role": "teacher", "full_name": "T"}], 200
                 else:
@@ -98,6 +100,8 @@ class TestCloud(unittest.TestCase):
                     else:
                         live["tok"] = "R" + str(int(live["tok"][1:]) + 1)
                         out = {"access_token": "AT" + live["tok"], "refresh_token": live["tok"], "expires_in": 1}
+                elif self.path.startswith("/auth/v1/user"):
+                    out = {"id": "u1"}
                 elif self.path.startswith("/rest/v1/profiles"):
                     out = [{"role": "teacher", "full_name": "T"}]
                 raw = json.dumps(out).encode()
@@ -156,6 +160,8 @@ class TestCloud(unittest.TestCase):
                     else:
                         live["tok"] = "R" + str(int(live["tok"][1:]) + 1)
                         out = {"access_token": "AT", "refresh_token": live["tok"], "expires_in": 1}
+                elif self.path.startswith("/auth/v1/user"):
+                    out = {"id": "u1"}
                 elif self.path.startswith("/rest/v1/profiles"):
                     out = [{"role": "teacher", "full_name": "T"}]
                 raw = json.dumps(out).encode()
@@ -242,6 +248,7 @@ class TestCloud(unittest.TestCase):
                 raw = json.dumps(out).encode(); self.send_response(code); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
             def _body(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             def do_GET(self):
+                if self.path.startswith("/auth/v1/user"): return self._out({"id": "u1"})
                 if self.path.startswith("/rest/v1/profiles"): return self._out([{"role": role["v"]}])
                 if self.path.startswith("/rest/v1/announcements"): return self._out(rows)
                 self._out([])
@@ -288,7 +295,7 @@ class TestCloud(unittest.TestCase):
                 raw = json.dumps(out).encode(); self.send_response(code); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
             def _raw(self): return self.rfile.read(int(self.headers.get("Content-Length", 0)))
             def do_GET(self):
-                self._out([{"role": "teacher"}] if "/profiles" in self.path else (rows if "/publications" in self.path else []))
+                self._out({"id": "u1"} if "/auth/v1/user" in self.path else [{"role": "teacher"}] if "/profiles" in self.path else (rows if "/publications" in self.path else []))
             def do_POST(self):
                 raw = self._raw()
                 if "grant_type" in self.path: return self._out({"access_token": "AT", "refresh_token": "RT", "expires_in": 3600})
@@ -347,7 +354,7 @@ class TestCloud(unittest.TestCase):
             def log_message(self, *a): pass
             def _out(self, out):
                 raw = json.dumps(out).encode(); self.send_response(200); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
-            def do_GET(self): self._out([{"role": role["v"]}] if "/profiles" in self.path else [])
+            def do_GET(self): self._out({"id": "u1"} if "/auth/v1/user" in self.path else [{"role": role["v"]}] if "/profiles" in self.path else [])
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 if "grant_type" in self.path: return self._out({"access_token": "AT", "refresh_token": "RT", "expires_in": 3600, "user": {"id": "u1"}})

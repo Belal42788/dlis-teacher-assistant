@@ -19,11 +19,16 @@ function codesBox() {
 function reissueBox() {
   const res = h("p", { class: "small" });
   const pick = h("select", { "aria-label": t("cd_re_pick") }, h("option", { value: "" }, t("cd_re_pick")));
-  api.get("/api/students/all").then((o) => pick.append(...o.students.map((x) => h("option", { value: JSON.stringify([x.room_id, x.ar]) }, x.ar)))).catch(() => {});
+  const rooms = {};
+  Promise.all([api.get("/api/students/all"), api.get("/api/structure").catch(() => ({ rooms: [] }))]).then(([o, st]) => {
+    for (const r of st.rooms || []) rooms[r.id] = roomLabel(r.id);
+    pick.append(...o.students.map((x) => h("option", { value: JSON.stringify([x.room_id, x.ar]) }, `${x.ar} — ${x.en} — ${rooms[x.room_id] || x.room_id}`)));      // the class and the English name tell two students with the same name apart
+  }).catch(() => {});
   return h("div", { style: { marginTop: "1rem" } }, h("h4", {}, t("cd_re_title")), h("p", { class: "muted small" }, t("cd_re_hint")),
     h("div", { class: "row" }, pick, h("button", { class: "btn", onClick: () => guarded(async () => {
       if (!pick.value) return res.replaceChildren(t("cd_re_pick"));
       const [room_id, name] = JSON.parse(pick.value);
+      if (!(await confirmBox(t("cd_re_confirm", { name, cls: rooms[room_id] || room_id }), { okLabel: t("cd_re_go"), danger: true }))) return;
       const r = await api.post("/api/codes/reissue", { room_id, name });
       res.replaceChildren(t("cd_re_done", { name: r.name }), " ", h("b", { class: "dir-ltr" }, r.code));
     }) }, icon("file"), t("cd_re_go"))), res);

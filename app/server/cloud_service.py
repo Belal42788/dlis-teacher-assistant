@@ -442,28 +442,67 @@ class CloudMixin:
             raise AppError("bad_value", "The end date is before the start date.", status=400)
         return row
 
-    def _announcement_pictures(self, c, b: dict, row: dict, old: dict) -> list:
-        """Uploads the new pictures (Arabic side / English side) into `row` and returns the old picture files that are no longer used."""
+    def _announcement_pictures(self, c, b: dict, row: dict, old: dict, uploaded: list) -> list:
+        """Uploads the new pictures (Arabic side / English side) into `row` and returns the old picture files that are no longer used.
+        Every file put in storage is also added to `uploaded`, so the caller can take it back out if the announcement itself is then refused."""
         gone = []
         for col, key, remove in self._ANN_SIDES:
             img = b.get(key)
             if isinstance(img, dict) and img.get("data_b64"):
                 row[col] = f"{uuid.uuid4().hex}.jpg"
                 c.upload("announce", row[col], _small_jpeg(img["data_b64"]), "image/jpeg")
+                uploaded.append(row[col])
             elif b.get(remove):
                 row[col] = ""
             if old.get(col) and col in row and row[col] != old[col]:
                 gone.append(old[col])
         return gone
 
+    @staticmethod
+    def _take_back(c, uploaded: list) -> None:
+        for path in uploaded:
+            try:
+                c.remove_object("announce", path)
+            except AppError:
+                pass                                   # the original error is the one that matters
+
+    _ENGLISH_COLS = ("title_en", "body_en", "image_path_en")
+
+    def _write_announcement(self, c, row: dict, write) -> None:
+        """Runs the insert/update. A server that has not had schema.sql run yet has no English columns: an announcement with no English text is still saved
+        (without them); one that has English text cannot be, and says why instead of failing with a database error."""
+        try:
+            write(row)
+        except AppError as e:
+            if not self._server_has_no_english(e):
+                raise
+            if any(row.get(k) for k in self._ENGLISH_COLS):
+                raise AppError("server_not_updated", "The school server has not been updated for English announcements yet. Run schema.sql, then try again.", status=409) from e
+            write({k: v for k, v in row.items() if k not in self._ENGLISH_COLS})
+
     def post_announcement(self, b: dict) -> dict:
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can post announcements.", status=403)
         row = self._announcement_row(b, False)
         c = self._cloud_client()
-        self._announcement_pictures(c, b, row, {})
-        c.insert("announcements", row)
+        uploaded: list = []
+        try:
+            self._announcement_pictures(c, b, row, {}, uploaded)
+            self._write_announcement(c, row, lambda r: c.insert("announcements", r))
+        except AppError:
+            self._take_back(c, uploaded)               # a picture must not stay in a public bucket for an announcement that was never saved
+            raise
         return self.list_announcements()
+
+    def _old_announcement(self, c, aid: str) -> dict:
+        cols = "image_path,image_path_en,title,title_en"
+        try:
+            return next(iter(c.select("announcements", f"select={cols}&id=eq.{aid}")), {})
+        except AppError as e:
+            if not self._server_has_no_english(e):
+                raise
+            plain = ",".join(x for x in cols.split(",") if x not in self._ENGLISH_COLS)      # an older schema.sql: the Arabic side only
+            return next(iter(c.select("announcements", f"select={plain}&id=eq.{aid}")), {})
 
     def update_announcement(self, aid: str, b: dict) -> dict:
         """Change an announcement that is already out. A new picture replaces the old one on its side; remove_image / remove_image_en drop one."""
@@ -473,12 +512,17 @@ class CloudMixin:
             raise AppError("bad_value", "Unknown announcement.", status=400)
         row = self._announcement_row(b, True)
         c = self._cloud_client()
-        old = next(iter(c.select("announcements", f"select=image_path,image_path_en,title,title_en&id=eq.{aid}")), {})
+        old = self._old_announcement(c, aid)
         if not ({**old, **row}.get("title") or {**old, **row}.get("title_en")):
             raise AppError("bad_value", "Write a title for the announcement (Arabic, English or both).", status=400)
-        gone = self._announcement_pictures(c, b, row, old)
-        if row:
-            c.update("announcements", f"id=eq.{aid}", row)
+        uploaded: list = []
+        try:
+            gone = self._announcement_pictures(c, b, row, old, uploaded)
+            if row:
+                self._write_announcement(c, row, lambda r: c.update("announcements", f"id=eq.{aid}", r) if r else None)
+        except AppError:
+            self._take_back(c, uploaded)
+            raise
         for path in gone:
             c.remove_object("announce", path)
         return self.list_announcements()
@@ -489,7 +533,13 @@ class CloudMixin:
         if not re.fullmatch(r"[0-9a-f-]{36}", aid):
             raise AppError("bad_value", "Unknown announcement.", status=400)
         c = self._cloud_client()
-        for r in c.select("announcements", f"select=image_path,image_path_en&id=eq.{aid}"):
+        try:
+            rows = c.select("announcements", f"select=image_path,image_path_en&id=eq.{aid}")
+        except AppError as e:
+            if not self._server_has_no_english(e):
+                raise
+            rows = c.select("announcements", f"select=image_path&id=eq.{aid}")
+        for r in rows:
             for col in ("image_path", "image_path_en"):
                 if r.get(col):
                     c.remove_object("announce", r[col])

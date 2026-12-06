@@ -1,6 +1,7 @@
 import { h, icon, toast, readFileB64, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
+import { asciiDigits, markBox } from "../numerals.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
 import { partLabel, openPartsEditor } from "../components/grade_parts_editor.js";
@@ -36,9 +37,9 @@ export async function renderGrades(root) {
   const box = h("div", {}), status = h("span", { class: "muted small" });
   let data = null, inputs = [];
 
-  const num = (v) => (v === "" || v === null || v === undefined || isNaN(+v) ? null : +v);
+  const num = (v) => { v = asciiDigits(v).replace(",", "."); return v === "" || isNaN(+v) ? null : +v; };
   const collect = () => ({ room_id: data.room_id, trimester: data.trimester, week: data.week, lms_max: num(lmsMax.value) || 0,
-    rows: inputs.map((r) => ({ name: r.name, absent: r.abs.checked, marks: Object.fromEntries([...Object.entries(r.parts).map(([k, el]) => [k, el.value]), ["lms", r.lms ? r.lms.value : ""]].filter(([, v]) => v !== "")) })) });
+    rows: inputs.map((r) => ({ name: r.name, absent: r.abs.checked, marks: Object.fromEntries([...Object.entries(r.parts).map(([k, el]) => [k, asciiDigits(el.value)]), ["lms", r.lms ? asciiDigits(r.lms.value) : ""]].filter(([, v]) => v !== "")) })) });
   let timer = null, loadSeq = 0, saving = Promise.resolve(true);
   const later = () => { status.textContent = "…"; clearTimeout(timer); timer = setTimeout(save, 700); };
   // A mark outside its range is marked in red and nothing is sent until it is fixed (the server refuses the whole sheet for one bad mark).
@@ -68,7 +69,7 @@ export async function renderGrades(root) {
     if (timer || data) { if (!(await save())) { roomSel.value = memo.room; triSel.value = memo.tri; weekSel.value = memo.week; toast(t("gr_fix_first"), "error"); return; } }
     change(); load();
   }
-  const lmsMax = h("input", { type: "number", min: 0, style: { width: "5em" }, "aria-label": t("gr_lms_max"), onChange: later });
+  const lmsMax = markBox(h, { style: { width: "5em" }, "aria-label": t("gr_lms_max"), onChange: later });
 
   function recompute() {
     let sum = 0, n = 0;
@@ -87,9 +88,9 @@ export async function renderGrades(root) {
     const hasLms = data.students.some((s) => s.marks.lms !== undefined) || data.lms_max;
     lmsMax.value = data.lms_max || "";
     inputs = data.students.map((s) => {
-      const parts = Object.fromEntries(data.parts.map((p) => [p.key, h("input", { type: "number", min: 0, max: p.max, step: 0.5, value: s.marks[p.key] ?? "", class: "gr-in", "aria-label": plabel(p), onInput: later })]));
+      const parts = Object.fromEntries(data.parts.map((p) => [p.key, markBox(h, { value: s.marks[p.key] ?? "", class: "gr-in", "aria-label": plabel(p), onInput: later })]));
       const abs = h("input", { type: "checkbox", checked: s.absent, "aria-label": t("gr_absent"), onChange: () => { if (abs.checked) Object.values(parts).forEach((el) => { el.value = ""; }); if (lms) lms.value = ""; later(); recompute(); } });
-      const lms = hasLms ? h("input", { type: "number", min: 0, step: 0.5, value: s.marks.lms ?? "", class: "gr-in", "aria-label": t("gr_lms"), onInput: later }) : null;
+      const lms = hasLms ? markBox(h, { value: s.marks.lms ?? "", class: "gr-in", "aria-label": t("gr_lms"), onInput: later }) : null;
       const total = h("b", {});
       const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", {}, s.name), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", {}, total));
       return { name: s.name, abs, parts, lms, total, row };

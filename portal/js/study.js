@@ -124,8 +124,8 @@ export async function viewResults(box) {
     const total = (r) => (r.avg_score === null || r.final_score === null ? null : Math.round((+r.avg_score + +r.final_score) * 100) / 100);
     const done = mine.map(total).filter((x) => x !== null), mean = done.length ? Math.round((done.reduce((a, b) => a + b, 0) / done.length) * 100) / 100 : null;
     clear(box, terms.length > 1 ? h("div", { class: "seg no-print" }, terms.map((x) => h("button", { "aria-pressed": x === tri ? "true" : "false", onclick: () => { tri = x; draw(); } }, termName(x)))) : null,
-      h("div", { class: "card" }, h("h2", {}, icon("grades"), `${t("resultOf")} ${termName(tri)} · ${kidShort()}`),
-        h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, t("resSubject")), h("th", {}, t("termWork")), h("th", {}, t("finalMark")), h("th", {}, t("totalMark")), h("th", {}, t("gradeWord")))),
+      h("div", { class: "card" }, h("h2", {}, icon("grades"), `${t("resultOf")} ${termName(tri)}${kidShort(kid()) ? " · " + kidShort(kid()) : ""}`),
+        h("div", { class: "tbl" }, h("table", { class: "res" }, h("thead", {}, h("tr", {}, h("th", {}, t("resSubject")), h("th", {}, t("termWork")), h("th", {}, t("finalMark")), h("th", {}, t("totalMark")), h("th", {}, t("gradeWord")))),
           h("tbody", {}, mine.map((r) => h("tr", {}, h("td", {}, r.subject), h("td", { dir: "ltr" }, num(r.avg_score)), h("td", { dir: "ltr" }, num(r.final_score)), h("td", { class: "tot", dir: "ltr" }, num(total(r))), h("td", {}, labelFor(total(r), scale)))),
             mean !== null ? h("tr", { class: "tot" }, h("td", { colspan: "3" }, t("overallAvg")), h("td", { class: "tot", dir: "ltr" }, num(mean)), h("td", {}, labelFor(mean, scale))) : null))),
         h("div", { class: "row no-print", style: "margin-top:.8rem" }, h("button", { class: "btn", type: "button", onclick: () => window.print() }, icon("file"), t("printPdf")))));

@@ -214,9 +214,9 @@ class TestResultsAdmin(AiCase):
         with self.assertRaises(AppError):
             self.run_with(AdminFake(), lambda: self.svc.results_release({"class_id": "../x", "trimester": 0, "release": True}))
 
-    def test_the_scale_is_cleaned_before_it_is_saved(self):
+    def test_the_scale_is_tidied_before_it_is_saved(self):
         f = AdminFake()
-        self.run_with(f, lambda: self.svc.results_scale_put({"scale": [{"min": "60", "ar": "ناجح", "en": "Pass"}, {"min": 0, "ar": "راسب", "en": "Fail"}, {"min": "bad", "ar": "x"}]}))
+        self.run_with(f, lambda: self.svc.results_scale_put({"scale": [{"min": "60", "ar": "ناجح", "en": "Pass"}, {"min": 0, "ar": "راسب", "en": "Fail"}]}))
         saved = next(c for c in f.calls if c[0] == "upsert" and c[1] == "school_settings")[2][0]["value"]
         self.assertEqual([r["min"] for r in saved], [60, 0])
 

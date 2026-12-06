@@ -175,14 +175,21 @@ class Cloud:
     def role(self) -> str:
         """The signed-in person's own role. An administrator can read every profile, so the row must be asked for by id, never 'the first one'."""
         uid = self.uid()
-        q = "select=role,full_name&limit=1" if not uid else f"select=role,full_name&id=eq.{urllib.parse.quote(uid, safe='')}&limit=1"
-        rows = self.select("profiles", q)
+        if not uid:         # never ask for "the first profile": for an administrator that is somebody else's
+            got = self._call("GET", "/auth/v1/user", token=self._token())      # asked again so the real reason shows (offline, session expired), not a vague one
+            uid = str(got.get("id") or "") if isinstance(got, dict) else ""
+            if not uid:
+                raise AppError("cloud_error", "Could not tell who is signed in. Try again.", status=502)
+            self.user = got
+        rows = self.select("profiles", f"select=role,full_name&id=eq.{urllib.parse.quote(uid, safe='')}&limit=1")
         return rows[0]["role"] if rows else "none"
 
     def select(self, table: str, query: str = "select=*") -> list:
         return self._call("GET", f"/rest/v1/{table}?{query}", token=self._token()) or []
 
     def upsert(self, table: str, rows: list, on_conflict: str = "") -> list:
+        if not rows:
+            return []                    # nothing to send: no request at all
         q = f"?on_conflict={urllib.parse.quote(on_conflict)}" if on_conflict else ""
         return self._call("POST", f"/rest/v1/{table}{q}", rows, token=self._token(),
                           extra={"Prefer": "resolution=merge-duplicates,return=representation"}) or []

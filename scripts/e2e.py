@@ -358,21 +358,25 @@ try:
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() == "18"
         q = page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4")
         q.fill("25"); page.wait_for_selector("input.gr-in[aria-invalid=true]", timeout=10000)            # outside its range: marked, nothing sent
+        q.fill("١٧"); page.wait_for_selector("text=اتحفظ", timeout=10000)                              # Arabic-Indic digits from an Arabic keyboard: 17
+        assert q.input_value() == "17", q.input_value()
         q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000)
         assert page.locator("input.gr-in[aria-invalid=true]").count() == 0
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input[type=checkbox]").is_checked()
         # the final result: the weekly marks averaged (out of 85) + the 15 marks typed by hand
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
-        fin = page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]")
+        page.wait_for_selector(".gr-table tbody tr input[type=text]:not(.gr-in)")          # the results table (the marks table also has text boxes now)
+        fin = page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]:not(.gr-in)")
         fin.fill("20"); page.wait_for_selector("input[aria-invalid=true]", timeout=10000)            # over 15: marked, nothing sent
-        fin.fill("12"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        fin.fill("١٢"); page.wait_for_selector("text=اتحفظ", timeout=10000)                            # typed with Arabic digits, saved as 12
         page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
-        assert page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]").input_value() == "12"
+        page.wait_for_selector(".gr-table tbody tr input[type=text]:not(.gr-in)")
+        assert page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]:not(.gr-in)").input_value() == "12"
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         # an extra mark part (a monthly exam) with its own mark
         page.click("button:has-text('خانات الدرجات')"); page.wait_for_selector(".modal")
         page.click(".modal button:has-text('أضف خانة')")
-        page.fill(".modal input[type=text]", "امتحان الشهر"); page.locator(".modal input[type=number]").last.fill("30")
+        newrow = page.locator(".modal .row").last.locator("input[type=text]"); newrow.first.fill("امتحان الشهر"); newrow.last.fill("٣٠")          # the mark typed with Arabic digits too
         page.click(".modal button.primary"); page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")

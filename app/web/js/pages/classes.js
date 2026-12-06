@@ -209,8 +209,6 @@ export async function renderClasses(root) {
       band: h("select", {}, ["KG", "LOWER_PRIMARY", "UPPER_PRIMARY", "PREPARATORY", "SECONDARY"].map((b) => h("option", { value: b }, t(`band_${b}`)))),
     };
     f.band.value = st.age_band;
-    const maxes = Object.fromEntries(["Behavior", "Attendance", "Classwork", "Homework", "Quiz Score"].map((k) => [k,
-      h("input", { type: "number", min: 0, max: 100, value: st.grading_maximums[k] ?? 0 })]));
     return h("details", { class: "panel more" },
       h("summary", {}, t("grade_settings_title", { grade: gradeName(grade) })),
       h("p", { class: "muted small" }, t("grade_settings_hint")),
@@ -219,12 +217,9 @@ export async function renderClasses(root) {
         h("label", { class: "field" }, h("span", { class: "label" }, t("textbook")), f.book),
         h("label", { class: "field" }, h("span", { class: "label" }, t("lms_stage")), f.lms),
         h("label", { class: "field" }, h("span", { class: "label" }, t("age_band")), f.band, h("span", { class: "hint" }, t("age_band_hint")))),
-      h("div", { class: "label" }, t("grading_maximums")),
-      h("div", { class: "grid2" }, Object.entries(maxes).map(([k, el]) => h("label", { class: "field" }, h("span", { class: "label" }, t(`gm_${k}`)), el))),
       h("button", { class: "btn primary", onClick: async () => {
         const s = JSON.parse(JSON.stringify(structure)); const g = s.grades.find((x) => x.id === grade.id);
-        g.settings = { ...g.settings, period_minutes: parseInt(f.period.value || "40", 10), textbook: f.book.value.trim(), lms_stage_name: f.lms.value.trim(), age_band: f.band.value,
-          grading_maximums: Object.fromEntries(Object.entries(maxes).map(([k, el]) => [k, parseInt(el.value || "0", 10)])) };
+        g.settings = { ...g.settings, period_minutes: parseInt(f.period.value || "40", 10), textbook: f.book.value.trim(), lms_stage_name: f.lms.value.trim(), age_band: f.band.value };
         if (await guarded(() => api.put("/api/structure", stripExtra(s)))) { toast(t("saved")); reload(); }
       } }, t("save")));
   }

@@ -44,7 +44,7 @@ export async function renderAnnouncements(root) {
       return { ti, bo, pic, drop, el: h("div", { class: "panel" }, h("h3", {}, t(lang === "ar" ? "an_side_ar" : "an_side_en")),
         h("label", { class: "field" }, h("span", { class: "label" }, t("an_title")), ti),
         h("label", { class: "field" }, h("span", { class: "label" }, t("an_body")), bo),
-        h("label", { class: "field" }, h("span", { class: "label" }, t("an_pic")), pic),
+        h("label", { class: "field" }, h("span", { class: "label" }, t("an_pic")), pic, h("span", { class: "hint" }, t("an_pic_public"))),
         has ? h("label", { class: "row" }, drop, t("an_drop_pic")) : null) };
     };
     const ar = side("ar", editing?.title, editing?.body), en = side("en", editing?.title_en, editing?.body_en);

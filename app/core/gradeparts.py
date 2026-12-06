@@ -26,14 +26,16 @@ def _mark(v, what: str) -> float:
     return int(x) if x == int(x) else x
 
 
-def clean_parts(raw) -> list[dict]:
-    """The sheet's parts from what the teacher typed: the five built-in ones always stay (only their marks change), extra ones need a name."""
+def clean_parts(raw, current=None) -> list[dict]:
+    """The sheet's parts from what the teacher typed: the five built-in ones always stay (only their marks change), extra ones need a name.
+    A built-in part that is not in the list keeps the mark it has now (`current`), it is not reset to the default."""
+    now = {x.get("key"): x.get("max") for x in (current or []) if isinstance(x, dict)}
     items = raw if isinstance(raw, list) else []
     by_key = {str(x.get("key", "")): x for x in items if isinstance(x, dict)}
     out = []
     for k, name, m in BUILTIN:
         got = by_key.get(k)
-        out.append({"key": k, "label": name, "max": _mark(got["max"], name) if got and got.get("max") not in (None, "") else m, "builtin": True})
+        out.append({"key": k, "label": name, "max": _mark(got["max"], name) if got and got.get("max") not in (None, "") else now.get(k, m), "builtin": True})
     taken = {name.casefold() for _k, name, _m in BUILTIN} | {"total"}              # "Total" is the portal's name for the LMS grade
     extra = [x for x in items if isinstance(x, dict) and str(x.get("key", "")) not in {k for k, _n, _m in BUILTIN}]
     if len(extra) > MAX_EXTRA:

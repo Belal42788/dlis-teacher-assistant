@@ -75,7 +75,7 @@ class ResultsAdminMixin:
 
     def results_scale_put(self, b: dict) -> dict:
         _admin(self)
-        scale = R.clean_scale(b.get("scale"))
+        scale = R.validate_scale(b.get("scale"))
         self._cloud_client().upsert("school_settings", [{"key": "grade_scale", "value": scale}], "key")
         return {"scale": self._grade_scale()}
 
@@ -91,6 +91,8 @@ class ResultsAdminMixin:
             raise AppError("no_server_students", "This class is not on the school server.", status=409)
         res = c.select("results", f"select=student_code,subject,avg_score,final_score&trimester=eq.{tri}&limit=50000")
         codes = {s["code"] for s in students}
+        if not any(r["student_code"] in codes for r in res):
+            raise AppError("results_none", "No teacher has sent results for this class yet.", status=409)
         names = {en: ar for en, ar in presets.COMMON_SUBJECTS}
         shown = lambda s: (names.get(s, s) if lang == "ar" else s)
         rows = {(r["student_code"], shown(r["subject"])): {"avg": r.get("avg_score"), "final": r.get("final_score")} for r in res if r["student_code"] in codes}
