@@ -73,6 +73,14 @@ const ICONS = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/>',
 };
 
+// A new random id for a message (a UUID v4). The same id goes with every try of the same message, so the server can tell «again» from «another».
+export function newId() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch { /* an old browser */ }
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const x = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
 // Text with links: every http(s) address becomes a link that opens in a new tab (nothing else is ever turned into a link).
 export function linkify(text) {
   const out = [];

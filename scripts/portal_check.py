@@ -30,6 +30,7 @@ DB = {
     "thread_reads": [],
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
+LOSE = {"on": True}
 seen = []
 UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
 
@@ -48,7 +49,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "parent_students": return self._send([{"student_code": "s1"}] if ROLE["v"] == "parent" and not ROLE.get("nokids") else [])
         if name == "student_accounts": return self._send([{"student_code": "s1"}] if ROLE["v"] == "student" else [])
         rows = list(DB.get(name, []))
-        for col in ("thread_id", "student_code"):
+        for col in ("thread_id", "student_code", "id"):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or r.get(col) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
@@ -66,7 +67,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "/rest/v1/threads" in self.path:
             row = {"id": "th-new", "kind": body["kind"], "teacher_id": body["teacher_id"], "student_code": body["student_code"], "last_at": "2026-11-24T09:00:00Z"}; DB["threads"].append(row); return self._send([row], 201)
         if "/rest/v1/messages" in self.path:
-            row = {"id": f"m{len(DB['messages']) + 1}", "thread_id": body["thread_id"], "sender_id": UID(), "sender_role": ROLE["v"], "sender_name": "", "body": body["body"], "created_at": "2026-11-24T09:05:00Z"}; DB["messages"].append(row); return self._send([row], 201)
+            if body.get("id") and any(m["id"] == body["id"] for m in DB["messages"]): return self._send({"code": "23505", "message": "duplicate key"}, 409)      # the same message id twice
+            row = {"id": body.get("id") or f"m{len(DB['messages']) + 1}", "thread_id": body["thread_id"], "sender_id": UID(), "sender_role": ROLE["v"], "sender_name": "", "body": body["body"], "created_at": "2026-11-24T09:05:00Z"}; DB["messages"].append(row)
+            if body["body"] == "Lost answer" and LOSE["on"]: LOSE["on"] = False; return self._send({"message": "gateway"}, 500)       # it arrived, but the answer never did
+            return self._send([row], 201)
         if "/rest/v1/thread_reads" in self.path or "/rest/v1/message_reports" in self.path: return self._send({}, 201)
         self._send({})
 
@@ -127,7 +131,12 @@ with sync_playwright() as p:
     assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
     assert pg.locator(".bubble.mine .who").count() == 0, "my own message carries no label"
-    assert any(s[0] == "POST" and "/messages" in s[1] and s[2] == {"thread_id": "th1", "body": "Thank you, teacher"} for s in seen), "message not sent"
+    assert any(s[0] == "POST" and "/messages" in s[1] and s[2].get("body") == "Thank you, teacher" and s[2].get("thread_id") == "th1" and len(s[2].get("id", "")) == 36 for s in seen), "message not sent with its own id"
+    pg.fill(".compose textarea", "Lost answer"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.failed >> text=Lost answer")        # arrived, answer lost: shows «try again»
+    pg.click(".bubble.failed .meta button"); pg.wait_for_selector(".bubble.mine:not(.failed):not(.pending) >> text=Lost answer"); pg.wait_for_timeout(3500)       # the chat refreshes meanwhile
+    assert [m["body"] for m in DB["messages"]].count("Lost answer") == 1, "«try again» must not store the message twice"
+    assert pg.locator(".bubble >> text=Lost answer").count() == 1, "and it shows once"
+    ids = [s[2]["id"] for s in seen if s[0] == "POST" and "/rest/v1/messages" in s[1] and s[2].get("body") == "Lost answer"]; assert len(ids) == 2 and ids[0] == ids[1], "the retry carries the same id"
     DB["messages"].append({"id": "m9", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "See you tomorrow https://example.com/page.", "created_at": "2026-11-24T09:10:00Z"})
     pg.wait_for_selector("text=See you tomorrow", timeout=6000)                                     # the chat refreshes by itself
     assert pg.get_attribute(".bubble a.lnk", "href") == "https://example.com/page" and pg.get_attribute(".bubble a.lnk", "rel") == "noopener noreferrer", "a link in a message is a safe link (and the full stop stays outside it)"

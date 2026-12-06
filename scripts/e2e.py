@@ -382,10 +382,11 @@ try:
         assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 1
         page.click("button:has-text('خانات الدرجات')"); page.wait_for_selector(".modal")
         page.locator(".modal .row:has-text('اختبار قصير') button:has-text('حذف')").click(); page.click(".modal button.primary")
-        page.wait_for_timeout(600)
+        page.wait_for_function("""() => [...document.querySelectorAll("button")].some((b) => b.textContent.includes("احذف الخانات")) || ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""")     # the server's answer: it asks first, or the part is already gone
         if page.locator(".modal:has-text('فيها درجات مكتوبة')").count():
             page.click(".modal button:has-text('احذف الخانات')")
-        page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')"); page.wait_for_function("document.querySelectorAll('.gr-table th').length > 0")
+        page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
+        page.wait_for_function("""() => ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""", timeout=8000)       # the sheet is drawn again after the save
         assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 0, "a part that was taken away must leave the sheet"
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")

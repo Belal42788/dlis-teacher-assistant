@@ -1,6 +1,6 @@
 "use strict";
 // Messages: the conversations of the child (parents' talk and the student's talk), a chat with fast refresh, new message, and the report button.
-import { h, clear, icon, t, api, me, fmtWhen, errText, toast, linkify, lsGet, lsSet, NetErr } from "./core.js";
+import { h, clear, icon, t, api, me, fmtWhen, errText, toast, linkify, lsGet, lsSet, NetErr, newId } from "./core.js";
 import { S, kid, kidName, teachers, teachersCopy, threadsFor, threadsCopy, markRead, MY_KIND } from "./data.js";
 
 const kindLabel = (k) => (k === "parent_teacher" ? t("talkParent") : t("talkStudent"));
@@ -97,13 +97,20 @@ export async function viewMessages(box, ctx) {
     const showTmp = (tmp) => { const n = bubble(tmp), old = nodes.get(tmp.id); old ? old.replaceWith(n) : log.append(n); nodes.set(tmp.id, n); log.scrollTop = log.scrollHeight; };
     const post = async (tmp) => {
       try {
-        const r = await api("POST", "/rest/v1/messages", { thread_id: th.id, body: tmp.body }, { Prefer: "return=representation" });
+        // The message has its own id from the first try. If an earlier try did arrive (its answer was lost), the server says «already there» (409): the message is then asked for, not stored again.
+        let r;
+        try { r = await api("POST", "/rest/v1/messages", { id: tmp.cid, thread_id: th.id, body: tmp.body }, { Prefer: "return=representation" }); }
+        catch (e) {
+          if (e.status !== 409) throw e;
+          r = await api("GET", `/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&id=eq.${tmp.cid}&thread_id=eq.${th.id}&limit=1`);
+          if (!r || !r.length || r[0].sender_id !== me().uid) throw e;
+        }
         nodes.get(tmp.id)?.remove(); nodes.delete(tmp.id); add(r); remember();
         threadsFor(k).then((d) => { data = d; drawSide(); }).catch(() => {});
       } catch (e) { tmp.pending = false; tmp.failed = true; showTmp(tmp); toast(e instanceof Error && e.status ? t("sendFail") : errText(e), true); }
     };
-    const sendBody = (body) => { if (!seen.size && !nodes.size) log.replaceChildren(); const tmp = { id: "tmp" + (++tmpN), sender_id: me().uid, sender_role: S.role, body, created_at: new Date().toISOString(), pending: true }; showTmp(tmp); post(tmp); };
-    const retry = (m) => { nodes.get(m.id)?.remove(); nodes.delete(m.id); sendBody(m.body); };
+    const sendBody = (body, cid) => { if (!seen.size && !nodes.size) log.replaceChildren(); const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), sender_id: me().uid, sender_role: S.role, body, created_at: new Date().toISOString(), pending: true }; showTmp(tmp); post(tmp); };
+    const retry = (m) => { nodes.get(m.id)?.remove(); nodes.delete(m.id); sendBody(m.body, m.cid); };
     const send = () => { const body = text.value.trim(); if (!body) return; text.value = ""; sendBody(body); text.focus(); };
     text.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); send(); } });
     // the keyboard must not cover the box: when it opens, the box is brought into view

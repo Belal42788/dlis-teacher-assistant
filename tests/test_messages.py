@@ -59,7 +59,9 @@ class Fake(BaseHTTPRequestHandler):
         if not body: return self._send([], 201)
         table = self.path.split("/rest/v1/")[1].split("?")[0]; row = dict(body[0])
         if table == "threads": row.update(id=TH2, last_at="2026-11-24T09:00:00Z")
-        if table == "messages": row.update(id="00000000-0000-0000-0000-0000000000aa", sender_id="u1", sender_role="teacher", sender_name="Mr T", hidden=False, created_at="2026-11-24T09:05:00Z")
+        if table == "messages" and row.get("id") and any(m["id"] == row["id"] for m in self.db["messages"]):
+            return self._send({"code": "23505", "message": "duplicate key value violates unique constraint"}, 409)       # the same id twice: the server keeps the first
+        if table == "messages": row.update(id=row.get("id") or "00000000-0000-0000-0000-0000000000aa", sender_id="u1", sender_role="teacher", sender_name="Mr T", hidden=False, created_at="2026-11-24T09:05:00Z")
         if table == "thread_reads": self.db["thread_reads"] = [r for r in self.db["thread_reads"] if r["thread_id"] != row["thread_id"]]
         self.db.setdefault(table, []).append(row); self._send([row], 201)
 
@@ -112,6 +114,26 @@ class TestMessages(unittest.TestCase):
         sent = [s for s in Fake.seen if s[0] == "POST" and "/messages" in s[1]][0][2]
         self.assertEqual(sent, [{"thread_id": TH1, "body": "Thank you"}])               # trimmed, and nothing else (the server stamps who wrote it)
         self.assertTrue(self.svc.msg_thread(TH1)["messages"][-1]["mine"])
+
+    def test_a_message_sent_again_with_the_same_id_is_stored_once(self):
+        mid = "00000000-0000-0000-0000-0000000000bb"
+        first = self.svc.msg_send({"thread_id": TH1, "body": "Once", "id": mid})["message"]
+        self.assertEqual(first["id"], mid)
+        again = self.svc.msg_send({"thread_id": TH1, "body": "Once", "id": mid})["message"]          # «try again» after an answer that was lost: it did arrive
+        self.assertEqual((again["id"], again["body"], again["mine"]), (mid, "Once", True))
+        self.assertEqual([m["body"] for m in Fake.db["messages"]].count("Once"), 1)
+        self.assertEqual([m["id"] for m in self.svc.msg_thread(TH1)["messages"]].count(mid), 1)       # and the local copy shows it once
+
+    def test_an_id_that_belongs_to_somebody_elses_message_is_refused_and_a_bad_id_is_not_sent(self):
+        with self.assertRaises(AppError) as e:
+            self.svc.msg_send({"thread_id": TH1, "body": "Mine now", "id": M1})                       # M1 was written by a parent
+        self.assertEqual(e.exception.code, "cloud_error")
+        self.assertEqual(len(Fake.db["messages"]), 1)
+        posts = len([s for s in Fake.seen if s[0] == "POST" and "/messages" in s[1]])
+        with self.assertRaises(AppError) as e2:
+            self.svc.msg_send({"thread_id": TH1, "body": "x", "id": "not-an-id"})
+        self.assertEqual(e2.exception.code, "bad_value")
+        self.assertEqual(len([s for s in Fake.seen if s[0] == "POST" and "/messages" in s[1]]), posts)
 
     def test_the_local_copy_notices_new_messages_counts_them_and_works_offline(self):
         d = self.svc.msg_threads()

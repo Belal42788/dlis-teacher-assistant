@@ -81,6 +81,14 @@ export const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(LS + 
 export const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch { /* full or blocked: nothing is lost, it just loads again */ } };
 export const lsWipe = () => { try { Object.keys(localStorage).filter((x) => x.startsWith(LS)).forEach((x) => localStorage.removeItem(x)); } catch { /* ignore */ } };
 // Text with links: only http(s) addresses become links (new tab, no opener).
+// A new random id for a message (a UUID v4). The same id goes with every try of the same message, so the server can tell «again» from «another».
+export function newId() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch { /* an old browser */ }
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const x = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
 export function linkify(text) {
   const out = [];
   String(text ?? "").split(/(https?:\/\/[^\s<>"']+)/gi).forEach((part, i) => {

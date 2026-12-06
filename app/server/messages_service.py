@@ -124,7 +124,18 @@ class MessagesMixin:
             raise AppError("bad_value", "Write the message first.", field="body", status=400)
         if len(body) > 1000:
             raise AppError("bad_value", "A message can have 1000 letters at most.", field="body", status=400)
-        row = c.insert("messages", {"thread_id": tid, "body": body})
+        # The window gives every message its own id before the first try. «Try again» sends the SAME id, so a message whose answer was lost on a bad
+        # connection (it did arrive) is never stored twice: the server refuses the repeated id and the message that is already there is handed back.
+        mid = _uuid(b.get("id"), "message") if b.get("id") else ""
+        new = {"thread_id": tid, "body": body, **({"id": mid} if mid else {})}
+        try:
+            row = c.insert("messages", new)
+        except AppError as e:
+            if not (mid and e.details.get("http") == 409):
+                raise
+            row = c.select("messages", f"select=id,thread_id,sender_id,sender_role,sender_name,body,hidden,created_at&id=eq.{mid}&thread_id=eq.{tid}&limit=1")
+            if not row or row[0].get("sender_id") != cfg["uid"]:        # the id is taken by something that is not our message: that is a real refusal
+                raise
         msg = {**(row[0] if row else {}), "mine": True}
         self._hub().add_sent(tid, msg)
         return {"message": msg}

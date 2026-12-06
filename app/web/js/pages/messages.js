@@ -1,4 +1,4 @@
-import { h, icon, toast, linkify } from "../dom.js";
+import { h, icon, toast, linkify, newId } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 
@@ -137,16 +137,17 @@ export async function renderMessages(root) {
     let tmpN = 0;
     const post = async (tmp) => {
       let r = null;
-      try { r = await api.post("/api/messages/send", { thread_id: th.id, body: tmp.body }); } catch (e) { r = null; }
+      try { r = await api.post("/api/messages/send", { thread_id: th.id, body: tmp.body, id: tmp.cid }); } catch (e) { r = null; }
       if (!r) { tmp.pending = false; tmp.failed = true; seen.set(tmp.id, bubble(tmp)); renderLog(); return; }
       seen.delete(tmp.id); add([r.message]); renderLog();
       try { data = await api.get("/api/messages"); fillList(page.querySelector(".ms-list"), pane); } catch { /* the next round */ }
     };
-    const retry = (m) => { seen.delete(m.id); send(m.body); };
-    const send = (again) => {
+    const retry = (m) => { seen.delete(m.id); send(m.body, m.cid); };
+    const send = (again, cid) => {
       const body = typeof again === "string" ? again : text.value.trim(); if (!body) return;
       if (typeof again !== "string") text.value = "";
-      const tmp = { id: "tmp" + (++tmpN), mine: true, sender_role: data.role, body, created_at: new Date().toISOString(), pending: true };
+      // the message's own id: the same one on «try again», so a message that did arrive is never stored twice
+      const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), mine: true, sender_role: data.role, body, created_at: new Date().toISOString(), pending: true };
       seen.set(tmp.id, bubble(tmp)); renderLog(); post(tmp);
     };
     text.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
