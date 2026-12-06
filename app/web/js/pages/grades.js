@@ -6,7 +6,9 @@ import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
 import { partLabel, openPartsEditor } from "../components/grade_parts_editor.js";
 
-const memo = { room: "", tri: null, week: null, fullParts: { behavior: true, attendance: true, classwork: true, homework: true, quiz: false } };
+const memo = { room: "", tri: null, week: null, fullParts: {} };
+// which parts the "full mark" button fills: what the teacher ticked, and until then every part except the quiz
+const wantFull = (p) => (p.key in memo.fullParts ? memo.fullParts[p.key] : p.key !== "quiz");
 
 // Weekly marks of one class: typed here (every change is saved), filled with the full mark for everyone except the absent,
 // or taken from an LMS file; then sent to the parents' portal.
@@ -95,13 +97,13 @@ export async function renderGrades(root) {
       const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", {}, s.name), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", {}, total));
       return { name: s.name, abs, parts, lms, total, row };
     });
-    const partBoxes = Object.fromEntries(data.parts.map((p) => [p.key, h("input", { type: "checkbox", checked: memo.fullParts[p.key], onChange: (e) => { memo.fullParts[p.key] = e.target.checked; } })]));
+    const partBoxes = Object.fromEntries(data.parts.map((p) => [p.key, h("input", { type: "checkbox", checked: wantFull(p), onChange: (e) => { memo.fullParts[p.key] = e.target.checked; } })]));
     box.replaceChildren(
       h("div", { class: "panel" },
         h("details", { class: "fold", open: true }, h("summary", {}, t("gr_tools")),
           h("div", { class: "row small", style: { flexWrap: "wrap", margin: ".4rem 0" } }, h("span", {}, t("gr_full_parts")), data.parts.map((p) => h("label", { class: "row" }, partBoxes[p.key], plabel(p)))),
           h("div", { class: "row", style: { flexWrap: "wrap" } },
-            h("button", { class: "btn primary", onClick: () => { inputs.forEach((r) => { if (r.abs.checked) return; data.parts.forEach((p) => { if (memo.fullParts[p.key]) r.parts[p.key].value = p.max; }); }); later(); recompute(); toast(t("gr_filled")); } }, icon("check"), t("gr_full")),
+            h("button", { class: "btn primary", onClick: () => { inputs.forEach((r) => { if (r.abs.checked) return; data.parts.forEach((p) => { if (wantFull(p)) r.parts[p.key].value = p.max; }); }); later(); recompute(); toast(t("gr_filled")); } }, icon("check"), t("gr_full")),
             h("button", { class: "btn", onClick: async () => { if (!(await confirmBox(t("gr_clear_confirm"), { okLabel: t("gr_clear") }))) return; inputs.forEach((r) => { Object.values(r.parts).forEach((el) => { el.value = ""; }); if (r.lms) r.lms.value = ""; }); later(); recompute(); } }, icon("trash"), t("gr_clear")),
             h("label", { class: "btn" }, icon("download"), t("gr_import"), h("input", { type: "file", accept: ".xlsx,.csv,.txt", hidden: true, onChange: async (e) => {
               const f = e.target.files[0]; if (!f) return; e.target.value = "";

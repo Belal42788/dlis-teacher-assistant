@@ -41,8 +41,14 @@ export const plans = (k) => cached("plans" + k.code, () => api("GET", `/rest/v1/
 export const grades = (k) => cached("grades" + k.code, () => api("GET", `/rest/v1/grades?select=trimester,week,subject,item,score,max_score&student_code=eq.${q(k.code)}&order=trimester,subject,week.desc,item&limit=1000`));
 // The final results: only what the administration has published for the child's class (the server hides the rest).
 export const results = (k) => cached("res" + k.code, async () => {
-  try { return await api("GET", `/rest/v1/results?select=trimester,subject,avg_score,final_score&student_code=eq.${q(k.code)}&order=trimester,subject&limit=300`); }
-  catch (e) { if (e.status === 404 || e.status === 400) return []; throw e; }          // the school has not set the results up yet
+  const get = (cols) => api("GET", `/rest/v1/results?select=${cols}&student_code=eq.${q(k.code)}&order=trimester,subject&limit=300`);
+  try { return await get("trimester,subject,avg_score,final_score,avg_max,final_max"); }
+  catch (e) {
+    if (e.status === 404) return [];                                                    // the school has not set the results up yet
+    if (e.status !== 400) throw e;
+    try { return await get("trimester,subject,avg_score,final_score"); }               // a server that has not been updated for per-subject marks: they were out of 85 and 15
+    catch (e2) { if (e2.status === 404 || e2.status === 400) return []; throw e2; }
+  }
 });
 const SCALE = [{ min: 85, ar: "ممتاز", en: "Excellent" }, { min: 75, ar: "جيد جدًا", en: "Very good" }, { min: 65, ar: "جيد", en: "Good" }, { min: 50, ar: "مقبول", en: "Pass" }, { min: 0, ar: "ضعيف", en: "Needs work" }];
 export const gradeScale = () => cached("scale", async () => {

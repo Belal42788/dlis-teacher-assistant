@@ -352,6 +352,12 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, "insert into results (student_code, trimester, subject, avg_score) values ('st2',1,'ICT',50);")      # st2 is in a class T1 does not teach
         self.no(T1, "insert into results (student_code, trimester, subject, avg_score) values ('st1',1,'Art',90.5), ('st1',1,'Art2',86);")   # over 85
         self.no(T1, "insert into results (student_code, trimester, subject, final_score) values ('st1',1,'Art3',16);")                       # over 15
+        # the maximums belong to the row: a subject marked out of 60 + 40 is fine, and its own limits are enforced
+        self.ok(T1, "insert into results (student_code, trimester, subject, avg_score, final_score, avg_max, final_max, parts) values ('st1',1,'Own',55,38,60,40,'[{\"k\":\"quiz\",\"v\":9,\"m\":10}]'); delete from results where subject = 'Own';")
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score, avg_max) values ('st1',1,'Own2',61,60);")             # over its own 60
+        self.no(T1, "insert into results (student_code, trimester, subject, final_score, final_max) values ('st1',1,'Own3',41,40);")         # over its own 40
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score, avg_max) values ('st1',1,'Own4',0,0);")               # a maximum must be above 0
+        self.no(T1, "insert into results (student_code, trimester, subject, avg_score, parts) values ('st1',1,'Own5',5,'{\"k\":1}');")      # parts must be a list
         self.no(P1, "insert into results (student_code, trimester, subject, avg_score) values ('st1',1,'Hack',80);")
         self.no(T1, "insert into results_release (class_id, trimester) values ('c1',1);")                                    # only the administration publishes
         self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1',1);")

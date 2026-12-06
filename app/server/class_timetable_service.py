@@ -17,10 +17,10 @@ _PERIOD = re.compile(r"[1-9]\d?")
 _CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
-def class_label(rid: str) -> str:
+def class_label(rid: str, lang: str = "en") -> str:
     m = _ROOM.fullmatch(rid)
     g = GRADE_PRESET_BY_ID.get(m[1]) if m else None
-    return f"{g['name']} {m[2].upper()}" if g else rid
+    return f"{g['name_ar'] if lang == 'ar' else g['name']} {m[2].upper()}" if g else rid
 
 
 def _order(rid: str):

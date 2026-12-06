@@ -10,7 +10,8 @@ DB = {
     "students": [{"code": "s1", "class_id": "g4-a", "grade_id": "g4", "display_name": "علي حسن محمد إبراهيم السيد", "display_name_en": "Ali Hassan Mohamed Ibrahim El-Sayed"}],
     "grades": [{"trimester": 0, "week": w, "subject": "ICT", "item": it, "score": sc, "max_score": mx} for w, rows in ((8, (("Behavior", 5, 5), ("Homework", 4, 5), ("Quiz", 17, 20), ("Total", 26, 30))), (7, (("Behavior", 5, 5), ("Homework", 5, 5), ("Total", 10, 10)))) for it, sc, mx in rows]
               + [{"trimester": 0, "week": 8, "subject": "Math", "item": "Total", "score": 9, "max_score": 10}],
-    "results": [{"trimester": 0, "subject": "ICT", "avg_score": 70.5, "final_score": 12}, {"trimester": 0, "subject": "Math", "avg_score": 60, "final_score": None}],
+    "results": [{"trimester": 0, "subject": "ICT", "avg_score": 70.5, "final_score": 12}, {"trimester": 0, "subject": "Math", "avg_score": 60, "final_score": None},
+                {"trimester": 0, "subject": "Art", "avg_score": 27, "final_score": 20, "avg_max": 30, "final_max": 30}],
     "school_settings": [{"key": "grade_scale", "value": [{"min": 90, "ar": "امتياز", "en": "Outstanding"}, {"min": 75, "ar": "جيد جدًا", "en": "Very good"}, {"min": 0, "ar": "مقبول", "en": "Fair"}]}],
     "publications": [
         {"id": "p1", "kind": "link", "title": "Video lesson", "url": "https://youtu.be/x", "file_path": "", "created_at": "2026-11-28T08:00:00Z", "note": "Watch before class", "trimester": 0, "week": 8, "body": ""},
@@ -109,6 +110,9 @@ with sync_playwright() as p:
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); pg.wait_for_selector("h2:has-text('Math')"); shot(pg, "05-grades")
     sub(pg, "النتيجة"); pg.wait_for_selector("td:has-text('82.5')"); assert pg.is_visible("td:has-text('جيد جدًا')"), "the label must come from the school's scale"
     assert pg.locator("tr:has-text('Math') td").nth(3).inner_text() == "—", "a subject without a final mark has no total yet"; shot(pg, "05-results")
+    art = pg.locator("tr:has-text('Art') td")                           # a subject with its own maximum shows it, and its grade follows the percentage (47 / 60 = 78 %)
+    assert art.nth(1).inner_text().replace(" ", "") == "27/30" and art.nth(3).inner_text().replace(" ", "") == "47/60", art.all_inner_texts()
+    assert art.nth(4).inner_text() == "جيد جدًا", art.all_inner_texts()
     w0 = pg.viewport_size["width"]; pg.set_viewport_size({"width": 360, "height": 860})                  # a small phone
     assert pg.evaluate("(() => { const t = document.querySelector('.tbl'); return t.scrollWidth <= t.clientWidth + 1; })()"), "the result table must fit the screen without sideways scrolling"
     pg.set_viewport_size({"width": w0, "height": 860})

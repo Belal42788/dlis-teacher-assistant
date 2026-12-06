@@ -1,18 +1,19 @@
-"""The parts of a weekly mark sheet: the five of the school's grading sheet (their marks can be changed) and extra ones the teacher adds
-(a monthly exam, a mid-term exam, a project...). Pure checking, no files."""
+"""The parts of a weekly mark sheet: the school's own (school_config.PARTS) and the ones a teacher adds (a monthly exam, a mid-term exam, a project...).
+Every part can be removed and brought back. Pure checking, no files."""
 from __future__ import annotations
 
 import re
+import uuid
 
+from . import school_config as SC
 from .errors import AppError
 
-# key, the name sent to the parents' portal, the mark the school's sheet gives it
-BUILTIN = [("behavior", "Behavior", 10), ("attendance", "Attendance", 10), ("classwork", "Classwork", 15), ("homework", "Homework", 15), ("quiz", "Quiz", 20)]
-MAX_EXTRA, MAX_MARK = 6, 100
+MAX_PARTS, MAX_MARK = 12, 100
 
 
 def default_parts() -> list[dict]:
-    return [{"key": k, "label": name, "max": m, "builtin": True} for k, name, m in BUILTIN]
+    """The school's parts, as a new sheet starts with them."""
+    return [{"key": p["key"], "label": p["en"], "label_ar": p["ar"], "max": p["max"], "builtin": True} for p in SC.PARTS]
 
 
 def _mark(v, what: str) -> float:
@@ -27,29 +28,31 @@ def _mark(v, what: str) -> float:
 
 
 def clean_parts(raw, current=None) -> list[dict]:
-    """The sheet's parts from what the teacher typed: the five built-in ones always stay (only their marks change), extra ones need a name.
-    A built-in part that is not in the list keeps the mark it has now (`current`), it is not reset to the default."""
+    """The sheet's parts from what the teacher typed. A part of the school's list keeps its name (only its mark changes); another needs a name.
+    A school part sent without a mark keeps the mark it has now (`current`), or the school's. At least one part must stay."""
     now = {x.get("key"): x.get("max") for x in (current or []) if isinstance(x, dict)}
-    items = raw if isinstance(raw, list) else []
-    by_key = {str(x.get("key", "")): x for x in items if isinstance(x, dict)}
-    out = []
-    for k, name, m in BUILTIN:
-        got = by_key.get(k)
-        out.append({"key": k, "label": name, "max": _mark(got["max"], name) if got and got.get("max") not in (None, "") else now.get(k, m), "builtin": True})
-    taken = {name.casefold() for _k, name, _m in BUILTIN} | {"total"}              # "Total" is the portal's name for the LMS grade
-    extra = [x for x in items if isinstance(x, dict) and str(x.get("key", "")) not in {k for k, _n, _m in BUILTIN}]
-    if len(extra) > MAX_EXTRA:
-        raise AppError("bad_value", f"At most {MAX_EXTRA} extra parts.", status=400)
-    seen = set()
-    for x in extra:
-        name = " ".join(str(x.get("label", x.get("name", ""))).split())[:30]
-        if not name:
-            raise AppError("bad_value", "Every extra part needs a name.", status=400)
-        if name.casefold() in taken or name.casefold() in seen:
-            raise AppError("bad_value", f"Two parts are called «{name}».", status=400)
-        seen.add(name.casefold())
+    school = {p["key"]: p for p in SC.PARTS}
+    items = [x for x in (raw if isinstance(raw, list) else []) if isinstance(x, dict)]
+    if not items:
+        raise AppError("bad_value", "Keep at least one part.", status=400)
+    if len(items) > MAX_PARTS:
+        raise AppError("bad_value", f"At most {MAX_PARTS} parts.", status=400)
+    out, keys, names = [], set(), {"total"}                   # "Total" is the portal's name for the LMS grade
+    for x in items:
         key = str(x.get("key", ""))
-        if not re.fullmatch(r"x[0-9a-f]{6}", key):
-            key = "x" + __import__("uuid").uuid4().hex[:6]
-        out.append({"key": key, "label": name, "max": _mark(x.get("max"), name), "builtin": False})
+        if key in school:
+            p = school[key]
+            m = _mark(x["max"], p["en"]) if x.get("max") not in (None, "") else now.get(key, p["max"])
+            part = {"key": key, "label": p["en"], "label_ar": p["ar"], "max": m, "builtin": True}
+        else:
+            name = " ".join(str(x.get("label", x.get("name", ""))).split())[:30]
+            if not name:
+                raise AppError("bad_value", "Every part needs a name.", status=400)
+            if not re.fullmatch(r"x[0-9a-f]{6}", key):
+                key = "x" + uuid.uuid4().hex[:6]
+            part = {"key": key, "label": name, "max": _mark(x.get("max"), name), "builtin": False}
+        if part["key"] in keys or part["label"].casefold() in names:
+            raise AppError("bad_value", f"Two parts are called «{part['label']}».", status=400)
+        keys.add(part["key"]); names.add(part["label"].casefold())
+        out.append(part)
     return out

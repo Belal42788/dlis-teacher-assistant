@@ -378,6 +378,15 @@ try:
         page.click(".modal button:has-text('أضف خانة')")
         newrow = page.locator(".modal .row").last.locator("input[type=text]"); newrow.first.fill("امتحان الشهر"); newrow.last.fill("٣٠")          # the mark typed with Arabic digits too
         page.click(".modal button.primary"); page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
+        # any part can be taken away, even one of the school's five; one that already has marks asks first
+        assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 1
+        page.click("button:has-text('خانات الدرجات')"); page.wait_for_selector(".modal")
+        page.locator(".modal .row:has-text('اختبار قصير') button:has-text('حذف')").click(); page.click(".modal button.primary")
+        page.wait_for_timeout(600)
+        if page.locator(".modal:has-text('فيها درجات مكتوبة')").count():
+            page.click(".modal button:has-text('احذف الخانات')")
+        page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')"); page.wait_for_function("document.querySelectorAll('.gr-table th').length > 0")
+        assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 0, "a part that was taken away must leave the sheet"
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         page.goto(page.url.split("#")[0] + "#/resultsadmin"); page.wait_for_selector(".banner.warn:has-text('للإدارة')")          # no school server here: it says so, nothing breaks

@@ -419,16 +419,29 @@ create policy p_files_teacher on storage.objects for all
   with check (bucket_id = 'files' and (select my_role()) = 'teacher');
 
 -- ============================================================ final results (per student, subject and trimester)
--- avg_score = the average of the weekly marks turned into a mark out of 85 (worked out in the teacher's app); final_score = the 15 marks the teacher writes at the end.
+-- avg_score = the term work (the average of the weekly marks, out of avg_max); final_score = the final exam mark the teacher writes (out of final_max).
+-- The two maximums belong to each row (the school's own, or the subject's): nothing is fixed at 85 / 15 / 100 any more. parts = what the certificate prints
+-- in its part columns: [{"k": key, "ar": name, "en": name, "v": the student's average in the part, "m": the part's mark}].
 -- Families see a result only after the administration publishes the class for that trimester (results_release).
 create table if not exists results (
   student_code text not null references students(code) on delete cascade,
   trimester int not null, subject text not null,
-  avg_score numeric check (avg_score is null or (avg_score >= 0 and avg_score <= 85)),
-  final_score numeric check (final_score is null or (final_score >= 0 and final_score <= 15)),
+  avg_score numeric, final_score numeric,
   teacher_id uuid references auth.users default auth.uid(), updated_at timestamptz not null default now(),
   primary key (student_code, trimester, subject)
 );
+-- for a server made before the maximums moved into the rows: add them (old rows were out of 85 and 15), and drop the old fixed limits
+alter table results add column if not exists avg_max numeric not null default 85;
+alter table results add column if not exists final_max numeric not null default 15;
+alter table results add column if not exists parts jsonb;
+alter table results drop constraint if exists results_avg_score_check;
+alter table results drop constraint if exists results_final_score_check;
+alter table results drop constraint if exists results_marks_fit;
+alter table results add constraint results_marks_fit check (
+  avg_max > 0 and avg_max <= 1000 and final_max > 0 and final_max <= 1000
+  and (avg_score is null or (avg_score >= 0 and avg_score <= avg_max))
+  and (final_score is null or (final_score >= 0 and final_score <= final_max))
+  and (parts is null or (jsonb_typeof(parts) = 'array' and jsonb_array_length(parts) <= 12)));
 create table if not exists results_release (
   class_id text not null, trimester int not null,
   released_at timestamptz not null default now(), released_by uuid references auth.users default auth.uid(),

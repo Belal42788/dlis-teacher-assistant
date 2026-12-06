@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import AiCase
+from app.core import gradeparts as GP
 from app.core import results as R
 from app.core.errors import AppError
 
@@ -14,22 +15,22 @@ class TestResultArithmetic(AiCase):
         weeks = [{"marks": {"A": {"behavior": 10, "classwork": 12, "homework": 15}}}, {"marks": {"A": {"behavior": 8, "classwork": 13, "homework": 9}}}]
         a = R.compute(weeks, ["A"], {"A": 14}, P)[0]
         self.assertEqual(a["parts"]["behavior"], 9); self.assertEqual(a["parts"]["classwork"], 12.5); self.assertEqual(a["parts"]["homework"], 12)
-        self.assertEqual(a["out85"], 71.19)                      # (9 + 12.5 + 12) / (10 + 15 + 15) * 85, rounded half up
+        self.assertEqual(a["term"], 71.19)                      # (9 + 12.5 + 12) / (10 + 15 + 15) * 85, rounded half up
         self.assertEqual((a["final"], a["total"]), (14, 85.19))
         self.assertEqual(a["label"]["ar"], "ممتاز")
 
     def test_parts_nobody_was_marked_on_are_left_out_but_a_missing_mark_counts_zero(self):
         weeks = [{"marks": {"A": {"behavior": 10, "quiz": 20}, "B": {"behavior": 10}}}]
         a, b = R.compute(weeks, ["A", "B"], {}, P)
-        self.assertEqual(a["out85"], 85)                          # behavior + quiz only: a class with no homework yet is not punished
-        self.assertEqual(b["out85"], 28.33)                       # B has no quiz mark where the class has one: 0 for it -> 10 / 30 * 85
+        self.assertEqual(a["term"], 85)                          # behavior + quiz only: a class with no homework yet is not punished
+        self.assertEqual(b["term"], 28.33)                       # B has no quiz mark where the class has one: 0 for it -> 10 / 30 * 85
         self.assertIsNone(a["total"])                             # no final mark yet: no total
 
     def test_an_absent_week_is_not_in_the_average_and_no_marks_means_no_result(self):
         weeks = [{"marks": {"A": {"behavior": 10}}}, {"marks": {}}, {"marks": {"A": {"behavior": 6}}}]
         a, c = R.compute(weeks, ["A", "C"], {}, P)
         self.assertEqual(a["parts"]["behavior"], 8)
-        self.assertIsNone(c["out85"])
+        self.assertIsNone(c["term"])
 
     def test_rounding_is_half_up_and_labels_follow_the_scale(self):
         self.assertEqual(R.round_half_up(3.125), 3.13); self.assertEqual(R.round_half_up(2.675), 2.68)
@@ -75,8 +76,8 @@ class TestResultsService(AiCase):
     def test_the_screen_shows_the_average_and_the_typed_final_mark(self):
         r = self.svc.results_put({"room_id": "g4-a", "trimester": 0, "finals": {self.names[0]: "13,5", self.names[1]: ""}})
         a, b = r["students"]
-        self.assertEqual((a["out85"], a["final"], a["total"]), (74.8, 13.5, 88.3))     # (9 + 13) / (10 + 15) * 85
-        self.assertIsNone(b["out85"]); self.assertEqual(r["weeks"], 2)
+        self.assertEqual((a["term"], a["final"], a["total"]), (74.8, 13.5, 88.3))     # (9 + 13) / (10 + 15) * 85
+        self.assertIsNone(b["term"]); self.assertEqual(r["weeks"], 2)
 
     def test_a_final_mark_over_15_or_not_a_number_is_refused(self):
         for bad in ("16", "15.5", "-1", "abc", "nan"):
@@ -105,8 +106,31 @@ class TestGradeParts(AiCase):
         super().setUp()
         self.names = self.svc.get_students("g4-a")["names"]
 
-    def put(self, parts):
-        return self.svc.grade_parts_put({"parts": parts})["parts"]
+    def put(self, parts, **more):
+        """Changes on top of the school's five parts (what the settings box sends back): a part given by key replaces that one, the others are added."""
+        base = [{"key": p["key"], "max": p["max"]} for p in GP.default_parts()]
+        by = {x["key"]: x for x in parts if x.get("key")}
+        merged = [by.get(b["key"], b) for b in base] + [x for x in parts if not x.get("key") or x["key"] not in {b["key"] for b in base}]
+        return self.svc.grade_parts_put({"parts": merged, **more})["parts"]
+
+    def test_every_part_can_be_taken_away_but_not_the_last_one(self):
+        out = self.svc.grade_parts_put({"parts": [{"key": "behavior"}, {"key": "quiz", "max": 30}]})["parts"]
+        self.assertEqual([(p["key"], p["max"]) for p in out], [("behavior", 10), ("quiz", 30)])
+        self.assertEqual([p["key"] for p in self.svc.grades_get("g4-a", 0, 1)["parts"]], ["behavior", "quiz"])
+        with self.assertRaises(AppError):
+            self.svc.grade_parts_put({"parts": []})
+        self.assertEqual(len(self.svc._parts()), 2)                              # the refused save changed nothing
+
+    def test_taking_a_part_away_that_has_marks_needs_a_confirmation(self):
+        self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 1, "rows": [{"name": self.names[0], "marks": {"quiz": 18, "behavior": 9}}]})
+        with self.assertRaises(AppError) as e:
+            self.svc.grade_parts_put({"parts": [{"key": "behavior"}]})
+        self.assertEqual(e.exception.code, "part_has_marks")
+        self.assertEqual([(x["key"], x["marks"]) for x in e.exception.details["parts"]], [("quiz", 1)])
+        self.assertEqual(len(self.svc._parts()), 5)                              # nothing was taken away yet
+        self.svc.grade_parts_put({"parts": [{"key": "behavior"}], "confirm_drop": True})
+        r = self.svc.results_get("g4-a", 0)["students"][0]
+        self.assertEqual(r["parts"], {"behavior": 9})                            # the taken-away part no longer counts
 
     def test_the_five_school_parts_are_there_by_default(self):
         p = self.svc.grades_get("g4-a", 0, 1)["parts"]
@@ -136,7 +160,7 @@ class TestGradeParts(AiCase):
     def test_bad_parts_are_refused(self):
         for bad in ([{"key": "", "label": "", "max": 10}], [{"key": "", "label": "Quiz", "max": 10}], [{"key": "", "label": "A", "max": 0}],
                     [{"key": "", "label": "A", "max": 101}], [{"key": "", "label": "A", "max": "x"}], [{"key": "", "label": "A", "max": 5}, {"key": "", "label": "a", "max": 5}],
-                    [{"key": "", "label": f"P{i}", "max": 5} for i in range(7)], [{"key": "", "label": "Total", "max": 5}]):
+                    [{"key": "", "label": f"P{i}", "max": 5} for i in range(8)], [{"key": "", "label": "Total", "max": 5}]):
             with self.assertRaises(AppError, msg=str(bad)):
                 self.put(bad)
 
@@ -146,7 +170,7 @@ class TestGradeParts(AiCase):
             self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": week, "rows": [{"name": self.names[0], "marks": marks}]})
         r = self.svc.results_get("g4-a", 0)
         self.assertEqual([p["key"] for p in r["parts"]], ["behavior", key])
-        self.assertEqual(r["students"][0]["out85"], 69.06)     # (10 + 22.5) / (10 + 30) * 85, half up
+        self.assertEqual(r["students"][0]["term"], 69.06)     # (10 + 22.5) / (10 + 30) * 85, half up
 
 
 class AdminFake:
@@ -224,7 +248,7 @@ class TestResultsAdmin(AiCase):
         out = self.run_with(AdminFake(), lambda: self.svc.results_certificates({"class_id": "g4-a", "trimester": 0, "lang": "ar"}))
         self.assertEqual((out["students"], out["subjects"]), (2, 2))
         page = Path(out["path"]).read_text(encoding="utf-8")
-        self.assertEqual(page.count('<section class="page">'), 2)
+        self.assertEqual(page.count('<section class="sheet">'), 2)
         self.assertIn("سارة علي", page); self.assertIn("تكنولوجيا المعلومات", page)          # a known subject in Arabic
         self.assertIn("82.5", page); self.assertIn("جيد جدًا", page); self.assertNotIn(">99<", page)   # s9 (another class) is not there
         self.assertTrue(out["path"].endswith(".html"))

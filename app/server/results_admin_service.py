@@ -89,22 +89,27 @@ class ResultsAdminMixin:
         students = c.select("students", f"select=code,display_name,display_name_en&class_id=eq.{q(class_id, safe='')}&limit=2000")
         if not students:
             raise AppError("no_server_students", "This class is not on the school server.", status=409)
-        res = c.select("results", f"select=student_code,subject,avg_score,final_score&trimester=eq.{tri}&limit=50000")
+        try:
+            res = c.select("results", f"select=student_code,subject,avg_score,final_score,avg_max,final_max,parts&trimester=eq.{tri}&limit=50000")
+        except AppError as e:
+            if e.details.get("http") != 400:
+                raise
+            raise AppError("server_not_updated", "The school server is not updated for the new marks yet. Run server_setup/schema.sql in Supabase.", status=409) from e
         codes = {s["code"] for s in students}
         if not any(r["student_code"] in codes for r in res):
             raise AppError("results_none", "No teacher has sent results for this class yet.", status=409)
         names = {en: ar for en, ar in presets.COMMON_SUBJECTS}
         shown = lambda s: (names.get(s, s) if lang == "ar" else s)
-        rows = {(r["student_code"], shown(r["subject"])): {"avg": r.get("avg_score"), "final": r.get("final_score")} for r in res if r["student_code"] in codes}
+        rows = {(r["student_code"], shown(r["subject"])): {"term": r.get("avg_score"), "term_max": r.get("avg_max") or 85, "final": r.get("final_score"),
+                                                           "final_max": r.get("final_max") or 15, "parts": r.get("parts") or []} for r in res if r["student_code"] in codes}
         subjects = sorted({s for _c, s in rows})
         people = sorted(({"code": s["code"], "name": (s.get("display_name_en") if lang == "en" and s.get("display_name_en") else s.get("display_name")) or s["code"]} for s in students), key=lambda x: x["name"])
         cal = self._need_store().load_calendar()
-        st = self._need_store().load_settings()
-        tri_name = cal.trimesters[tri].name if 0 <= tri < len(cal.trimesters) else f"{tri + 1}"
-        html_text = RC.build(school=st.school_name, class_label=class_label(class_id), trimester=str(tri_name), year=cal.academic_year, students=people, subjects=subjects,
-                             rows=rows, scale=self._grade_scale(), lang=lang, logo=resources_dir() / "logo.png")
+        tri_name = cal.trimesters[tri].name if 0 <= tri < len(cal.trimesters) else f"T{tri + 1}"
+        html_text = RC.build(class_label=class_label(class_id, lang), trimester=str(tri_name), tri_index=tri, year=cal.academic_year, students=people, subjects=subjects,
+                             rows=rows, scale=self._grade_scale(), lang=lang, resources=resources_dir())
         out = self._need_store().exports_dir()
         out.mkdir(parents=True, exist_ok=True)
-        path = out / f"Certificates_{re.sub(r'[^A-Za-z0-9_-]+', '_', class_id)}_T{tri}.html"
+        path = out / f"Certificates_{re.sub(r'[^A-Za-z0-9_-]+', '_', class_id)}_T{tri + 1}_{lang}.html"
         path.write_text(html_text, encoding="utf-8")
         return {"path": str(path), "students": len(people), "subjects": len(subjects)}

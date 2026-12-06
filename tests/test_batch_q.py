@@ -121,10 +121,10 @@ class TestGradeLabels(AiCase):
 
 
 class TestPartsSentInPieces(AiCase):
-    def test_sending_one_part_keeps_the_marks_of_the_other_parts(self):
-        self.svc.grade_parts_put({"parts": [{"key": "behavior", "max": 12}, {"key": "homework", "max": 18}]})
-        out = self.svc.grade_parts_put({"parts": [{"key": "quiz", "max": 25}]})["parts"]
-        self.assertEqual({p["key"]: p["max"] for p in out}, {"behavior": 12, "attendance": 10, "classwork": 15, "homework": 18, "quiz": 25})
+    def test_a_part_sent_without_a_mark_keeps_the_mark_it_has_and_a_part_not_sent_is_taken_away(self):
+        self.svc.grade_parts_put({"parts": [{"key": "behavior", "max": 12}, {"key": "homework", "max": 18}, {"key": "quiz", "max": 20}]})
+        out = self.svc.grade_parts_put({"parts": [{"key": "homework"}, {"key": "quiz", "max": 25}]})["parts"]
+        self.assertEqual({p["key"]: p["max"] for p in out}, {"homework": 18, "quiz": 25})
 
 
 class CF:

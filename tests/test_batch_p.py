@@ -170,9 +170,9 @@ class TestPublishNeedsEveryone(TeacherCase):
 class TestWeeklyUploadWithADeletedPart(AiCase):
     def test_marks_only_in_a_deleted_part_do_not_build_a_broken_delete(self):
         names = self.svc.get_students("g4-a")["names"]
-        key = next(p["key"] for p in self.svc.grade_parts_put({"parts": [{"key": "", "label": "Monthly exam", "max": 30}]})["parts"] if not p["builtin"])
+        key = next(p["key"] for p in self.svc.grade_parts_put({"parts": [{"key": k} for k in ("behavior", "attendance", "classwork", "homework", "quiz")] + [{"key": "", "label": "Monthly exam", "max": 30}]})["parts"] if not p["builtin"])
         self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 1, "rows": [{"name": names[0], "marks": {key: 20}}, {"name": names[1], "marks": {"quiz": 15}}]})
-        self.svc.grade_parts_put({"parts": []})                                                # the extra part is deleted: Sara's only mark is now in a part that is gone
+        self.svc.grade_parts_put({"parts": [{"key": k} for k in ("behavior", "attendance", "classwork", "homework", "quiz")], "confirm_drop": True})                                                # the extra part is deleted: Sara's only mark is now in a part that is gone
         srv = Server()
         srv.grades = [{"student_code": "s1", "trimester": 0, "week": 1, "subject": "ICT", "item": "Monthly exam", "score": 20, "max_score": 30, "teacher_id": ME}]
         cfg = {"role": "teacher", "url": "http://x", "key": "k", "refresh": "r"}

@@ -1,24 +1,29 @@
 """The final result of a student in one subject, one trimester (pure arithmetic, no files, no network).
 
-The weekly marks have five parts (behavior, attendance, classwork, homework, quiz). Each part is averaged over the weeks on its own, the averages are
-added up and turned into a mark out of 85, and the teacher writes the last 15 marks by hand at the end: 85 + 15 = 100.
+The weekly marks have parts (the school's list is in school_config.py; a teacher can add or remove parts). Each part is averaged over the weeks on its own,
+the averages are added up and turned into the term work (out of TERM_MAX, or out of the plain sum of the parts), and the teacher writes the final exam mark
+by hand at the end (out of FINAL_MAX). The total is their sum, out of whatever the two maximums add up to: nothing has to be 100.
 Parts nobody in the class was marked on in this trimester are left out (a class that has had no quiz yet is not penalised); a student with no mark
 in a part the class does have counts 0 there. An absent week has no marks, so it is not in the average."""
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
-AVG_OUT_OF = 85
-FINAL_OUT_OF = 15
+from . import school_config as SC
 
 # the grade labels: the smallest percentage that gets the label, highest first. The administration can change them (school server setting "grade_scale").
-DEFAULT_SCALE = [
-    {"min": 85, "ar": "ممتاز", "en": "Excellent"},
-    {"min": 75, "ar": "جيد جدًا", "en": "Very good"},
-    {"min": 65, "ar": "جيد", "en": "Good"},
-    {"min": 50, "ar": "مقبول", "en": "Pass"},
-    {"min": 0, "ar": "ضعيف", "en": "Needs work"},
-]
+DEFAULT_SCALE = [dict(r) for r in SC.GRADE_SCALE]
+
+
+def limits(subject: str | None) -> tuple[float | None, float]:
+    """(term_max or None, final_max) of a subject: the school's numbers, unless the subject has its own in school_config.SUBJECT_MAX."""
+    own = {}
+    want = subject_key(subject) if subject else ""
+    for name, v in SC.SUBJECT_MAX.items():
+        if want and subject_key(name) == want:
+            own = v
+            break
+    return own.get("term_max", SC.TERM_MAX), own.get("final_max", SC.FINAL_MAX)
 
 
 def round_half_up(x: float, digits: int = 2) -> float:
@@ -68,12 +73,13 @@ def validate_scale(raw) -> list[dict]:
     return sorted(out, key=lambda x: -x["min"])
 
 
-def label_for(total, scale=None) -> dict | None:
-    """The label ({"ar", "en"}) of a total out of 100, or None when there is no total yet."""
-    if total is None:
+def label_for(total, scale=None, of: float = 100) -> dict | None:
+    """The label ({"ar", "en"}) of a total out of `of` (the labels are percentages, so 47 out of 60 is 78%), or None when there is no total yet."""
+    if total is None or not of:
         return None
+    pct = total / of * 100
     for r in clean_scale(scale or DEFAULT_SCALE):
-        if total >= r["min"]:
+        if pct >= r["min"] - 1e-9:
             return {"ar": r["ar"], "en": r["en"]}
     return None
 
@@ -92,21 +98,31 @@ def active_parts(weeks: list[dict], names: list[str], parts: dict[str, float]) -
     return {p: m for p, m in parts.items() if any(p in (w.get("marks", {}).get(n) or {}) for w in weeks for n in names)}
 
 
-def compute(weeks: list[dict], names: list[str], finals: dict, parts: dict[str, float], scale=None) -> list[dict]:
-    """One row per name: {"name", "parts": {part: average or None}, "out85", "final", "total", "label"}.
-    out85 is None when the class has no marks at all this trimester; total is None until both out85 and final exist."""
+_SCHOOL = object()          # "the school's number" (school_config), as opposed to None = no term maximum
+
+
+def compute(weeks: list[dict], names: list[str], finals: dict, parts: dict[str, float], scale=None, term_max=_SCHOOL, final_max: float | None = None) -> list[dict]:
+    """One row per name: {"name", "parts": {part: average or None}, "term", "term_max", "final", "final_max", "total", "total_max", "label"}.
+    term is None when the student has no marks at all this trimester; total is None until both term and final exist.
+    term_max: not given = the school's (school_config.TERM_MAX); None = no conversion (the term work is out of the sum of the parts that were marked)."""
     live = active_parts(weeks, names, parts)
+    if term_max is _SCHOOL:
+        term_max = SC.TERM_MAX
+    tmax = term_max if term_max else (sum(live.values()) if live else None)
+    fmax = SC.FINAL_MAX if final_max is None else final_max
     rows = []
     for n in names:
         avgs = part_averages(weeks, n, parts)
-        out85 = None
+        term = None
         if live and any(avgs[p] is not None for p in live):         # a student with no mark at all this trimester has no result (not a zero)
             got = sum(avgs[p] or 0 for p in live)
-            out85 = round_half_up(got / sum(live.values()) * AVG_OUT_OF)
+            term = round_half_up(got / sum(live.values()) * tmax)
         fin = finals.get(n)
         fin = None if fin is None else float(fin)
-        total = round_half_up(out85 + fin) if out85 is not None and fin is not None else None
-        rows.append({"name": n, "parts": avgs, "out85": out85, "final": fin, "total": total, "label": label_for(total, scale)})
+        total = round_half_up(term + fin) if term is not None and fin is not None else None
+        tot_max = round_half_up(tmax + fmax) if tmax else None
+        rows.append({"name": n, "parts": avgs, "term": term, "term_max": tmax, "final": fin, "final_max": fmax, "total": total, "total_max": tot_max,
+                     "label": label_for(total, scale, tot_max or 100)})
     return rows
 
 

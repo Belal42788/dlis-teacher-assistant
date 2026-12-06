@@ -1,4 +1,5 @@
-"""Final results: the average of the weekly marks (out of 85) + the 15 marks the teacher writes at the end, per student, per subject, per trimester.
+"""Final results: the term work (the average of the weekly marks) + the final exam mark the teacher writes at the end, per student, per subject, per trimester.
+The maximums come from app/core/school_config.py (the school's, or the subject's own).
 
 The teacher sees the numbers here and sends them to the school server. Families see nothing until the administration publishes the class
 (table results_release). The certificates are made by the administration (see results_admin_service)."""
@@ -12,16 +13,16 @@ from ..core.errors import AppError
 from .grades_service import pick_person
 
 
-def _final(v):
-    """The teacher's final mark: a number from 0 to 15, or None (nothing written)."""
+def _final(v, top: float):
+    """The teacher's final mark: a number from 0 to `top`, or None (nothing written)."""
     if v is None or str(v).strip() == "":
         return None
     try:
         x = float(str(v).replace(",", ".").strip())
     except ValueError as e:
-        raise AppError("grade_out_of_range", f"The final mark must be a number from 0 to {R.FINAL_OUT_OF}.", status=400) from e
-    if not 0 <= x <= R.FINAL_OUT_OF:           # also false for nan
-        raise AppError("grade_out_of_range", f"The final mark must be between 0 and {R.FINAL_OUT_OF}.", status=400)
+        raise AppError("grade_out_of_range", f"The final mark must be a number from 0 to {top:g}.", status=400) from e
+    if not 0 <= x <= top:                      # also false for nan
+        raise AppError("grade_out_of_range", f"The final mark must be between 0 and {top:g}.", status=400)
     return int(x) if x == int(x) else round(x, 2)
 
 
@@ -59,11 +60,14 @@ class ResultsMixin:
         scale = self._grade_scale()
         all_parts = self._parts()
         maxes = {p["key"]: p["max"] for p in all_parts}
-        rows = R.compute(weeks, names, finals, maxes, scale)
+        subject = self._need_store().load_settings().subject
+        term_cap, final_of = R.limits(subject)
+        rows = R.compute(weeks, names, finals, maxes, scale, term_cap, final_of)
         live = R.active_parts(weeks, names, maxes)
+        term_of = rows[0]["term_max"] if rows else (term_cap or (sum(live.values()) if live else None))
         return {"room_id": room_id, "trimester": tri, "weeks": len(weeks), "parts": [p for p in all_parts if p["key"] in live],
-                "out_of": R.AVG_OUT_OF, "final_of": R.FINAL_OUT_OF, "scale": scale, "students": rows,
-                "uploaded": mine.get("uploaded", ""), "subject": self._need_store().load_settings().subject, "role": self._cloud_cfg()["role"]}
+                "term_of": term_of, "final_of": final_of, "total_of": round(term_of + final_of, 2) if term_of else None, "scale": scale, "students": rows,
+                "uploaded": mine.get("uploaded", ""), "subject": subject, "role": self._cloud_cfg()["role"]}
 
     def results_put(self, b: dict) -> dict:
         """Saves the final marks typed on the screen: {"room_id", "trimester", "finals": {name: mark or ""}}. An empty box clears the mark."""
@@ -71,8 +75,9 @@ class ResultsMixin:
         self._room(room)
         valid = set(self.get_students(room)["names"])
         finals = {}
+        top = R.limits(self._need_store().load_settings().subject)[1]
         for name, v in (b.get("finals") or {}).items():
-            if name in valid and (x := _final(v)) is not None:
+            if name in valid and (x := _final(v, top)) is not None:
                 finals[name] = x
         data = self._results()
         key = f"{room}|{tri}"
@@ -95,6 +100,12 @@ class ResultsMixin:
             if name and R.subject_key(name) == want:
                 return name
         return typed
+
+    @staticmethod
+    def _part_breakdown(parts: list[dict], row: dict) -> list[dict]:
+        """What the certificate prints in the part columns: [{"k", "ar", "en", "v" (the student's average in the part or None), "m" (the part's mark)}]."""
+        return [{"k": p["key"], "ar": p.get("label_ar") or p["label"], "en": p["label"], "v": None if row["parts"].get(p["key"]) is None else round(row["parts"][p["key"]], 2), "m": p["max"]}
+                for p in parts]
 
     @staticmethod
     def _chunks(codes: list, n: int = 50):
@@ -125,11 +136,12 @@ class ResultsMixin:
                 ambiguous.append(s["name"]); continue
             if not code:
                 missing.append(s["name"]); continue
-            if s["out85"] is None and s["final"] is None:
+            if s["term"] is None and s["final"] is None:
                 gone.append(code); continue
-            if s["out85"] is None:
+            if s["term"] is None:
                 no_average.append(s["name"])             # a final mark but no weekly marks at all: the total can never be worked out, say so
-            rows.append({"student_code": code, "trimester": tri, "subject": subject, "avg_score": s["out85"], "final_score": s["final"]})
+            rows.append({"student_code": code, "trimester": tri, "subject": subject, "avg_score": s["term"], "final_score": s["final"],
+                         "avg_max": s["term_max"] or res["term_of"] or 1, "final_max": s["final_max"], "parts": self._part_breakdown(res["parts"], s)})
         # what THIS account already sent for the class and term: a copy under another name, and students who are no longer in the list
         uid = c.uid() if hasattr(c, "uid") else ""
         mine = []
@@ -143,7 +155,12 @@ class ResultsMixin:
         q = urllib.parse.quote
         try:
             if rows:
-                c.upsert("results", rows, "student_code,trimester,subject")
+                try:
+                    c.upsert("results", rows, "student_code,trimester,subject")
+                except AppError as e:
+                    if e.details.get("http") == 400 and e.details.get("server_code") in ("PGRST204", "42703"):
+                        raise AppError("server_not_updated", "The school server is not updated for the new marks yet. Ask the administration.", status=409) from e
+                    raise
             for code in gone:                      # nothing to show for this student any more
                 c.delete("results", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&subject=eq.{q(subject, safe='')}")
         except AppError as e:

@@ -101,17 +101,25 @@ class GradesMixin:
             return GP.default_parts()          # a damaged file never stops the sheet from opening
 
     def grade_parts_put(self, b: dict) -> dict:
-        """Saves the parts typed in the settings box. A mark already written must still fit: a part cannot be made smaller than the biggest mark in it."""
-        new = GP.clean_parts(b.get("parts"), self._parts())
+        """Saves the parts typed in the settings box. A mark already written must still fit: a part cannot be made smaller than the biggest mark in it.
+        A part that is taken away while weeks already have marks in it is only taken away after the teacher confirms ("confirm_drop"): those marks stop counting."""
+        old = self._parts()
+        new = GP.clean_parts(b.get("parts"), old)
         biggest: dict[str, float] = {}
+        written: dict[str, int] = {}
         for sheet in self._grades().values():
             for marks in (sheet.get("marks") or {}).values():
                 for k, v in marks.items():
                     if k != "lms":
                         biggest[k] = max(biggest.get(k, 0), v)
+                        written[k] = written.get(k, 0) + 1
         for p in new:
             if biggest.get(p["key"], 0) > p["max"]:
                 raise AppError("part_has_bigger_marks", f"{p['label']}: a mark of {biggest[p['key']]} is already written, so this part cannot be less than that.", status=409)
+        kept = {p["key"] for p in new}
+        dropped = [{"key": p["key"], "label": p["label"], "marks": written[p["key"]]} for p in old if p["key"] not in kept and written.get(p["key"])]
+        if dropped and not b.get("confirm_drop"):
+            raise AppError("part_has_marks", "Some parts you took away already have marks.", status=409, parts=dropped)
         self._need_store().write_json(self._parts_path(), new)
         return {"parts": new}
 

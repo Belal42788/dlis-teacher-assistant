@@ -44,7 +44,7 @@ export async function renderResults(root) {
   };
   const later = () => { status.textContent = "…"; clearTimeout(timer); timer = setTimeout(save, 700); };
   const cells = new Map();     // name -> { total, label } cells, refreshed after each save
-  const paintTotals = () => data.students.forEach((s) => { const c = cells.get(s.name); if (c) { c.out.textContent = show(s.out85); c.total.textContent = show(s.total); c.label.textContent = s.label ? s.label[getLang()] : "—"; } });
+  const paintTotals = () => data.students.forEach((s) => { const c = cells.get(s.name); if (c) { c.out.textContent = show(s.term); c.total.textContent = show(s.total); c.label.textContent = s.label ? s.label[getLang()] : "—"; } });
 
   async function load() {
     clearTimeout(timer); await saving;
@@ -63,10 +63,10 @@ export async function renderResults(root) {
     });
     box.replaceChildren(
       r.role === "admin" ? h("div", { class: "row", style: { marginBottom: ".6rem" } }, h("a", { class: "btn", href: "#/resultsadmin" }, icon("settings"), t("ra_open"))) : null,
-      h("p", { class: "muted small" }, t("rs_how", { n: r.weeks, a: r.out_of, b: r.final_of })),
+      h("p", { class: "muted small" }, t("rs_how", { n: r.weeks, a: r.term_of, b: r.final_of })),
       !parts.length ? h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("rs_no_marks"))) : null,
       h("div", { class: "tbl" }, h("table", { class: "tasks-table gr-table" },
-        h("thead", {}, h("tr", {}, h("th", {}, t("students")), parts.map((p) => h("th", {}, partLabel(p))), h("th", {}, t("rs_out", { a: r.out_of })), h("th", {}, t("rs_final_of", { b: r.final_of })), h("th", {}, t("rs_total")), h("th", {}, t("rs_label")))),
+        h("thead", {}, h("tr", {}, h("th", {}, t("students")), parts.map((p) => h("th", {}, partLabel(p))), h("th", {}, t("rs_out", { a: r.term_of })), h("th", {}, t("rs_final_of", { b: r.final_of })), h("th", {}, t("rs_total", { c: r.total_of })), h("th", {}, t("rs_label")))),
         h("tbody", {}, rows))),
       h("div", { class: "row", style: { marginTop: ".6rem" } }, status),
       r.role === "teacher" || r.role === "admin"
