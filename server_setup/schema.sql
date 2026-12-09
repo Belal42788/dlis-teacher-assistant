@@ -194,10 +194,11 @@ begin
   select * into v from activation_codes where code = upper(replace(trim(p_code), '-', '')) for update;
   if not found then return claim_fail(); end if;
   me := my_role();
+  if me not in ('parent', 'student') then return claim_fail(); end if;      -- a teacher's or the administration's account never takes a code (a code would turn it into a family's account)
   if v.kind = 'student' then                                  -- the student's own code: a brand-new account becomes that student's login
     if exists (select 1 from student_accounts where user_id = auth.uid() and student_code = v.student_code) then return v.student_code; end if;
     if me <> 'parent' or exists (select 1 from parent_students where parent_id = auth.uid()) then return claim_fail(); end if;
-    if v.uses >= v.max_uses or exists (select 1 from student_accounts where student_code = v.student_code) then return claim_fail(); end if;
+    if v.uses >= v.max_uses or exists (select 1 from student_accounts where student_code = v.student_code) then return '!bad'; end if;      -- a used-up code is not a wrong guess: it must not lock the family's own account
     update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
     insert into student_accounts (user_id, student_code) values (auth.uid(), v.student_code);
     update profiles set role = 'student' where id = auth.uid();
@@ -207,7 +208,7 @@ begin
   if exists (select 1 from parent_students where parent_id = auth.uid() and student_code = v.student_code) then
     return v.student_code;                                   -- the same parent typing it again: nothing changes
   end if;
-  if v.uses >= v.max_uses then return claim_fail(); end if;    -- usually two parents per child
+  if v.uses >= v.max_uses then return '!bad'; end if;          -- usually two parents per child; a used-up code is not a wrong guess (it does not count toward the lock)
   update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
   insert into parent_students (parent_id, student_code) values (auth.uid(), v.student_code) on conflict do nothing;
   return v.student_code;
@@ -279,12 +280,13 @@ create index if not exists i_thr_student on threads (student_code);
 alter table threads enable row level security;   alter table messages enable row level security;
 alter table thread_reads enable row level security;   alter table message_reports enable row level security;
 
-create or replace function teaches_student(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from teacher_classes tc join students s on s.class_id = tc.class_id where tc.teacher_id = p_teacher and s.code = p_student) $$;
 create or replace function is_parent_of(p_student text) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from parent_students where parent_id = auth.uid() and student_code = p_student) $$;
 create or replace function is_student_account(p_student text) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from student_accounts where user_id = auth.uid() and student_code = p_student) $$;
+create or replace function teaches_student(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
+$$ select exists (select 1 from teacher_classes tc join students s on s.class_id = tc.class_id where tc.teacher_id = p_teacher and s.code = p_student)
+   and (my_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student)) $$;      -- answers only about the caller's own child or own teaching: it is not a way to look up other people's students
 
 -- who may READ a conversation: its teacher, the child's parents (both kinds of talk), the child (only the child's own talks with the teachers), and the administration
 -- thread_can_see looks only at the values it is given (it never reads the threads table), so the rule can be applied to a row that is being inserted:
@@ -336,11 +338,19 @@ create trigger on_message_stamp before insert on messages for each row execute f
 drop trigger if exists on_message_sent on messages;
 create trigger on_message_sent after insert on messages for each row execute function touch_thread();
 
+-- functions are open to everyone by default (Supabase hands EXECUTE to anon and authenticated): close what an app has no reason to call
+revoke all on function touch_thread() from public, anon, authenticated;
+revoke all on function stamp_message() from public, anon, authenticated;
+revoke all on function new_user() from public, anon, authenticated;
+revoke all on function teaches_student(uuid, text) from public, anon;
+grant execute on function teaches_student(uuid, text) to authenticated;
+
 drop policy if exists p_tr_own on thread_reads;
 create policy p_tr_own on thread_reads for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and thread_visible(thread_id));
 
 drop policy if exists p_rep_new on message_reports;
-create policy p_rep_new on message_reports for insert with check (reporter_id = (select auth.uid()) and message_visible(message_id));
+create policy p_rep_new on message_reports for insert with check (reporter_id = (select auth.uid()) and message_visible(message_id)
+  and not exists (select 1 from messages m where m.id = message_id and m.sender_id = (select auth.uid())));      -- nobody reports their own message
 drop policy if exists p_rep_read on message_reports;
 create policy p_rep_read on message_reports for select using ((select my_role()) = 'admin' or reporter_id = (select auth.uid()));
 drop policy if exists p_rep_done on message_reports;
@@ -385,6 +395,7 @@ create or replace function my_timetable_classes() returns setof text language sq
 $$ select distinct t.class_id from class_timetable t, (select lower(btrim(full_name)) as me from profiles where id = auth.uid()) p
    where p.me <> '' and p.me = any (select lower(btrim(x)) from unnest(regexp_split_to_array(t.teacher, '\s*[,/&;+]\s*')) x) $$;
 
+drop policy if exists p_tc_write on teacher_classes;      -- the first version let a teacher link themselves to ANY class; a leftover policy would still allow it (policies add up)
 drop policy if exists p_tc_ins on teacher_classes;
 create policy p_tc_ins on teacher_classes for insert with check ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()) and class_id in (select my_timetable_classes()));
 drop policy if exists p_tc_admin on teacher_classes;
@@ -411,6 +422,8 @@ create policy p_wp_write on week_plans for all
 
 -- the files: a teacher adds files and reads, replaces or deletes only their own; the administration does everything
 drop policy if exists p_files_staff on storage.objects;
+drop policy if exists p_files_teacher_add on storage.objects;      -- older versions of the teacher's file rules: dropped so only the rule below applies
+drop policy if exists p_files_teacher_own on storage.objects;
 drop policy if exists p_files_admin on storage.objects;
 create policy p_files_admin on storage.objects for all using (bucket_id = 'files' and (select my_role()) = 'admin') with check (bucket_id = 'files' and (select my_role()) = 'admin');
 drop policy if exists p_files_teacher on storage.objects;

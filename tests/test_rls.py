@@ -395,6 +395,62 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, f"delete from parent_students where parent_id = '{P3}' and student_code = 'st1';")
         self.assertEqual(self.count(P3, "grades"), 0)
 
+    # ------------------------------------------------------------------ privacy: what older versions of the rules must not leave behind
+    def test_15_leftover_rules_of_older_versions_are_removed(self):
+        """Policies add up (any one that allows is enough), so a rule an old schema created must be dropped by the new one, not just left unused."""
+        self.run_sql("""
+            create policy p_tc_write on teacher_classes for all using (my_role() in ('admin','teacher') and teacher_id = auth.uid()) with check (my_role() in ('admin','teacher') and teacher_id = auth.uid());
+            create policy p_files_teacher_add on storage.objects for insert with check (bucket_id = 'files' and my_role() = 'teacher');
+            create policy p_files_teacher_own on storage.objects for all using (bucket_id = 'files' and my_role() = 'teacher') with check (bucket_id = 'files' and my_role() = 'teacher');
+        """)
+        link = f"insert into teacher_classes (teacher_id, class_id, subject) values ('{T1}', 'c9', 'ICT');"
+        self.ok(T1, link)                                              # with the old rule left in place a teacher can take any class
+        self.run_sql("delete from teacher_classes where class_id = 'c9';")
+        self.run_sql(SCHEMA.read_text(encoding="utf-8"))               # the upgrade
+        self.no(T1, link)
+        left = self.run_sql("select string_agg(policyname, ',') from pg_policies where policyname in ('p_tc_write','p_files_teacher_add','p_files_teacher_own');")
+        self.assertEqual(left, "")
+        self.assertEqual(self.count(T1, "teacher_classes", f"teacher_id = '{T1}'"), 1)      # their own link is untouched
+
+    def test_16_codes_belong_to_families_only(self):
+        self.refused(T2, "PARENT02")                                   # a teacher's account must not become a parent of a child
+        self.refused(ADMIN, "PARENT02")
+        self.refused(T2, "STUDENT3")
+        self.assertEqual(self.run_sql(f"select count(*) from parent_students where parent_id in ('{T1}','{T2}','{ADMIN}');"), "0")
+        self.assertEqual(self.run_sql(f"select role from profiles where id in ('{T2}','{ADMIN}') order by role;"), "admin\nteacher")
+        # a code that has been used up is turned away, but it is not a wrong guess: it does not move the family's own account toward the lock
+        u1, u2, u3 = ("00000000-0000-0000-0000-0000000000e%d" % i for i in (1, 2, 3))
+        self.run_sql(f"""insert into auth.users (id, email) values ('{u1}','u1'),('{u2}','u2'),('{u3}','u3');
+                         insert into activation_codes (code, student_code, kind, max_uses) values ('ONEUSE01','st3','parent',1);""")
+        self.assertEqual(self.ok(u1, "select claim_student('ONEUSE01');").splitlines()[-1], "st3")
+        self.refused(u2, "ONEUSE01")                                   # used up
+        self.refused(u3, "STUDENT3")                                   # a student code that already has its account
+        wrong = lambda who: self.run_sql(f"select coalesce(max(wrong), 0) from claim_attempts where user_id = '{who}';")
+        self.assertEqual(wrong(u2), "0")
+        self.assertEqual(wrong(u3), "0")
+        self.refused(u2, "NOSUCH01")                                   # a code that does not exist still counts
+        self.assertEqual(wrong(u2), "1")
+
+    def test_17_helpers_do_not_answer_strangers_and_nobody_reports_their_own_message(self):
+        priv = lambda role, fn: self.run_sql(f"select has_function_privilege('{role}', '{fn}', 'execute');")
+        for fn in ("touch_thread()", "stamp_message()", "new_user()", "claim_fail()"):
+            self.assertEqual((priv("anon", fn), priv("authenticated", fn)), ("f", "f"), fn)       # only the server's own triggers use these
+        self.assertEqual((priv("anon", "teaches_student(uuid,text)"), priv("authenticated", "teaches_student(uuid,text)")), ("f", "t"))
+        ask = lambda who, teacher, code: self.ok(who, f"select teaches_student('{teacher}', '{code}');").splitlines()[-1]
+        self.assertEqual(ask(P1, T1, "st1"), "t")                      # a parent asking about their own child's teacher
+        self.assertEqual(ask(T1, T1, "st1"), "t")                      # a teacher about their own class
+        self.assertEqual(ask(ADMIN, T1, "st1"), "t")
+        self.assertEqual(ask(P2, T1, "st1"), "f")                      # but nobody can use it to look up other people's students
+        self.assertEqual(ask(T2, T1, "st1"), "f")
+        self.assertEqual(ask(P3, T1, "st3"), "f")
+        # reporting: a message by someone else yes, one's own no
+        mine = self.run_sql("select id from messages where body = 'Hello teacher';")      # written by P1
+        theirs = self.run_sql("select id from messages where body = 'Hello parent';")     # written by T1
+        self.no(P1, f"insert into message_reports (message_id, reason) values ('{mine}', 'my own');")
+        self.ok(P1, f"insert into message_reports (message_id, reason) values ('{theirs}', 'not nice');")
+        self.no(T1, f"insert into message_reports (message_id, reason) values ('{theirs}', 'my own');")
+        self.ok(T1, f"insert into message_reports (message_id, reason) values ('{mine}', 'not nice');")
+
 
 
 if __name__ == "__main__":
