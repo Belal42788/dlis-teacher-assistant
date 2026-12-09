@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.parse
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
 from ..core import paths
 from ..core.cloud import Cloud, clean_url
@@ -361,7 +361,7 @@ class CloudMixin:
         out.parent.mkdir(parents=True, exist_ok=True)
         counts = {}
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for t in ("profiles", "classes", "students", "activation_codes", "parent_students", "grades", "publications", "week_plans", "announcements", "class_timetable"):
+            for t in ("profiles", "students", "activation_codes", "parent_students", "student_accounts", "teacher_classes", "grades", "results", "results_release", "publications", "week_plans", "announcements", "class_timetable", "school_settings"):
                 rows, off = [], 0
                 while True:
                     part = c.select(t, f"select=*&limit=1000&offset={off}")
@@ -732,13 +732,13 @@ class CloudMixin:
                     mapping[key]["student_activation"] = sact
                     new_codes.append({"code": sact, "student_code": mapping[key]["student"], "kind": "student", "max_uses": 1})
                 rows.append((name, mapping[key]["activation"], mapping[key].get("student_activation", "")))
-                everyone.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": _typed_name(name, got["english"][i] if i < len(got["english"]) else ""), "display_name_en": english})
+                everyone.append({"code": mapping[key]["student"], "class_id": room.id, "grade_id": room.grade_id, "display_name": _typed_name(name, got["english"][i] if i < len(got["english"]) else ""), "display_name_en": english, "archived_at": None})      # None: a student who is in the list again is brought back from the archive
             if rows:
                 sheet.append((room, rows))
                 filled.add(room.id)
         if everyone:                                   # every student, every time: a changed spelling reaches the server too
             c.upsert("students", everyone, "code")
-        removed, in_use = self._drop_stale_students(c, filled, {e["code"] for e in everyone})
+        removed, in_use = self._archive_stale_students(c, filled, {e["code"] for e in everyone})
         if new_codes:
             c.upsert("activation_codes", new_codes, "code")
         store.write_json(self._codes_path(), mapping)
@@ -796,16 +796,18 @@ class CloudMixin:
         return out
 
     @staticmethod
-    def _drop_stale_students(c, class_ids: set, keep: set) -> tuple[int, int]:
-        """Old copies of a student (the name was corrected, so the program made a new student and the old one stayed on the server) are removed,
-        unless a parent, a student account, a grade or a conversation already uses them. Returns (removed, still in use)."""
+    def _archive_stale_students(c, class_ids: set, keep: set) -> tuple[int, int]:
+        """Students the server has in these classes but this run's lists do not (a name was corrected so the program made a new copy, or the list is shorter than the server's)
+        are ARCHIVED, never deleted: their codes, links and chats stay, and they come back when they are in the list again. A copy a parent, a student account,
+        a grade or a conversation already uses is left alone. Returns (archived, still in use)."""
         if not class_ids:
             return 0, 0
-        stale = [r["code"] for r in c.select("students", f"select=code&class_id=in.({','.join(urllib.parse.quote(i, safe='') for i in sorted(class_ids))})&limit=5000") if r["code"] not in keep]
+        stale = [r["code"] for r in c.select("students", f"select=code&archived_at=is.null&class_id=in.({','.join(urllib.parse.quote(i, safe='') for i in sorted(class_ids))})&limit=5000") if r["code"] not in keep]
         used = CloudMixin._in_use(c, stale)
         free = [x for x in stale if x not in used]
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         for i in range(0, len(free), 50):
-            c.delete("students", "code=in.(" + ",".join(urllib.parse.quote(x, safe="") for x in free[i:i + 50]) + ")")
+            c.update("students", "code=in.(" + ",".join(urllib.parse.quote(x, safe="") for x in free[i:i + 50]) + ")", {"archived_at": now})
         return len(free), len(used)
 
     def _codes_sheet(self, sheet):

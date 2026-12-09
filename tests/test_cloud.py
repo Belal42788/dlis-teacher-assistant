@@ -489,13 +489,18 @@ class TestStudentNames(unittest.TestCase):
         self.assertEqual(_typed_name("بلال أحمد", ""), "بلال أحمد")
 
         class C:
-            def __init__(self): self.gone = []
+            def __init__(self): self.calls = []
             def select(self, t, q):
+                self.calls.append(("select", t, q))
                 if t == "students": return [{"code": "new"}, {"code": "old-free"}, {"code": "old-used"}]
                 if t == "parent_students": return [{"student_code": "old-used"}]
                 return []
-            def delete(self, t, q): self.gone.append(q)
+            def update(self, t, q, row): self.calls.append(("update", t, q, row))
+            def delete(self, t, q): self.calls.append(("delete", t, q))
         c = C()
-        self.assertEqual(CloudMixin._drop_stale_students(c, {"g4-a"}, {"new"}), (1, 1))             # the unused old copy goes, the one a parent already uses stays
-        self.assertEqual(c.gone, ["code=in.(old-free)"])
-        self.assertEqual(CloudMixin._drop_stale_students(C(), set(), set()), (0, 0))                 # a class without a local list is never emptied
+        self.assertEqual(CloudMixin._archive_stale_students(c, {"g4-a"}, {"new"}), (1, 1))         # the unused old copy is archived, the one a parent already uses stays as it is
+        self.assertEqual([x for x in c.calls if x[0] == "update"][0][:3], ("update", "students", "code=in.(old-free)"))
+        self.assertEqual(list([x for x in c.calls if x[0] == "update"][0][3]), ["archived_at"])
+        self.assertFalse([x for x in c.calls if x[0] == "delete"])                                   # nothing is ever deleted
+        self.assertIn("archived_at=is.null", [x for x in c.calls if x[0] == "select" and x[1] == "students"][0][2])   # already archived ones are not archived again
+        self.assertEqual(CloudMixin._archive_stale_students(C(), set(), set()), (0, 0))                 # a class without a local list is never emptied

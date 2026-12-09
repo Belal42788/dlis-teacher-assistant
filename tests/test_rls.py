@@ -451,6 +451,30 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, f"insert into message_reports (message_id, reason) values ('{theirs}', 'my own');")
         self.ok(T1, f"insert into message_reports (message_id, reason) values ('{mine}', 'not nice');")
 
+    def test_18_an_archived_student_is_hidden_and_can_be_brought_back(self):
+        fam, stu = ("00000000-0000-0000-0000-0000000000f%d" % i for i in (1, 2))
+        self.run_sql(f"""insert into auth.users (id, email) values ('{fam}','fam'),('{stu}','stu');
+                         insert into students (code, class_id, grade_id, display_name) values ('st9','c1','g4','Leaver');
+                         insert into activation_codes (code, student_code, kind, max_uses) values ('PARENT09','st9','parent',2),('STUDENT9','st9','student',1),('PARENT10','st9','parent',2);""")
+        self.assertEqual(self.ok(fam, "select claim_student('PARENT09');").splitlines()[-1], "st9")
+        self.ok(stu, "select claim_student('STUDENT9');")
+        self.assertEqual((self.count(fam, "students", "code = 'st9'"), self.count(stu, "students", "code = 'st9'"), self.count(T1, "students", "code = 'st9'")), (1, 1, 1))
+        self.assertIn("c1", self.ok(fam, "select my_classes();"))
+        self.untouched(T1, "update students set archived_at = now() where code = 'st9';")      # a teacher cannot archive
+        self.ok(ADMIN, "update students set archived_at = now() where code = 'st9';")
+        self.assertEqual((self.count(fam, "students", "code = 'st9'"), self.count(stu, "students", "code = 'st9'"), self.count(T1, "students", "code = 'st9'")), (0, 0, 0))   # gone from the family, the child and the teacher
+        self.assertEqual(self.count(ADMIN, "students", "code = 'st9'"), 1)                                            # the administration still sees it
+        left = self.ok(fam, "select count(*) from (select my_classes() as c) x where c = 'c1';").splitlines()[-1]      # st1's family also reads c1, but THIS family has only the archived child
+        self.assertEqual(left, "0")
+        self.assertEqual(self.run_sql("select count(*) from parent_students where student_code = 'st9';"), "1")        # the link is kept, so bringing the student back restores everything
+        newbie = "00000000-0000-0000-0000-0000000000f3"
+        self.run_sql(f"insert into auth.users (id, email) values ('{newbie}','newbie');")
+        self.refused(newbie, "PARENT10")                                                                              # a dead code is turned away...
+        self.assertEqual(self.run_sql(f"select coalesce(max(wrong), 0) from claim_attempts where user_id = '{newbie}';"), "0")   # ...and is not counted as a wrong guess
+        self.ok(ADMIN, "update students set archived_at = null where code = 'st9';")
+        self.assertEqual((self.count(fam, "students", "code = 'st9'"), self.count(T1, "students", "code = 'st9'")), (1, 1))
+        self.assertEqual(self.ok(newbie, "select claim_student('PARENT10');").splitlines()[-1], "st9")
+
 
 
 if __name__ == "__main__":

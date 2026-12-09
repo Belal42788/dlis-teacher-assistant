@@ -10,7 +10,7 @@
 import csv
 import re
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 
 from ..core.errors import AppError
 from ..core.presets import GRADE_PRESETS
@@ -129,8 +129,8 @@ class YearEndMixin:
 
     def yearend_server_run(self, b: dict) -> dict:
         """Administration only, after the local end of the year: the school server follows.
-        A backup of the server tables first; students move to their new class (the families stay linked); the students who left are deleted
-        with their codes, links and marks; this year's marks, week plans and published files are cleared. Safe to run again if it stops half way."""
+        A backup of the server tables first; students move to their new class (the families stay linked); the students who left are archived
+        (kept, hidden from families, can be brought back); this year's marks, results, week plans and published files are cleared (they stay in the backup). Safe to run again if it stops half way."""
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         if not b.get("confirm"):
@@ -151,8 +151,9 @@ class YearEndMixin:
             for i in range(0, len(codes), 50):
                 c.update("students", "code=in.(" + ",".join(codes[i:i + 50]) + ")", {"class_id": class_id, "grade_id": grade_id})
         gone = srv.get("removed", [])
-        for i in range(0, len(gone), 50):                                              # 3. who left: codes, links, marks and chats go with the student
-            c.delete("students", "code=in.(" + ",".join(gone[i:i + 50]) + ")")
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for i in range(0, len(gone), 50):                                              # 3. who left is archived, not deleted: record, codes, links and chats stay so they can be brought back
+            c.update("students", "code=in.(" + ",".join(gone[i:i + 50]) + ")", {"archived_at": now})
         pubs = c.select("publications", "select=id,file_path&limit=5000")              # 4. the old year's published files, marks and week plans
         paths_ = sorted({p["file_path"] for p in pubs if p.get("file_path")})
         for p in paths_:
@@ -161,6 +162,8 @@ class YearEndMixin:
             c.delete("publications", "created_at=gte.1970-01-01T00:00:00Z")
         c.delete("week_plans", "trimester=gte.0")
         c.delete("grades", "trimester=gte.0")
+        c.delete("results_release", "trimester=gte.0")                                  # the final results of the old year (they were in the backup above) and their release marks
+        c.delete("results", "trimester=gte.0")
         srv["done"] = True
         info["server"] = srv; info["server_at"] = datetime.now().isoformat(timespec="seconds")
         store.write_json(self._yearend_path(), info)

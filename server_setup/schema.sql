@@ -46,6 +46,9 @@ create table if not exists students (
 );
 -- the English spelling of the name, so a family that reads the portal in English sees the name in English
 alter table students add column if not exists display_name_en text not null default '';
+-- a student who left (or was missing from the last list) is ARCHIVED, never deleted: the record, the codes, the links and the chats stay so the administration can bring them back.
+-- Families and teachers no longer see an archived student; the administration still does.
+alter table students add column if not exists archived_at timestamptz;
 create table if not exists parent_students (
   parent_id uuid not null references auth.users on delete cascade,
   student_code text not null references students(code) on delete cascade,
@@ -109,8 +112,8 @@ alter table grades enable row level security;         alter table publications e
 alter table week_plans enable row level security;     alter table student_accounts enable row level security;
 
 create or replace function my_classes() returns setof text language sql stable security definer set search_path = public as
-$$ select s.class_id from students s join parent_students p on p.student_code = s.code where p.parent_id = auth.uid()
-   union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() $$;
+$$ select s.class_id from students s join parent_students p on p.student_code = s.code where p.parent_id = auth.uid() and s.archived_at is null
+   union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() and s.archived_at is null $$;
 
 drop policy if exists p_profiles_self on profiles;   create policy p_profiles_self on profiles for select using (id = (select auth.uid()) or (select my_role()) = 'admin');
 drop policy if exists p_profiles_admin on profiles;  create policy p_profiles_admin on profiles for update using ((select my_role()) = 'admin');
@@ -193,6 +196,7 @@ begin
   if coalesce(n, 0) >= 20 then return '!locked'; end if;
   select * into v from activation_codes where code = upper(replace(trim(p_code), '-', '')) for update;
   if not found then return claim_fail(); end if;
+  if exists (select 1 from students where code = v.student_code and archived_at is not null) then return '!bad'; end if;      -- the student left: the code is dead (not a wrong guess)
   me := my_role();
   if me not in ('parent', 'student') then return claim_fail(); end if;      -- a teacher's or the administration's account never takes a code (a code would turn it into a family's account)
   if v.kind = 'student' then                                  -- the student's own code: a brand-new account becomes that student's login
@@ -402,8 +406,9 @@ drop policy if exists p_tc_admin on teacher_classes;
 create policy p_tc_admin on teacher_classes for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
 drop policy if exists p_students_read on students;
-create policy p_students_read on students for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and class_id in (select my_taught_classes()))
-  or code in (select student_code from parent_students where parent_id = (select auth.uid())) or code in (select student_code from student_accounts where user_id = (select auth.uid())));
+create policy p_students_read on students for select using ((select my_role()) = 'admin' or (archived_at is null and (
+  ((select my_role()) = 'teacher' and class_id in (select my_taught_classes()))
+  or code in (select student_code from parent_students where parent_id = (select auth.uid())) or code in (select student_code from student_accounts where user_id = (select auth.uid())))));
 drop policy if exists p_ps_read on parent_students;
 create policy p_ps_read on parent_students for select using (parent_id = (select auth.uid()) or (select my_role()) = 'admin');
 

@@ -98,11 +98,27 @@ class TestServerBackup(AiCase):
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "admin"}), mock.patch.object(self.svc, "_cloud_client", return_value=Fake()):
             r = self.svc.cloud_backup()
         self.assertEqual(r["counts"]["students"], 1)
+        self.assertNotIn("classes", r["counts"])                                  # a table the server does not have
+        for t in ("results", "results_release", "student_accounts", "teacher_classes", "school_settings"):
+            self.assertIn(t, r["counts"], t)                                      # what the year-end clears must be in the backup first
         with zipfile.ZipFile(r["path"]) as z:
             self.assertEqual(json.loads(z.read("grades.json"))[0]["name"], "x")
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "teacher"}):
             with self.assertRaises(AppError):
                 self.svc.cloud_backup()
+
+
+class TestBackupNamesRealTables(unittest.TestCase):
+    def test_every_backed_up_table_exists_in_the_schema(self):
+        import re
+        root = Path(__file__).resolve().parent.parent
+        src = (root / "app" / "server" / "cloud_service.py").read_text(encoding="utf-8")
+        block = re.search(r"for t in \(([^)]*)\):\s*\n\s*rows, off", src).group(1)
+        names = re.findall(r'"([a-z_]+)"', block)
+        schema = (root / "server_setup" / "schema.sql").read_text(encoding="utf-8")
+        tables = set(re.findall(r"create table if not exists ([a-z_]+)", schema))
+        self.assertTrue(names)
+        self.assertFalse([n for n in names if n not in tables], "the backup asks for a table the server does not have")
 
 
 class TestAutoBackup(unittest.TestCase):

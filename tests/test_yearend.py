@@ -110,12 +110,13 @@ class TestYearEnd(helpers.AiCase):
         calls = self.fake.calls
         self.assertIn(("update", "students", "code=in.(s1)", {"class_id": "g5-a", "grade_id": "g5"}), calls)       # same code, new class
         self.assertIn(("update", "students", "code=in.(s3)", {"class_id": "g6-a", "grade_id": "g6"}), calls)
-        gone = [c for c in calls if c[:2] == ("delete", "students")]
-        self.assertEqual(len(gone), 1)
+        self.assertFalse([c for c in calls if c[:2] == ("delete", "students")])                                      # nobody who left is deleted
+        gone = [c for c in calls if c[:2] == ("update", "students") and "archived_at" in c[3]]
+        self.assertEqual(len(gone), 1)                                                                               # they are archived instead
         self.assertEqual(sorted(gone[0][2][len("code=in.("):-1].split(",")), ["s2", "s4"])
         self.assertIn(("remove", "files", "g4-a/x.pdf"), calls)
         self.assertEqual(sum(1 for c in calls if c == ("remove", "files", "g4-a/x.pdf")), 1)                         # a shared file is removed once
-        for t in ("grades", "week_plans", "publications"):
+        for t in ("grades", "week_plans", "publications", "results", "results_release"):
             self.assertTrue(any(c[:2] == ("delete", t) for c in calls), t)
         self.assertEqual((r["moved"], r["removed"], r["files"]), (2, 2, 1))
         self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
