@@ -100,7 +100,7 @@ export function landing({ switchLang, openFamily }) {
 
   const stages = h("section", { id: "stages", class: "lp_stages" }, h("div", { class: "lp_wrap" },
     text("span", "lp_k_stages", "lp_kick"), text("h2", "lp_stages_h"),
-    h("div", { class: "lp_sg" }, [1, 2, 3, 4].map((n) => rv("article", {}, h("span", { class: "lp_num", "aria-hidden": "true" }, "0" + n), h("span", { class: "lp_en", lang: "en" }, t("lp_e" + n)),
+    h("div", { class: "lp_sg" }, [1, 2, 3, 4].map((n) => rv("article", {}, h("span", { class: "lp_en", lang: "en" }, t("lp_e" + n)),
       h("h3", {}, t("lp_s" + n)), h("p", {}, t("lp_s" + n + "d")), h("p", { class: "lp_range" }, t(n === 1 ? "lp_s1r" : "lp_s" + n + "r")))))));
 
   const rows = [["person", "lp_r1"], ["people", "lp_r2"], ["book", "lp_r3"], ["heart", "lp_r4"], ["speech", "lp_r5"], ["hand", "lp_r6"], ["clock", "lp_r7"], ["grid", "lp_r8"], ["apple", "lp_r9"], ["screen", "lp_r10"]];
