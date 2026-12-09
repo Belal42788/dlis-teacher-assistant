@@ -82,11 +82,13 @@ threading.Thread(target=site.serve_forever, daemon=True).start()
 def shot(pg, name):
     if SHOTS: os.makedirs(SHOTS, exist_ok=True); pg.screenshot(path=f"{SHOTS}/{name}.png")
 
-def fresh(b, width):
+def fresh(b, width, landing=False):
+    # the first screen of a visitor without a session is the school's public page; every flow below starts from the family sign-in (#login) unless it is testing the public page itself
     ctx = b.new_context(viewport={"width": width, "height": 860}, device_scale_factor=1); ctx.clock.set_fixed_time("2026-11-30T10:00:00"); pg = ctx.new_page(); errs = []
+    ctx.add_init_script("new MutationObserver(() => { if (document.querySelector('.lp_root')) window.__lp = 1; }).observe(document, {childList: true, subtree: true});")
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
     pg.route("**/config.js", lambda r: r.fulfill(body=f'window.PORTAL={{url:"http://127.0.0.1:{fake.server_port}",key:"K"}};', content_type="text/javascript"))
-    pg.goto(f"http://127.0.0.1:{site.server_port}/index.html"); return pg, errs
+    pg.goto(f"http://127.0.0.1:{site.server_port}/index.html" + ("" if landing else "#login")); return pg, errs
 
 def nav(pg, tab): pg.click(f".tabs >> text={tab}")
 def sub(pg, name): pg.click(f".sub >> text={name}")
@@ -153,7 +155,9 @@ with sync_playwright() as p:
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "horizontal overflow"
     pg.click("#lang"); pg.wait_for_selector("text=Family portal"); shot(pg, "09-english")
     assert pg.inner_text(".pill.who").replace("\n", " ").strip() == "Parent · Ali Hassan Mohamed", "the child's name must turn English with the page: " + pg.inner_text(".pill.who")
-    pg.click("text=Sign out"); pg.wait_for_selector("text=Sign in"); assert pg.input_value("#em") == "p@x.com", "the email of the last sign in must be remembered"
+    pg.click("text=Sign out"); pg.wait_for_selector(".lp_root"); assert pg.is_visible(".lp_hdsign"), "signing out shows the school's public page"
+    assert pg.evaluate("document.documentElement.lang") == "en", "the public page follows the language that was chosen"; assert not pg.url.endswith("#login"), "the address of the public page has no #login"
+    pg.click(".lp_hdsign"); pg.click(".lp_family"); pg.wait_for_selector("#em"); assert pg.input_value("#em") == "p@x.com", "the email of the last sign in must be remembered"
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ the same family on a phone
     ROLE["v"] = "parent"; DB["threads"] = DB["threads"][:1]
@@ -202,7 +206,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ opening the site with an old access token: ONE refresh, and the family stays signed in
     ROLE["v"] = "parent"; ROT.update(on=True, valid={"RT-old"}, n=0); seen.clear(); pg, errs = fresh(b, 390)
     pg.evaluate("""localStorage.setItem('sess', JSON.stringify({access: 'x', refresh: 'RT-old', exp: 1, uid: 'u-parent', email: 'p@x.com'}))""")
-    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن", timeout=8000)
+    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن", timeout=8000); assert not pg.evaluate("window.__lp"), "a family with a saved session must never see the public page, not even for a moment"
     refreshes = [x for x in seen if x[0] == "POST" and "grant_type=refresh_token" in x[1]]
     assert len(refreshes) == 1, f"the many requests of one opening must share one refresh, not {len(refreshes)}"
     assert "RT1" in pg.evaluate("localStorage.getItem('sess')"), "the new refresh token must be kept"

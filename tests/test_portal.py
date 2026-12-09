@@ -29,13 +29,13 @@ class TestPortal(unittest.TestCase):
         run_check(self, "portal_check.py", "portal ok")
 
     def test_portal_files_are_all_there(self):
-        for rel in ("index.html", "portal.css", "config.js", "js/main.js", "js/core.js", "js/data.js", "js/study.js", "js/talk.js", "js/i18n.js", "js/calendar.js", "js/fresh.js", "calendar.json",
+        for rel in ("index.html", "portal.css", "config.js", "js/main.js", "js/core.js", "js/data.js", "js/study.js", "js/talk.js", "js/i18n.js", "js/calendar.js", "js/fresh.js", "js/landing.js", "landing.css", "assets/logo.png", "assets/hero.jpg", "calendar.json",
                     "img/logo-mark.png", "img/logo.png", "fonts/Cairo-Regular.ttf", "fonts/Cairo-Bold.ttf"):
             self.assertTrue((ROOT / "portal" / rel).is_file(), rel)
 
     def test_every_portal_text_exists_in_both_languages(self):
         import re
-        js = "".join((ROOT / "portal/js" / f).read_text(encoding="utf-8") for f in ("main.js", "study.js", "talk.js", "calendar.js"))
+        js = "".join((ROOT / "portal/js" / f).read_text(encoding="utf-8") for f in ("main.js", "study.js", "talk.js", "calendar.js", "landing.js"))
         text = (ROOT / "portal/js/i18n.js").read_text(encoding="utf-8")
         ar, en = text.split("const en = {")
         keys = lambda block: set(re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*):", block))

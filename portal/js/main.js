@@ -8,6 +8,7 @@ import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
 import { viewTimetable } from "./timetable.js";
 import { lastSeen, isNew } from "./fresh.js";
+import { landing } from "./landing.js";
 import { pubs, news } from "./data.js";
 
 const app = document.getElementById("app");
@@ -33,6 +34,28 @@ const paintBadge = () => document.querySelectorAll("[data-b]").forEach((b) => { 
 const school = () => (state.lang === "ar" ? CFG.schoolAr : CFG.schoolEn) || t("school");
 
 function setTitle() { document.title = `DLIS · ${t("app")}`; }
+
+// ---------------------------------------------------------------- the school's public page (what a visitor sees before signing in)
+// No top bar, no polling, nothing from the server. "Sign in as a student or a parent" sets #login in the address, and the hash branch below opens loginScreen(false).
+let onLanding = false;
+function landingScreen() {
+  stopAll(); clearInterval(poll); onLanding = true;
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  const html = document.documentElement, page = landing({
+    switchLang: (l) => { const y = window.scrollY; setLang(l); landingScreen(); window.scrollTo(0, y); const pill = app.querySelector(".lp_lang"); if (pill) pill.focus({ preventScroll: true }); },
+    openFamily: () => { location.hash = "login"; },
+  });
+  html.classList.add("lp_page");
+  onLeave(() => { onLanding = false; page.lpDispose(); html.classList.remove("lp_page", "lp_lock"); });
+  document.title = t("lp_title");
+  const md = document.querySelector('meta[name="description"]'); if (md) md.setAttribute("content", t("lp_desc"));
+  clear(app, page);
+}
+window.addEventListener("hashchange", () => {            // the address is the router for the two public screens (not for the signed-in portal)
+  if (store.get()) return;
+  if (location.hash === "#login" && onLanding) { window.scrollTo(0, 0); loginScreen(false); }
+  else if (!location.hash && !onLanding) landingScreen();
+});
 
 // ---------------------------------------------------------------- sign in / sign up
 function loginScreen(signup, note) {
@@ -83,7 +106,7 @@ function newPasswordScreen(access, refresh, expires) {
 }
 
 // ---------------------------------------------------------------- the page after sign in
-function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; loginScreen(false); }
+function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; landingScreen(); }
 function go(tab, sub) { route.tab = tab; if (sub) route.sub[tab] = sub; render(); window.scrollTo(0, 0); }
 
 function topBar() {
@@ -131,7 +154,7 @@ async function render() {
     const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, results: viewResults, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
     await view(body, ctx); paintNew();
   } catch (e) {
-    if (e.message === "signedout") return loginScreen(false);
+    if (e.message === "signedout") return landingScreen();
     clear(body, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: () => { forget(); render(); } }, t("retry")));
   }
 }
@@ -139,7 +162,7 @@ async function render() {
 const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("span", {}, "DLIS"), h("i", {}));
 async function boot() {
   clear(app, bootScreen());
-  try { await loadAccount(); } catch (e) { if (e.message === "signedout") return loginScreen(false); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
+  try { await loadAccount(); } catch (e) { if (e.message === "signedout") return landingScreen(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
   route.tab = "home";
   render();
@@ -159,4 +182,6 @@ if (link.get("type") === "recovery" && link.get("access_token")) {
   const [a, r, e] = [link.get("access_token"), link.get("refresh_token"), +link.get("expires_in")];
   history.replaceState(null, "", location.pathname + location.search); newPasswordScreen(a, r, e);
 } else if (link.get("error_code") || link.get("error")) { history.replaceState(null, "", location.pathname + location.search); loginScreen(false, t("linkOld")); }
-else if (store.get()) boot(); else loginScreen(false);
+else if (store.get()) boot();
+else if (location.hash === "#login") loginScreen(false);
+else landingScreen();
