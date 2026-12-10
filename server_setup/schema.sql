@@ -186,7 +186,10 @@ begin
 end $$;
 revoke all on function claim_fail() from public, anon, authenticated;
 
-create or replace function claim_student(p_code text) returns text language plpgsql security definer set search_path = public as
+-- p_as = what the person says the code is for ('parent' or 'student'). A student's code turns the account into that student's own login for good, so it is taken only
+-- when the person said "student"; a parent who typed the wrong column of the printed sheet is turned away and nothing changes.
+drop function if exists claim_student(text);
+create or replace function claim_student(p_code text, p_as text default null) returns text language plpgsql security definer set search_path = public as
 $$
 declare v activation_codes%rowtype; me text; n int;
 begin
@@ -195,30 +198,32 @@ begin
   select wrong into n from claim_attempts where user_id = auth.uid();
   if coalesce(n, 0) >= 20 then return '!locked'; end if;
   select * into v from activation_codes where code = upper(replace(trim(p_code), '-', '')) for update;
-  if not found then return claim_fail(); end if;
-  if exists (select 1 from students where code = v.student_code and archived_at is not null) then return '!bad'; end if;      -- the student left: the code is dead (not a wrong guess)
+  if not found then return claim_fail(); end if;                       -- only a code that does not exist counts toward the lock
+  if exists (select 1 from students where code = v.student_code and archived_at is not null) then return '!bad'; end if;      -- the student left: the code is dead
   me := my_role();
-  if me not in ('parent', 'student') then return claim_fail(); end if;      -- a teacher's or the administration's account never takes a code (a code would turn it into a family's account)
-  if v.kind = 'student' then                                  -- the student's own code: a brand-new account becomes that student's login
+  if me not in ('parent', 'student') then return '!bad'; end if;      -- a teacher's or the administration's account never takes a code
+  if v.kind = 'student' then                                          -- the student's own code: a brand-new account becomes that student's login
     if exists (select 1 from student_accounts where user_id = auth.uid() and student_code = v.student_code) then return v.student_code; end if;
-    if me <> 'parent' or exists (select 1 from parent_students where parent_id = auth.uid()) then return claim_fail(); end if;
-    if v.uses >= v.max_uses or exists (select 1 from student_accounts where student_code = v.student_code) then return '!bad'; end if;      -- a used-up code is not a wrong guess: it must not lock the family's own account
+    if p_as is distinct from 'student' then return '!bad'; end if;    -- typed as a parent's code: nothing changes
+    if me <> 'parent' or exists (select 1 from parent_students where parent_id = auth.uid()) then return '!bad'; end if;
+    if v.uses >= v.max_uses or exists (select 1 from student_accounts where student_code = v.student_code) then return '!bad'; end if;
     update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
     insert into student_accounts (user_id, student_code) values (auth.uid(), v.student_code);
     update profiles set role = 'student' where id = auth.uid();
     return v.student_code;
   end if;
-  if me = 'student' then return claim_fail(); end if;          -- a student's account never becomes a parent's
+  if p_as = 'student' then return '!bad'; end if;                     -- said it is a student's code but it is a parent's
+  if me = 'student' then return '!bad'; end if;                       -- a student's account never becomes a parent's
   if exists (select 1 from parent_students where parent_id = auth.uid() and student_code = v.student_code) then
-    return v.student_code;                                   -- the same parent typing it again: nothing changes
+    return v.student_code;                                            -- the same parent typing it again: nothing changes
   end if;
-  if v.uses >= v.max_uses then return '!bad'; end if;          -- usually two parents per child; a used-up code is not a wrong guess (it does not count toward the lock)
+  if v.uses >= v.max_uses then return '!bad'; end if;                 -- usually two parents per child; a used-up code is not a wrong guess
   update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
   insert into parent_students (parent_id, student_code) values (auth.uid(), v.student_code) on conflict do nothing;
   return v.student_code;
 end $$;
-revoke all on function claim_student(text) from public, anon;
-grant execute on function claim_student(text) to authenticated;
+revoke all on function claim_student(text, text) from public, anon;
+grant execute on function claim_student(text, text) to authenticated;
 
 -- what the administration sees about each teacher's week (numbers only, never the files)
 create table if not exists teacher_status (

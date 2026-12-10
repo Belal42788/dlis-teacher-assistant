@@ -138,13 +138,13 @@ class TestServerRules(unittest.TestCase):
         self.ok(P2, "select claim_student('PARENT02');")
         self.refused(P3, "NOPE1234")
         self.no("anon", "select claim_student('PARENT01');")                                           # not signed in
-        self.ok(S1, "select claim_student('STUDENT1');")
+        self.ok(S1, "select claim_student('STUDENT1', 'student');")
         self.assertEqual(self.run_sql(f"select role from profiles where id = '{S1}';"), "student")
         self.refused(S2, "STUDENT1")               # a student code works once
         self.refused(S1, "PARENT02")               # a student's account never becomes a parent's
         self.refused(P1, "STUDENT3")               # an account that already has a child is not a student
         self.refused(T1, "STUDENT3")               # a teacher's account is not a student's
-        self.ok(KID, "select claim_student('STUDENT3');")              # a brand-new account is
+        self.ok(KID, "select claim_student('STUDENT3', 'student');")              # a brand-new account is
         self.assertEqual(self.count(S1, "student_accounts"), 1)
 
     def test_01b_twenty_wrong_guesses_lock_the_account(self):
@@ -457,7 +457,7 @@ class TestServerRules(unittest.TestCase):
                          insert into students (code, class_id, grade_id, display_name) values ('st9','c1','g4','Leaver');
                          insert into activation_codes (code, student_code, kind, max_uses) values ('PARENT09','st9','parent',2),('STUDENT9','st9','student',1),('PARENT10','st9','parent',2);""")
         self.assertEqual(self.ok(fam, "select claim_student('PARENT09');").splitlines()[-1], "st9")
-        self.ok(stu, "select claim_student('STUDENT9');")
+        self.ok(stu, "select claim_student('STUDENT9', 'student');")
         self.assertEqual((self.count(fam, "students", "code = 'st9'"), self.count(stu, "students", "code = 'st9'"), self.count(T1, "students", "code = 'st9'")), (1, 1, 1))
         self.assertIn("c1", self.ok(fam, "select my_classes();"))
         self.untouched(T1, "update students set archived_at = now() where code = 'st9';")      # a teacher cannot archive
@@ -474,6 +474,32 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, "update students set archived_at = null where code = 'st9';")
         self.assertEqual((self.count(fam, "students", "code = 'st9'"), self.count(T1, "students", "code = 'st9'")), (1, 1))
         self.assertEqual(self.ok(newbie, "select claim_student('PARENT10');").splitlines()[-1], "st9")
+
+    def test_19_a_code_is_taken_only_as_the_kind_the_person_said(self):
+        """The printed sheet puts the parent code and the student code side by side. A parent who types the student's column must not become the student."""
+        f, g = ("00000000-0000-0000-0000-00000000019%d" % i for i in (1, 2))
+        self.run_sql(f"""insert into auth.users (id, email) values ('{f}','f19'),('{g}','g19');
+                         insert into students (code, class_id, grade_id, display_name) values ('st8','c1','g4','Pupil');
+                         insert into activation_codes (code, student_code, kind, max_uses) values ('PARENT08','st8','parent',2),('STUDENT8','st8','student',1);""")
+        claim = lambda who, code, kind=None: self.ok(who, "select claim_student('%s'%s);" % (code, f", '{kind}'" if kind else "")).splitlines()[-1]
+        wrong = lambda who: self.run_sql(f"select coalesce(max(wrong), 0) from claim_attempts where user_id = '{who}';")
+        role = lambda who: self.run_sql(f"select role from profiles where id = '{who}';")
+        # a new parent types the STUDENT's code: as a parent (or without saying) it is turned away and the account stays a parent's
+        self.assertEqual((claim(f, "STUDENT8"), claim(f, "STUDENT8", "parent")), ("!bad", "!bad"))
+        self.assertEqual((role(f), self.run_sql(f"select count(*) from student_accounts where user_id = '{f}';")), ("parent", "0"))
+        self.assertEqual(claim(f, "PARENT08", "student"), "!bad")                           # a parent's code said to be a student's: nothing changes
+        self.assertEqual(wrong(f), "0")                                                     # a right code of the wrong kind is not a wrong guess
+        self.assertEqual(claim(f, "PARENT08", "parent"), "st8")                             # the right way in
+        self.assertEqual(claim(f, "STUDENT8", "student"), "!bad")                           # this account already has a child: it can never become the student
+        self.assertEqual(role(f), "parent")
+        # a student signs up with their own code, said as a student
+        self.assertEqual(claim(g, "PARENT08", "student"), "!bad")
+        self.assertEqual(claim(g, "STUDENT8", "student"), "st8")
+        self.assertEqual(role(g), "student")
+        self.assertEqual(claim(g, "PARENT08", "parent"), "!bad")                            # and a student's account never becomes a parent's
+        self.assertEqual((wrong(f), wrong(g)), ("0", "0"))
+        self.assertEqual(claim(f, "NOSUCH19"), "!bad")                                      # a code that does not exist is the only thing that counts
+        self.assertEqual(wrong(f), "1")
 
 
 

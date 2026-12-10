@@ -61,7 +61,7 @@ window.addEventListener("hashchange", () => {            // the address is the r
 function loginScreen(signup, note) {
   stopAll(); clearInterval(poll); setTitle();
   const em = h("input", { type: "email", autocomplete: "username", name: "email", inputmode: "email", dir: "ltr", id: "em", value: lastEmail.get() }), pw = h("input", { type: "password", autocomplete: signup ? "new-password" : "current-password", name: "password", dir: "ltr", id: "pw" });
-  const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", autocomplete: "off", placeholder: "XXXX-XXXX", id: "cd" });
+  const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", autocomplete: "off", placeholder: "XXXX-XXXX", id: "cd" }), kp = kindPick();
   const msg = h("div", {}); if (note) say(msg, note, true);
   const go = async () => {
     try {
@@ -70,7 +70,7 @@ function loginScreen(signup, note) {
         if (!code.value.trim()) return say(msg, t("badCode"), true);
         await auth("signup", { email: em.value.trim(), password: pw.value });
         if (!store.get()) await auth("token?grant_type=password", { email: em.value.trim(), password: pw.value });
-        try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value }); if (typeof r === "string" && r.startsWith("!")) S.flash = r === "!locked" ? t("locked") : t("badCode"); } catch (e) { S.flash = e instanceof NetErr ? t("net") : t("badCode"); }
+        try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp.v }); if (typeof r === "string" && r.startsWith("!")) S.flash = r === "!locked" ? t("locked") : t("badCode"); } catch (e) { S.flash = e instanceof NetErr ? t("net") : t("badCode"); }
       } else await auth("token?grant_type=password", { email: em.value.trim(), password: pw.value });
       lastEmail.set(em.value.trim());
       boot();
@@ -79,7 +79,7 @@ function loginScreen(signup, note) {
   const form = h("form", { class: "card", onsubmit: (ev) => { ev.preventDefault(); go(); } },
     h("h1", {}, signup ? t("signup") : t("login")), h("p", { class: "lead" }, t("welcomeText")),
     h("label", { class: "f", for: "em" }, t("email")), em, h("label", { class: "f", for: "pw" }, t("pass")), pw,
-    signup ? [h("label", { class: "f", for: "cd" }, t("code")), code, h("div", { class: "hint" }, t("codeHint"))] : null, msg,
+    signup ? [h("div", { class: "f" }, t("codeFor")), kp.box, h("label", { class: "f", for: "cd" }, t("code")), code, h("div", { class: "hint" }, t("codeHint"))] : null, msg,
     h("button", { class: "btn primary", type: "submit" }, signup ? t("signup") : t("login")),
     h("div", { class: "links" }, h("button", { type: "button", class: "link", onclick: () => loginScreen(!signup) }, signup ? t("haveAcc") : t("noAcc")),
       signup ? null : h("button", { type: "button", class: "link", onclick: async () => { if (!em.value.trim()) return; try { await raw("POST", "/auth/v1/recover", { email: em.value.trim() }); } catch { /* same message either way */ } say(msg, t("sent")); } }, t("forgot"))));
@@ -125,10 +125,18 @@ function subBar() {
   const subs = SUBS[route.tab]; if (!subs) return null;
   return h("nav", { class: "sub" }, subs.map(([id, ic]) => h("button", { "aria-current": route.sub[route.tab] === id ? "page" : "false", onclick: () => go(route.tab, id) }, icon(ic), t(id), id === "messages" ? dot() : id === "files" ? fresh("files") : id === "news" ? fresh("news") : null)));
 }
+// A parent's code and a student's code do different things (the second turns the account into the student's own login), so the person says which one they are typing
+function kindPick() {
+  const st = { v: "parent" }, box = h("div", { class: "seg", role: "group", "aria-label": t("codeFor") });
+  const mk = (id, label) => { const b = h("button", { type: "button", "aria-pressed": String(st.v === id), onclick: () => { st.v = id; for (const x of box.children) x.setAttribute("aria-pressed", String(x.dataset.k === st.v)); } }, label); b.dataset.k = id; return b; };
+  box.append(mk("parent", t("asParent")), mk("student", t("asStudent")));
+  return { box, get v() { return st.v; } };
+}
 const addKidBox = () => {
   const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", placeholder: "XXXX-XXXX", "aria-label": t("code") }), msg = h("div", {});
-  return h("div", { class: "card" }, h("h2", {}, icon("plus"), t("addKid")), h("p", { class: "muted" }, S.kids.length ? t("addKidText") : t("noKids")), code, msg,
-    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
+  const kp = S.kids.length ? null : kindPick();      // an account that already has a child can only add another child; an empty one may still be a student's first sign-up
+  return h("div", { class: "card" }, h("h2", {}, icon("plus"), t("addKid")), h("p", { class: "muted" }, S.kids.length ? t("addKidText") : t("noKids")), kp ? kp.box : null, code, msg,
+    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp ? kp.v : "parent" }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
 };
 const segs = (labels, value, onpick) => h("div", { class: "seg", role: "group" }, labels.map((l, i) => h("button", { type: "button", "aria-pressed": String(i === value), onclick: () => onpick(i) }, l)));
 function account(box) {

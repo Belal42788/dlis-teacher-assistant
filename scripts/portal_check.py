@@ -100,7 +100,7 @@ with sync_playwright() as p:
     shot(pg, "01-login")
     pg.click("text=أول مرة"); pg.fill("input[type=email]", "p@x.com"); pg.fill("input[type=password]", "password1"); pg.fill("#cd", "K7M2-9QX4"); pg.click("button[type=submit]")
     pg.wait_for_selector("text=أهلًا، علي حسن"); assert pg.is_visible(".top img[src='img/logo-mark.png']"), "logo missing"
-    assert any(s[0] == "POST" and "claim_student" in s[1] and s[2] == {"p_code": "K7M2-9QX4"} for s in seen), seen
+    assert any(s[0] == "POST" and "claim_student" in s[1] and s[2] == {"p_code": "K7M2-9QX4", "p_as": "parent"} for s in seen), seen
     assert pg.inner_text(".pill.who b").strip() == "ولي الأمر", "the account must say it is a parent"
     shot(pg, "02-home")
     assert pg.inner_text(".pill.who").replace("\n", " ").strip() == "ولي الأمر · علي حسن محمد", "role and short name in one box: " + pg.inner_text(".pill.who")
