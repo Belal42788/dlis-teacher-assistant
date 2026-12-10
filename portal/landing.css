@@ -204,3 +204,15 @@ html.lp_lock{overflow:hidden}
   .lp_hdsign{padding:0 .6rem}
   .lp_pill{padding:0 .45rem;font-size:.78rem}
 }
+
+/* the school in pictures (js/landing.js, portal/assets/campus/): the front of the building on its own line, the inside in a grid under it */
+.lp_photos{background:#fff;border-block:1px solid var(--lp-rule)}
+.lp_photosp{color:var(--lp-ink2);max-width:44rem;margin-top:.6rem}
+.lp_ph{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;margin-top:2rem}
+.lp_ph figure{position:relative;margin:0;border-radius:16px;overflow:hidden;background:#f3f7fa;border:1px solid var(--lp-rule);box-shadow:0 2px 8px rgba(28,31,77,.06)}
+.lp_ph img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:transform .6s}
+.lp_ph figure:hover img{transform:scale(1.05)}
+.lp_ph figcaption{padding:.6rem .85rem .65rem;font-size:.85rem;color:var(--lp-muted);background:#fff;border-top:1px solid var(--lp-rule)}
+@media (max-width:980px){.lp_ph{grid-template-columns:1fr 1fr;gap:.8rem}}
+@media (max-width:640px){.lp_ph figcaption{font-size:.78rem;padding:.45rem .6rem}}
+@media (max-width:480px){.lp_ph{grid-template-columns:1fr}}

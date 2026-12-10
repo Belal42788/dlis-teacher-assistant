@@ -91,7 +91,7 @@ export function landing({ switchLang, openFamily }) {
       h("div", { class: "lp_heroacts" }, signin("lp_pri"), h("a", { class: "lp_btn", href: "#about", "data-go": "about" }, t("lp_about_btn"))),
       h("div", { class: "lp_mini" },
         h("div", {}, h("b", {}, "2"), h("span", {}, t("lp_m1"))), h("div", {}, h("b", {}, "7"), h("span", {}, t("lp_m2"))), h("div", {}, h("b", {}, "4"), h("span", {}, t("lp_m3"))))),
-    h("div", {}, h("figure", { class: "lp_shot" }, h("img", { src: "assets/hero.jpg", alt: "", width: "1400", height: "1050" })))));
+    h("div", {}, h("figure", { class: "lp_shot" }, h("img", { src: "assets/hero.jpg", alt: t("lp_hero_alt"), width: "827", height: "620" })))));
 
   const fac = [["sensory", "lp_f1"], ["montessori", "lp_f2"], ["gym", "lp_f3"], ["water", "lp_f4"]];
   const about = h("section", { id: "about", class: "lp_about" }, h("div", { class: "lp_wrap lp_twocol" },
@@ -119,6 +119,19 @@ export function landing({ switchLang, openFamily }) {
     h("div", {}, text("span", "lp_k_mission", "lp_kick"), text("h2", "lp_vision_h"),
       h("div", { class: "lp_qcard" }, text("p", "lp_vision_p"), h("div", { class: "lp_qfoot" }, signin(""))))));
 
+  // ------------------------------------------------------------ the school in pictures (the files are in portal/assets/campus/)
+  // the inside of the school in a grid; each picture's words are its caption and its alt text. The front of the building is the picture at the top of the page.
+  const pics = [["01-aerial-courtyard.jpg", "lp_g1", 900, 581], ["02-aerial-lawn.jpg", "lp_g2", 900, 581], ["03-aerial-wide.jpg", "lp_g3", 900, 581],
+    ["04-rooftop-playground.jpg", "lp_g4", 900, 581], ["07-classroom.jpg", "lp_g5", 900, 435], ["08-classroom-windows.jpg", "lp_g6", 900, 435],
+    ["09-classroom-wide.jpg", "lp_g7", 900, 436], ["10-kg-shapes-room.jpg", "lp_g8", 900, 436], ["11-kg-room-rug.jpg", "lp_g9", 900, 435],
+    ["12-kg-activity-tables.jpg", "lp_g10", 900, 436], ["13-kg-room-corner.jpg", "lp_g11", 900, 436], ["14-swimming-pool.jpg", "lp_g12", 900, 435],
+    ["15-pool-deck.jpg", "lp_g13", 900, 435], ["16-corridor-logo.jpg", "lp_g14", 900, 435], ["17-corridor.jpg", "lp_g15", 900, 436]];
+  const photos = h("section", { id: "photos", class: "lp_photos" }, h("div", { class: "lp_wrap" },
+    text("span", "lp_k_photos", "lp_kick"), text("h2", "lp_photos_h"), text("p", "lp_photos_p", "lp_photosp"),
+    h("div", { class: "lp_ph" }, pics.map(([file, key, w, ht]) => rv("figure", {},
+      h("img", { src: "assets/campus/" + file, alt: t(key), width: String(w), height: String(ht), loading: "lazy", decoding: "async" }),
+      h("figcaption", {}, t(key)))))));
+
   const link = (href, cls, kids, extra) => h("a", { href, class: cls, dir: "ltr", ...extra }, kids);
   const contact = h("section", { id: "contact", class: "lp_contact" }, h("div", { class: "lp_wrap lp_twocol lp_contactgrid" },
     h("div", {}, text("span", "lp_k_addr", "lp_kick"), text("h2", "lp_contact_h"),
@@ -136,7 +149,7 @@ export function landing({ switchLang, openFamily }) {
     h("div", {}, text("h3", "lp_ft_contact"), h("ul", {},
       h("li", {}, link("mailto:" + EMAIL, "", EMAIL)), h("li", {}, link(PHONE_TEL, "", PHONE)), h("li", {}, link(SITE, "", "dlis-education.com", { target: "_blank", rel: "noopener" })))),
     h("div", {}, text("h3", "lp_ft_links"), h("ul", {},
-      [["about", "lp_fl_about"], ["stages", "lp_fl_stages"], ["news", "lp_fl_news"], ["contact", "lp_fl_contact"]].map(([id, k]) => h("li", {}, h("a", { href: "#" + id, "data-go": id }, t(k)))),
+      [["about", "lp_fl_about"], ["stages", "lp_fl_stages"], ["photos", "lp_fl_photos"], ["news", "lp_fl_news"], ["contact", "lp_fl_contact"]].map(([id, k]) => h("li", {}, h("a", { href: "#" + id, "data-go": id }, t(k)))),
       h("li", {}, h("button", { type: "button", class: "lp_linkbtn", "aria-haspopup": "dialog", onclick: (ev) => openChooser(ev.currentTarget) }, t("lp_signin")))))));
 
   // ------------------------------------------------------------ the chooser itself
@@ -149,7 +162,7 @@ export function landing({ switchLang, openFamily }) {
       opt("lp_family", "family", "lp_o_family", () => { closeChooser(); openFamily(); })));
   dlg = h("div", { class: "lp_dlg", hidden: true, onclick: (ev) => { if (ev.target === dlg) closeChooser(); } }, card);
 
-  const main = h("main", { id: "lp_main", class: "lp_main", tabindex: "-1" }, hero, about, stages, subjects, staff, news, contact);
+  const main = h("main", { id: "lp_main", class: "lp_main", tabindex: "-1" }, hero, about, stages, subjects, staff, photos, news, contact);
   const root = h("div", { class: "lp_root" }, h("a", { class: "lp_skip", href: "#lp_main", onclick: (ev) => { ev.preventDefault(); main.focus(); } }, t("lp_skip")), header, main, footer, dlg);
   page.push(header, main, footer);
 
