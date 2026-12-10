@@ -7,6 +7,7 @@ who can read whose grades, who can start a conversation, who can read it, and wh
 It needs the PostgreSQL programs (they are on the GitHub Linux machine). Where they are not installed the test is skipped, it does not fail.
 The tests run in order and share one database, so each one builds on the one before it (the names start with a number)."""
 import glob
+import json
 import os
 import shutil
 import socket
@@ -500,6 +501,27 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual((wrong(f), wrong(g)), ("0", "0"))
         self.assertEqual(claim(f, "NOSUCH19"), "!bad")                                      # a code that does not exist is the only thing that counts
         self.assertEqual(wrong(f), "1")
+
+    def test_20_the_old_years_marks_are_archived_and_can_be_brought_back(self):
+        self.run_sql("insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('st1', 1, 1, 'ICT', 'quiz', 7, 10) on conflict do nothing;")
+        before = int(self.run_sql("select count(*) from grades;"))
+        self.run_sql("insert into results (student_code, trimester, subject, avg_score, final_score) values ('st1', 1, 'ICT', 80, 12) on conflict do nothing;")
+        self.run_sql("insert into results_release (class_id, trimester) values ('c1', 1) on conflict do nothing;")
+        res_before = int(self.run_sql("select count(*) from results;"))
+        self.no(T1, "select archive_school_year('2026-2027');")                       # a teacher cannot
+        self.no(P1, "select archive_school_year('2026-2027');")
+        self.no("anon", "select archive_school_year('2026-2027');")
+        self.no(ADMIN, "select archive_school_year('  ');")                           # the year needs a name
+        got = self.ok(ADMIN, "select archive_school_year('2026-2027');").splitlines()[-1]
+        self.assertEqual(json.loads(got), {"grades": before, "results": res_before, "results_release": 1})
+        self.assertEqual((self.run_sql("select count(*) from grades;"), self.run_sql("select count(*) from results;"), self.run_sql("select count(*) from results_release;")), ("0", "0", "0"))
+        self.assertEqual(self.run_sql("select count(*) from year_archive where year_label = '2026-2027';"), str(before + res_before + 1))      # the marks, the results and the release mark, kept as they were
+        self.assertEqual((self.count(T1, "year_archive"), self.count(P1, "year_archive")), (0, 0))                   # only the administration sees the archive
+        self.assertEqual(self.count(ADMIN, "year_archive"), before + res_before + 1)
+        self.no(T1, "select restore_school_year('2026-2027');")
+        self.ok(ADMIN, "select restore_school_year('2026-2027');")
+        self.assertEqual((int(self.run_sql("select count(*) from grades;")), int(self.run_sql("select count(*) from results;"))), (before, res_before))
+        self.assertEqual(self.run_sql("select count(*) from year_archive;"), "0")
 
 
 

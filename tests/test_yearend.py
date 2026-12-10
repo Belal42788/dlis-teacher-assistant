@@ -21,6 +21,10 @@ class FakeCloud:
     def delete(self, table, query):
         self.calls.append(("delete", table, query))
 
+    def rpc(self, name, params=None):
+        self.calls.append(("rpc", name, params))
+        return {"grades": 4, "results": 2, "results_release": 1}
+
     def remove_object(self, bucket, path):
         self.calls.append(("remove", bucket, path))
 
@@ -116,9 +120,14 @@ class TestYearEnd(helpers.AiCase):
         self.assertEqual(sorted(gone[0][2][len("code=in.("):-1].split(",")), ["s2", "s4"])
         self.assertIn(("remove", "files", "g4-a/x.pdf"), calls)
         self.assertEqual(sum(1 for c in calls if c == ("remove", "files", "g4-a/x.pdf")), 1)                         # a shared file is removed once
-        for t in ("grades", "week_plans", "publications", "results", "results_release"):
+        for t in ("week_plans", "publications"):
             self.assertTrue(any(c[:2] == ("delete", t) for c in calls), t)
-        self.assertEqual((r["moved"], r["removed"], r["files"]), (2, 2, 1))
+        for t in ("grades", "results", "results_release"):
+            self.assertFalse(any(c[:2] == ("delete", t) for c in calls), t)                                          # the marks are archived, never deleted
+        rpc = [c for c in calls if c[0] == "rpc"]
+        self.assertEqual([(c[1], c[2]["p_label"]) for c in rpc], [("archive_school_year", rpc[0][2]["p_label"])])
+        self.assertTrue(rpc[0][2]["p_label"])                                                                         # the archive carries the year's name
+        self.assertEqual((r["moved"], r["removed"], r["files"], r["marks_archived"]), (2, 2, 1, 7))
         self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
         with self.assertRaises(AppError) as c:
             self.svc.yearend_server_run({"confirm": True})

@@ -503,3 +503,51 @@ drop policy if exists p_settings_read on school_settings;
 create policy p_settings_read on school_settings for select using ((select my_role()) is not null);
 drop policy if exists p_settings_write on school_settings;
 create policy p_settings_write on school_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+
+-- ARCHIVE OF A FINISHED SCHOOL YEAR: at the end of the year the marks and final results are moved out of the live tables into year_archive (one row each, kept as they were),
+-- so the new year starts empty and the old year can be brought back. Only the administration can do either, and only through these two functions.
+create table if not exists year_archive (
+  id bigserial primary key,
+  year_label text not null,
+  source text not null check (source in ('grades', 'results', 'results_release')),
+  row jsonb not null,
+  archived_at timestamptz not null default now()
+);
+create index if not exists year_archive_label on year_archive (year_label, source);
+alter table year_archive enable row level security;
+drop policy if exists p_year_archive_admin on year_archive;
+create policy p_year_archive_admin on year_archive for select using ((select my_role()) = 'admin');
+
+create or replace function archive_school_year(p_label text) returns jsonb language plpgsql security definer set search_path = public as
+$$
+declare g int; r int; rr int;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
+  if btrim(coalesce(p_label, '')) = '' then raise exception 'the year needs a name'; end if;
+  with moved as (delete from grades returning *) insert into year_archive (year_label, source, row) select p_label, 'grades', to_jsonb(moved) from moved;
+  get diagnostics g = row_count;
+  with moved as (delete from results returning *) insert into year_archive (year_label, source, row) select p_label, 'results', to_jsonb(moved) from moved;
+  get diagnostics r = row_count;
+  with moved as (delete from results_release returning *) insert into year_archive (year_label, source, row) select p_label, 'results_release', to_jsonb(moved) from moved;
+  get diagnostics rr = row_count;
+  return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
+end $$;
+
+create or replace function restore_school_year(p_label text) returns jsonb language plpgsql security definer set search_path = public as
+$$
+declare g int; r int; rr int;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
+  insert into grades select x.* from jsonb_populate_recordset(null::grades, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'grades')) x on conflict do nothing;
+  get diagnostics g = row_count;
+  insert into results select x.* from jsonb_populate_recordset(null::results, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'results')) x on conflict do nothing;
+  get diagnostics r = row_count;
+  insert into results_release select x.* from jsonb_populate_recordset(null::results_release, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'results_release')) x on conflict do nothing;
+  get diagnostics rr = row_count;
+  delete from year_archive where year_label = p_label;
+  return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
+end $$;
+revoke all on function archive_school_year(text) from public, anon;
+revoke all on function restore_school_year(text) from public, anon;
+grant execute on function archive_school_year(text) to authenticated;
+grant execute on function restore_school_year(text) to authenticated;

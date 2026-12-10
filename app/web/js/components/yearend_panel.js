@@ -51,7 +51,7 @@ export function yearEndPanel({ reloadApp }) {
           if (!(await confirmBox(t("ye_srv_sure"), { okLabel: t("ye_srv_start") }))) return;
           const r = await guarded(() => api.post("/api/yearend/server", { confirm: true }));
           if (r) show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
-            h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files }))),
+            h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files })), h("li", {}, t("ye_srv_r_marks", { n: r.marks_archived }))),
             h("p", { class: "small dir-ltr" }, `Backup: ${r.backup_path}`))));
         } }, icon("check"), t("ye_srv_start"))));
     }).catch(() => {});

@@ -130,7 +130,7 @@ class YearEndMixin:
     def yearend_server_run(self, b: dict) -> dict:
         """Administration only, after the local end of the year: the school server follows.
         A backup of the server tables first; students move to their new class (the families stay linked); the students who left are archived
-        (kept, hidden from families, can be brought back); this year's marks, results, week plans and published files are cleared (they stay in the backup). Safe to run again if it stops half way."""
+        (kept, hidden from families, can be brought back); this year's marks and results are archived on the server (they can be restored), week plans and published files are cleared (they stay in the backup). Safe to run again if it stops half way."""
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         if not b.get("confirm"):
@@ -161,10 +161,8 @@ class YearEndMixin:
         if pubs:
             c.delete("publications", "created_at=gte.1970-01-01T00:00:00Z")
         c.delete("week_plans", "trimester=gte.0")
-        c.delete("grades", "trimester=gte.0")
-        c.delete("results_release", "trimester=gte.0")                                  # the final results of the old year (they were in the backup above) and their release marks
-        c.delete("results", "trimester=gte.0")
+        moved_marks = c.rpc("archive_school_year", {"p_label": str(info.get("label") or datetime.now().year)}) or {}      # the old year's marks and final results are ARCHIVED on the server (restore_school_year brings them back)
         srv["done"] = True
         info["server"] = srv; info["server_at"] = datetime.now().isoformat(timespec="seconds")
         store.write_json(self._yearend_path(), info)
-        return {"backup": backup["name"], "backup_path": backup["path"], "moved": len(srv.get("moved", [])), "removed": len(gone), "publications": len(pubs), "files": len(paths_)}
+        return {"backup": backup["name"], "backup_path": backup["path"], "moved": len(srv.get("moved", [])), "removed": len(gone), "publications": len(pubs), "files": len(paths_), "marks_archived": sum(int(v or 0) for v in dict(moved_marks).values())}

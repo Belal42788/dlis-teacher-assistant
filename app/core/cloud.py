@@ -223,3 +223,7 @@ class Cloud:
 
     def delete(self, table: str, query: str) -> None:
         self._call("DELETE", f"/rest/v1/{table}?{query}", token=self._token())
+
+    def rpc(self, name: str, params: dict | None = None):
+        """Calls a function that lives on the school server (the server decides who may)."""
+        return self._call("POST", f"/rest/v1/rpc/{name}", params or {}, token=self._token())

@@ -361,7 +361,7 @@ class CloudMixin:
         out.parent.mkdir(parents=True, exist_ok=True)
         counts = {}
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for t in ("profiles", "students", "activation_codes", "parent_students", "student_accounts", "teacher_classes", "grades", "results", "results_release", "publications", "week_plans", "announcements", "class_timetable", "school_settings"):
+            for t in ("profiles", "students", "activation_codes", "parent_students", "student_accounts", "teacher_classes", "grades", "results", "results_release", "publications", "week_plans", "announcements", "class_timetable", "school_settings", "year_archive"):
                 rows, off = [], 0
                 while True:
                     part = c.select(t, f"select=*&limit=1000&offset={off}")
