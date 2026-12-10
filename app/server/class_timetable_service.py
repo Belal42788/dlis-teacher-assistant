@@ -42,8 +42,29 @@ class ClassTimetableMixin:
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         return self._cloud_client()
 
-    def _ctt_periods(self) -> list[dict]:
-        return [{"name": p["name"], "start": p.get("start", ""), "end": p.get("end", "")} for p in self._bell()["periods"]]
+    def _ctt_periods(self, class_id: str = "") -> list[dict]:
+        """The lesson numbers with their clock times. Given a class, the times of ITS stage: in KG and primary the break comes earlier, so lesson 3 of a KG class
+        starts at 10:15, not at 09:35 as in middle and high school (the stage's own grid is the school's, in bell_schedule.json)."""
+        out = [{"name": p["name"], "start": p.get("start", ""), "end": p.get("end", "")} for p in self._bell()["periods"]]
+        m = _ROOM.fullmatch(class_id or "")
+        stage = (GRADE_PRESET_BY_ID.get(m[1]) or {}).get("stage_id", "") if m else ""
+        own = {str(p["name"]): (p.get("start", ""), p.get("end", "")) for p in (self._bell_stages().get(stage) or {}).get("periods", [])}
+        return [{**p, "start": own[p["name"]][0], "end": own[p["name"]][1]} if p["name"] in own else p for p in out]
+
+    @staticmethod
+    def _ctt_fix_times(c, rows: list[dict], own_times) -> int:
+        """Lessons saved before the times followed the stage carry the middle-school clock (a KG lesson saved inside the break). Rewrites those rows to the class's
+        own times; returns how many period rows it fixed."""
+        fixed = set()
+        for r in rows:
+            if not r.get("subject"):
+                continue
+            want = own_times(r["class_id"]).get(str(r.get("period")))
+            if want and (str(r.get("start_time") or "")[:5], str(r.get("end_time") or "")[:5]) != want and (r["class_id"], r["period"]) not in fixed:
+                q = f"class_id=eq.{urllib.parse.quote(r['class_id'], safe='')}&period=eq.{urllib.parse.quote(str(r['period']), safe='')}"
+                c.update("class_timetable", q, {"start_time": want[0], "end_time": want[1]})
+                fixed.add((r["class_id"], r["period"]))
+        return len(fixed)
 
     def class_timetables_overview(self) -> dict:
         """The classes to choose from (the ones in this app plus every class that has students on the server), how many lessons each has, and the lists for suggestions."""
@@ -54,10 +75,13 @@ class ClassTimetableMixin:
             if row.get("class_id"):
                 ids.add(row["class_id"])
         counts: dict[str, int] = {}
-        for row in c.select("class_timetable", "select=class_id,day,period,subject&limit=20000"):
+        stored = c.select("class_timetable", "select=class_id,day,period,subject,start_time,end_time&limit=20000")
+        for row in stored:
             if row.get("subject"):
                 counts[row["class_id"]] = counts.get(row["class_id"], 0) + 1
                 ids.add(row["class_id"])
+        cache: dict[str, dict] = {}
+        fixed = self._ctt_fix_times(c, stored, lambda cid: cache.setdefault(cid, {p["name"]: (p["start"], p["end"]) for p in self._ctt_periods(cid)}))
         subjects, teachers = [], []
         for row in c.select("teacher_classes", "select=subject,teacher_name&limit=2000"):
             if row.get("subject") and row["subject"] not in subjects:
@@ -69,18 +93,16 @@ class ClassTimetableMixin:
                 subjects.append(en)
         ids = {i for i in ids if is_safe_id(i)}
         return {"classes": [{"id": i, "name": class_label(i), "lessons": counts.get(i, 0)} for i in sorted(ids, key=_order)],
-                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": unique_names(teachers)}
+                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": unique_names(teachers), "times_fixed": fixed}
 
     def class_timetable_get(self, class_id: str) -> dict:
         c = self._ctt_admin()
         if not is_safe_id(class_id):
             raise AppError("bad_id", f"Invalid class id: {class_id!r}", status=400)
         grid: dict[str, dict[str, dict]] = {}
-        times: dict[str, dict] = {}      # the class's own clock times (KG, elementary and middle/high break at different times)
-        for row in c.select("class_timetable", f"select=day,period,subject,teacher,start_time,end_time&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"):
+        times = {p["name"]: {"start": p["start"], "end": p["end"]} for p in self._ctt_periods(class_id)}      # the class's own clock times (KG, elementary and middle/high break at different times)
+        for row in c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"):
             grid.setdefault(row["day"], {})[row["period"]] = {"subject": row.get("subject", ""), "teacher": row.get("teacher", "")}
-            if row.get("start_time"):
-                times[row["period"]] = {"start": str(row["start_time"])[:5], "end": str(row.get("end_time") or "")[:5]}
         return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times}
 
     def class_timetable_save(self, class_id: str, b: dict) -> dict:
@@ -91,7 +113,7 @@ class ClassTimetableMixin:
         grid = b.get("grid")
         if not isinstance(grid, dict):
             raise AppError("bad_request", "The timetable is missing.", status=400)
-        periods = {p["name"]: p for p in self._ctt_periods()}
+        periods = {p["name"]: p for p in self._ctt_periods(class_id)}
         rows, keep = [], set()
         for day, cells in grid.items():
             if day not in SCHOOL_WEEK or not isinstance(cells, dict):
@@ -178,6 +200,9 @@ class ClassTimetableMixin:
                 if (day, period) in seen:
                     raise AppError("bad_request", f"{cid} has two lessons at {day} period {period}.", status=400)
                 seen.add((day, period))
+                own = next((p for p in self._ctt_periods(cid) if p["name"] == period), {})
+                if not (start and end):
+                    start, end = own.get("start", ""), own.get("end", "")        # a lesson with no clock takes its stage's times
                 out.append({"class_id": cid, "day": day, "period": period, "subject": subject, "teacher": _text(r.get("teacher"), 120), "start_time": start, "end_time": end})
             if not out:                                        # an empty class would wipe the real lessons of that class: a damaged file, not a wish
                 raise AppError("bad_request", f"{cid} has no lessons in the file, so it was not changed. Remove the class from the file if it should stay as it is.", status=400)

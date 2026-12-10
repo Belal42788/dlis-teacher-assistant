@@ -43,7 +43,7 @@ Feature files (each is a mixin of `Service`):
 | Mixin | File | Lines |
 |---|---|---|
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 257 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 282 |
 | `BellMixin` | `app/server/bell_service.py` | 102 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |

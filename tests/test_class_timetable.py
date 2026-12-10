@@ -19,6 +19,8 @@ class FakeCloud:
                 rows = [r for r in rows if r.get("id") == part[len("id=eq."):]]
             if part.startswith("class_id=eq."):
                 rows = [r for r in rows if r.get("class_id") == part[len("class_id=eq."):]]
+            if part.startswith("class_id=neq."):
+                rows = [r for r in rows if r.get("class_id") != part[len("class_id=neq."):]]
         return [dict(r) for r in rows]
 
     def upsert(self, table, rows, on_conflict=""):
@@ -26,6 +28,13 @@ class FakeCloud:
         for row in rows:
             self.t[table] = [r for r in self.t[table] if (r["class_id"], r["day"], r["period"]) != (row["class_id"], row["day"], row["period"])] + [dict(row)]
         return rows
+
+    def update(self, table, query, row):
+        self.calls.append(("update", table, query))
+        want = dict(p.split("=eq.") for p in query.split("&"))
+        for r in self.t[table]:
+            if all(r.get(k) == v for k, v in want.items()):
+                r.update(row)
 
     def delete(self, table, query):
         self.calls.append(("delete", table, query))
@@ -49,6 +58,36 @@ class TestClassTimetable(helpers.AiCase):
                     call()
                 self.assertEqual(c.exception.code, "cloud_signed_out" if role == "" else "cloud_admin_only")   # signed out says "not connected", others "administration only"
         self.assertEqual(self.fake.calls, [])
+
+    def test_kg_and_primary_lessons_use_their_own_stage_times(self):
+        """KG's break is after lesson 2 and primary's after lesson 3: the same lesson number sits at another clock time than in middle and high school."""
+        self.login("admin")
+        self.svc.class_timetable_save("kg1-a", {"grid": {"Sunday": {"3": {"subject": "Art", "teacher": "Mr A"}}}})
+        self.svc.class_timetable_save("g1-a", {"grid": {"Sunday": {"4": {"subject": "Art", "teacher": "Mr B"}}}})
+        self.svc.class_timetable_save("g8-a", {"grid": {"Sunday": {"3": {"subject": "Art", "teacher": "Mr C"}, "4": {"subject": "Art", "teacher": "Mr C"}}}})
+        times = {(r["class_id"], r["period"]): (r["start_time"], r["end_time"]) for r in self.fake.t["class_timetable"]}
+        self.assertEqual(times[("kg1-a", "3")], ("10:15", "10:55"))                    # not 09:35-10:15, which is KG's break
+        self.assertEqual(times[("g1-a", "4")], ("10:55", "11:35"))                     # not 10:15-10:55, which is the primary break
+        self.assertEqual((times[("g8-a", "3")], times[("g8-a", "4")]), (("09:35", "10:15"), ("10:15", "10:55")))   # middle and high keep the main schedule
+        got = self.svc.class_timetable_get("kg1-a")["times"]
+        self.assertEqual((got["2"], got["3"], got["4"]), ({"start": "08:55", "end": "09:35"}, {"start": "10:15", "end": "10:55"}, {"start": "10:55", "end": "11:35"}))
+
+    def test_the_clash_check_follows_the_real_clock(self):
+        self.login("admin")
+        self.svc.class_timetable_save("g8-a", {"grid": {"Sunday": {"3": {"subject": "ICT", "teacher": "Bilal"}, "4": {"subject": "ICT", "teacher": "Bilal"}}}})
+        # KG1 period 3 is 10:15-10:55: it clashes with Grade 8 period 4 (10:15-10:55) and NOT with Grade 8 period 3 (09:35-10:15)
+        r = self.svc.class_timetable_save("kg1-a", {"grid": {"Sunday": {"3": {"subject": "ICT", "teacher": "Bilal"}}}})
+        self.assertEqual([(x["period"], x["class_name"]) for x in r["clashes"]], [("4", "Grade 8 A")])
+
+    def test_old_rows_saved_with_the_wrong_clock_are_corrected(self):
+        self.login("admin")
+        self.fake.t["class_timetable"] = [{"class_id": "kg1-a", "day": "Sunday", "period": "3", "subject": "Art", "teacher": "", "start_time": "09:35", "end_time": "10:15"},
+                                          {"class_id": "kg1-a", "day": "Monday", "period": "3", "subject": "Art", "teacher": "", "start_time": "09:35", "end_time": "10:15"},
+                                          {"class_id": "g8-a", "day": "Sunday", "period": "3", "subject": "Art", "teacher": "", "start_time": "09:35", "end_time": "10:15"}]
+        o = self.svc.class_timetables_overview()
+        self.assertEqual(o["times_fixed"], 1)                                           # one period of one class (both days share it)
+        self.assertEqual({(r["class_id"], r["day"]): r["start_time"] for r in self.fake.t["class_timetable"]}, {("kg1-a", "Sunday"): "10:15", ("kg1-a", "Monday"): "10:15", ("g8-a", "Sunday"): "09:35"})
+        self.assertEqual(self.svc.class_timetables_overview()["times_fixed"], 0)       # nothing left to fix
 
     def test_overview_lists_every_class_with_students_and_suggestions(self):
         self.login("admin")
@@ -96,7 +135,7 @@ class TestClassTimetable(helpers.AiCase):
         self.assertEqual(self.svc.class_timetables_import(f), {"classes": 2, "lessons": 2})
         got = self.svc.class_timetable_get("g4-a")
         self.assertEqual(got["grid"], {"Sunday": {"3": {"subject": "Math", "teacher": "Sara Emad"}}})   # the class was replaced as a whole
-        self.assertEqual(got["times"], {"3": {"start": "09:35", "end": "10:15"}})
+        self.assertEqual(got["times"]["3"], {"start": "09:35", "end": "10:15"})
         self.assertEqual(self.svc.class_timetable_get("kg2-a")["grid"]["Thursday"]["8"]["teacher"], "Eman Adel / Reham Mohamed")
 
     def test_import_checks_everything_first(self):
