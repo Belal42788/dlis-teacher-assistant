@@ -59,6 +59,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or r.get(col) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
+        if "offset" in qs: rows = rows[int(qs["offset"][0]):int(qs["offset"][0]) + min(int(qs.get("limit", ["1000"])[0]), 1000)]       # the server answers 1000 rows at most
         if name == "messages": rows.sort(key=lambda r: r["created_at"], reverse="order=created_at.desc" in url.query)
         self._send(rows)
     def do_POST(self):
@@ -242,6 +243,12 @@ with sync_playwright() as p:
     assert pg.is_visible(".hero-chips .chip.green"), "the home page says which term and week it is"
     nav(pg, "الدراسة"); sub(pg, "جدول الحصص"); pg.wait_for_selector("text=جدول الفصل لسه مش موجود"); nav(pg, "الرئيسية")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on a wide screen"
+    assert not errs, errs; pg.context.close()
+    # ------------------------------------------------ a child whose year holds more than 1000 mark rows: every row is read, page by page, none twice
+    DB["grades"] = [{"student_code": "s1", "trimester": 1 + i // 400, "week": 1 + (i % 400) // 10, "subject": f"S{i % 10}", "item": f"i{i}", "score": 5, "max_score": 10} for i in range(1008)]
+    ROLE["v"] = "parent"; pg, errs = fresh(b, 1280); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
+    got = pg.evaluate("""async () => { const d = await import('/js/data.js'); const r = await d.grades({code: 's1', class_id: 'c1'}); return [r.length, new Set(r.map(x => x.item)).size]; }""")
+    assert got == [1008, 1008], f"a child's 1008 mark rows must all be read once, got {got}"
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ the school page's news: written-in items until the server has real ones, and never anything but what the view returns
     seen.clear(); DB["public_news"] = []; NEWS["fail"] = False; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(500)

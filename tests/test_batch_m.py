@@ -244,6 +244,12 @@ class TestResultsAdmin(AiCase):
         saved = next(c for c in f.calls if c[0] == "upsert" and c[1] == "school_settings")[2][0]["value"]
         self.assertEqual([r["min"] for r in saved], [60, 0])
 
+    def test_certificates_are_not_printed_before_the_academic_year_is_set(self):
+        cal = self.svc.store.load_calendar(); cal.academic_year = ""; self.svc.store.save_calendar(cal)
+        with self.assertRaises(AppError) as e:
+            self.run_with(AdminFake(), lambda: self.svc.results_certificates({"class_id": "g4-a", "trimester": 0, "lang": "ar"}))
+        self.assertEqual(e.exception.code, "year_not_set")
+
     def test_the_certificates_have_a_page_per_student_with_every_subject(self):
         out = self.run_with(AdminFake(), lambda: self.svc.results_certificates({"class_id": "g4-a", "trimester": 0, "lang": "ar"}))
         self.assertEqual((out["students"], out["subjects"]), (2, 2))

@@ -184,8 +184,36 @@ class Cloud:
         rows = self.select("profiles", f"select=role,full_name&id=eq.{urllib.parse.quote(uid, safe='')}&limit=1")
         return rows[0]["role"] if rows else "none"
 
+    # Supabase answers at most 1000 rows per request, whatever "limit" says, and says nothing about the rest. A read that asks for more than that is therefore
+    # made page by page (limit=1000 & offset=...), in a fixed order so no row is read twice or missed between two pages.
+    PAGE = 1000
+    PAGE_KEYS = {"students": "code", "results": "student_code,trimester,subject", "grades": "student_code,trimester,week,subject,item", "class_timetable": "class_id,day,period",
+                 "teacher_classes": "teacher_id,class_id,subject", "parent_students": "parent_id,student_code", "student_accounts": "user_id", "profiles": "id",
+                 "activation_codes": "code", "publications": "id", "threads": "id", "messages": "id", "announcements": "id", "year_archive": "id"}
+
     def select(self, table: str, query: str = "select=*") -> list:
-        return self._call("GET", f"/rest/v1/{table}?{query}", token=self._token()) or []
+        m = re.search(r"(?:^|&)limit=(\d+)", query)
+        want = int(m.group(1)) if m else 0
+        if want <= self.PAGE or "offset=" in query:
+            return self._call("GET", f"/rest/v1/{table}?{query}", token=self._token()) or []
+        parts = [x for x in query.split("&") if not x.startswith("limit=")]
+        key = self.PAGE_KEYS.get(table, "")
+        if key:
+            at = next((i for i, x in enumerate(parts) if x.startswith("order=")), -1)
+            have = [c.split(".")[0] for c in parts[at][6:].split(",")] if at >= 0 else []
+            more = [c for c in key.split(",") if c not in have]
+            if at >= 0:
+                parts[at] += "".join("," + c for c in more)
+            elif more:
+                parts.append("order=" + ",".join(more))
+        rows: list = []
+        for _ in range(500):
+            n = min(self.PAGE, want - len(rows))
+            got = self._call("GET", f"/rest/v1/{table}?{'&'.join(parts)}&limit={n}&offset={len(rows)}", token=self._token()) or []
+            rows += got
+            if len(got) < n or len(rows) >= want:
+                return rows
+        raise AppError("cloud_too_many", f"The list of {table} is too long to read in full.", status=502)
 
     def upsert(self, table: str, rows: list, on_conflict: str = "") -> list:
         if not rows:

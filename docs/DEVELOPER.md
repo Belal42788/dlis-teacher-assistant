@@ -54,7 +54,7 @@ Feature files (each is a mixin of `Service`):
 | `InsightsMixin` | `app/server/grades_service.py` | 334 |
 | `GradesMixin` | `app/server/grades_service.py` | 334 |
 | `ResultsMixin` | `app/server/results_service.py` | 203 |
-| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 115 |
+| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 128 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |

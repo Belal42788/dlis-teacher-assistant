@@ -18,6 +18,17 @@ def _admin(self) -> None:
         raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
 
 
+def _results_of(c, codes, tri: int, cols: str) -> list:
+    """The results of THESE students for one trimester. Asked of the server by student code (a class is about 50 codes), never "all results of the school":
+    the server answers at most 1000 rows per request, so a school-wide read silently lost whole classes."""
+    out: list = []
+    codes = sorted(codes)
+    for i in range(0, len(codes), 150):
+        part = ",".join(urllib.parse.quote(x, safe="") for x in codes[i:i + 150])
+        out += c.select("results", f"select={cols}&trimester=eq.{tri}&student_code=in.({part})&limit=5000")
+    return out
+
+
 class ResultsAdminMixin:
     def results_admin_classes(self) -> dict:
         """The classes on the school server that have students."""
@@ -33,7 +44,7 @@ class ResultsAdminMixin:
         tri = int(tri)
         students = c.select("students", f"select=code&class_id=eq.{q(class_id, safe='')}&limit=2000")
         codes = {s["code"] for s in students}
-        res = c.select("results", f"select=student_code,subject,avg_score,final_score&trimester=eq.{tri}&limit=50000")
+        res = _results_of(c, codes, tri, "student_code,subject,avg_score,final_score")
         subjects: dict[str, dict] = {}
         for r in res:
             if r["student_code"] not in codes:
@@ -90,7 +101,7 @@ class ResultsAdminMixin:
         if not students:
             raise AppError("no_server_students", "This class is not on the school server.", status=409)
         try:
-            res = c.select("results", f"select=student_code,subject,avg_score,final_score,avg_max,final_max,parts&trimester=eq.{tri}&limit=50000")
+            res = _results_of(c, {s["code"] for s in students}, tri, "student_code,subject,avg_score,final_score,avg_max,final_max,parts")
         except AppError as e:
             if e.details.get("http") != 400:
                 raise
@@ -105,9 +116,11 @@ class ResultsAdminMixin:
         subjects = sorted({s for _c, s in rows})
         people = sorted(({"code": s["code"], "name": (s.get("display_name_en") if lang == "en" and s.get("display_name_en") else s.get("display_name")) or s["code"]} for s in students), key=lambda x: x["name"])
         cal = self._need_store().load_calendar()
+        if not re.match(r"\d{4}", str(cal.academic_year or "")):
+            raise AppError("year_not_set", "The academic year is not set in the calendar yet. Set it first: it is part of every certificate number.", status=409)
         tri_name = cal.trimesters[tri].name if 0 <= tri < len(cal.trimesters) else f"T{tri + 1}"
         html_text = RC.build(class_label=class_label(class_id, lang), trimester=str(tri_name), tri_index=tri, year=cal.academic_year, students=people, subjects=subjects,
-                             rows=rows, scale=self._grade_scale(), lang=lang, resources=resources_dir())
+                             rows=rows, scale=self._grade_scale(), lang=lang, resources=resources_dir(), class_id=class_id)
         out = self._need_store().exports_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / f"Certificates_{re.sub(r'[^A-Za-z0-9_-]+', '_', class_id)}_T{tri + 1}_{lang}.html"

@@ -1,6 +1,6 @@
 "use strict";
 // What the portal reads from the school server, with a short cache so switching tabs does not ask again.
-import { api, me, NetErr, state, lsGet, lsSet } from "./core.js";
+import { api, apiAll, me, NetErr, state, lsGet, lsSet } from "./core.js";
 
 export const S = { role: "", kids: [], cur: 0, unread: 0, flash: "" };
 export const kid = () => S.kids[S.cur];
@@ -36,9 +36,9 @@ export async function loadAccount() {
 }
 
 const cls = (k) => q(k.class_id);
-export const pubs = (k) => cached("pubs" + k.code, () => api("GET", `/rest/v1/publications?select=id,kind,title,url,file_path,created_at,note,trimester,week,body&class_id=eq.${cls(k)}&order=created_at.desc&limit=300`));
-export const plans = (k) => cached("plans" + k.code, () => api("GET", `/rest/v1/week_plans?select=trimester,week,subject,homework,material,quiz_alerts&class_id=eq.${cls(k)}&order=trimester.desc,week.desc&limit=120`));
-export const grades = (k) => cached("grades" + k.code, () => api("GET", `/rest/v1/grades?select=trimester,week,subject,item,score,max_score&student_code=eq.${q(k.code)}&order=trimester,subject,week.desc,item&limit=1000`));
+export const pubs = (k) => cached("pubs" + k.code, () => apiAll(`/rest/v1/publications?select=id,kind,title,url,file_path,created_at,note,trimester,week,body&class_id=eq.${cls(k)}&order=created_at.desc,id`));
+export const plans = (k) => cached("plans" + k.code, () => apiAll(`/rest/v1/week_plans?select=trimester,week,subject,homework,material,quiz_alerts&class_id=eq.${cls(k)}&order=trimester.desc,week.desc,subject`));
+export const grades = (k) => cached("grades" + k.code, () => apiAll(`/rest/v1/grades?select=trimester,week,subject,item,score,max_score&student_code=eq.${q(k.code)}&order=trimester,subject,week.desc,item`));
 // The final results: only what the administration has published for the child's class (the server hides the rest).
 export const results = (k) => cached("res" + k.code, async () => {
   const get = (cols) => api("GET", `/rest/v1/results?select=${cols}&student_code=eq.${q(k.code)}&order=trimester,subject&limit=300`);

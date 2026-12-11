@@ -143,7 +143,7 @@ def tri_title(index: int, name: str, lang: str) -> str:
 
 
 def build(*, class_label: str, trimester: str, year: str, students: list[dict], subjects: list[str], rows: dict, scale=None, lang: str = "ar", resources: Path | None = None,
-          tri_index: int = 0) -> str:
+          tri_index: int = 0, class_id: str = "") -> str:
     """students: [{"code", "name"}] in print order (the code is never printed); subjects: the subject names in print order (already in the reader's language);
     rows: {(code, subject): {"term", "term_max", "final", "final_max", "parts": [{"k", "ar", "en", "v", "m"}]}}; trimester: the name from the calendar."""
     lang = "en" if lang == "en" else "ar"
@@ -224,7 +224,7 @@ def build(*, class_label: str, trimester: str, year: str, students: list[dict], 
             table = f'<p class="none">{tx["none"]}</p>'
         school2 = f'<div class="school-2">{esc(tx["school_other"])}</div>' if tx["school_other"] else ""
         year_start = re.match(r"\d{4}", str(year))
-        number = f'{SC.SCHOOL_SHORT}-{year_start[0] if year_start else "0000"}-{re.sub(r"[^A-Za-z0-9]+", "", class_label.split()[-1]) if class_label else "X"}-T{tri_index + 1}-{i:03d}'
+        number = f'{SC.SCHOOL_SHORT}-{year_start[0] if year_start else "0000"}-{re.sub(r"[^A-Za-z0-9]+", "", class_id or class_label).upper() or "X"}-T{tri_index + 1}-{i:03d}'
         pages.append(
             f'<section class="sheet"><div class="f-outer"></div><div class="f-inner"></div><div class="content"><div class="logo"></div>'
             f'<div class="school">{esc(tx["school"])}</div>{school2}'

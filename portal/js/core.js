@@ -135,6 +135,17 @@ export async function token() {
   return refreshing;
 }
 export const api = async (method, path, body, extra) => raw(method, path, body, await token(), extra);
+// The server answers at most 1000 rows per request and does not say there is more. A list that can pass that (a child's marks over a year, a class's weekly
+// plans) is read page by page, in a fixed order (the path must end its order= with something unique, so no row is twice or missed between two pages).
+export async function apiAll(path, page = 1000) {
+  const out = [];
+  for (let i = 0; i < 200; i++) {
+    const got = await api("GET", `${path}${path.includes("?") ? "&" : "?"}limit=${page}&offset=${out.length}`);
+    out.push(...got);
+    if (got.length < page) return out;
+  }
+  throw new Error("too many rows");
+}
 export const me = () => store.get() || {};
 export const errText = (e) => (e instanceof NetErr ? t("net") : e.message === "notSet" ? t("notSet") : e.message);
 

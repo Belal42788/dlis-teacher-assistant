@@ -91,7 +91,7 @@ def sample(extra_subject_max=False):
     parts = [{"k": "behavior", "ar": "السلوك", "en": "Behavior", "v": 9, "m": 10}, {"k": "quiz", "ar": "اختبار قصير", "en": "Quiz", "v": 18.5, "m": 20}]
     rows = {(CODE, "Math"): {"term": 63, "term_max": 70, "final": 28, "final_max": 30, "parts": parts},
             (CODE, "Art"): {"term": 23, "term_max": 30 if extra_subject_max else 70, "final": 24, "final_max": 30, "parts": parts[:1]}}
-    return dict(class_label="Grade 4 A", trimester="T1", tri_index=0, year="2026-2027", students=[{"code": CODE, "name": "Sara Ali"}], subjects=["Math", "Art"], rows=rows,
+    return dict(class_label="Grade 4 A", class_id="g4-a", trimester="T1", tri_index=0, year="2026-2027", students=[{"code": CODE, "name": "Sara Ali"}], subjects=["Math", "Art"], rows=rows,
                 scale=None, resources=resources_dir())
 
 
@@ -110,7 +110,13 @@ class TestCertificate(unittest.TestCase):
         for word in ("شهادة نتيجة", "الفصل الدراسي الأول", "اسم الطالب", "أعمال الترم", "النهائي", "المجموع", "التقدير", "مدرس المادة", "مدير المدرسة", "المتوسط العام", SC.SCHOOL_NAME_AR, "السلوك"):
             self.assertIn(word, page)
         self.assertNotIn("ZQ-CODE", page)
-        self.assertIn('dir="rtl"', page); self.assertIn("DLIS-2026-A-T1-001", page)
+        self.assertIn('dir="rtl"', page); self.assertIn("DLIS-2026-G4A-T1-001", page)
+
+    def test_the_number_is_different_for_every_class_of_the_school(self):
+        a, b = sample(), dict(sample(), class_label="Grade 7 A", class_id="g7-a")
+        na = set(re.findall(r"DLIS-\d{4}-[A-Z0-9]+-T1-\d{3}", RC.build(lang="en", **a)))
+        nb = set(re.findall(r"DLIS-\d{4}-[A-Z0-9]+-T1-\d{3}", RC.build(lang="en", **b)))
+        self.assertEqual((na, nb), ({"DLIS-2026-G4A-T1-001"}, {"DLIS-2026-G7A-T1-001"}))
 
     def test_english_is_all_english_and_the_grade_follows_the_percentage_not_the_language(self):
         en, ar = RC.build(lang="en", **sample()), RC.build(lang="ar", **sample())
