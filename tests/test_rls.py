@@ -523,6 +523,40 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual((int(self.run_sql("select count(*) from grades;")), int(self.run_sql("select count(*) from results;"))), (before, res_before))
         self.assertEqual(self.run_sql("select count(*) from year_archive;"), "0")
 
+    def test_21_only_ticked_current_all_audience_news_reaches_the_public_page(self):
+        n = "00000000-0000-0000-0000-000000009%03d"
+        rows = [  # id, audience, on_website, starts_on, ends_on
+            (1, "all", "true", "current_date - 1", "null"),              # shown
+            (2, "all", "true", "current_date", "current_date"),          # shown (last day)
+            (3, "all", "false", "current_date - 1", "null"),             # not ticked
+            (4, "all", "true", "current_date + 1", "null"),              # not started
+            (5, "all", "true", "current_date - 9", "current_date - 1"),  # expired
+            (6, "parents", "false", "current_date - 1", "null"),         # parents only
+            (7, "staff", "false", "current_date - 1", "null"),           # staff only
+        ]
+        for i, aud, site, a, b in rows:
+            self.ok(ADMIN, f"insert into announcements (id, title, audience, on_website, starts_on, ends_on) values ('{n % i}', 'n{i}', '{aud}', {site}, {a}, {b});")
+        shown = {x for x in self.ok("anon", "select title from public_news;").splitlines()}
+        self.assertEqual(shown, {"n1", "n2"})
+        self.assertEqual({x for x in self.ok(P1, "select title from public_news;").splitlines()}, {"n1", "n2"})   # a signed-in person sees the same public list, nothing more
+        self.assertEqual(self.ok("anon", "select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'public_news';").splitlines()[-1],
+                         "id,title,body,title_en,body_en,image_path,image_path_en,starts_on,created_at")           # never who wrote it, never the audience
+        # a tick can never sit on an announcement that is not for everyone, whichever way it is reached
+        self.no(ADMIN, "insert into announcements (title, audience, on_website) values ('x', 'parents', true);")
+        self.no(ADMIN, "insert into announcements (title, audience, on_website) values ('x', 'staff', true);")
+        self.no(ADMIN, f"update announcements set audience = 'parents' where id = '{n % 1}';")                   # changing who it is for must untick it first
+        self.ok(ADMIN, f"update announcements set audience = 'parents', on_website = false where id = '{n % 1}';")
+        self.assertEqual({x for x in self.ok("anon", "select title from public_news;").splitlines()}, {"n2"})
+        # the public page can read, and nothing else
+        self.assertEqual(self.count("anon", "announcements"), 0)
+        for sql in (f"update public_news set title = 'hacked' where id = '{n % 2}';", f"delete from public_news where id = '{n % 2}';",
+                    "insert into public_news (title, starts_on) values ('x', current_date);"):
+            self.no("anon", sql)
+            self.no(P1, sql)
+            self.no(T1, sql)
+        self.assertEqual(self.run_sql(f"select title from announcements where id = '{n % 2}';"), "n2")
+        self.untouched(T1, "update announcements set on_website = true;")                                                # only the administration can tick
+        self.untouched(P1, "update announcements set on_website = true;")
 
 
 if __name__ == "__main__":

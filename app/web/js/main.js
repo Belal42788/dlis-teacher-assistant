@@ -366,8 +366,12 @@ async function showRoute() {
     main.classList.add("busy");
     inPage(page.id);
     const slow = setTimeout(() => document.body.classList.add("slow-nav"), 150);   // a thin progress line, only if loading is not instant
-    const skel = setTimeout(() => { if (main.classList.contains("busy")) main.replaceChildren(skeleton()); }, 450);   // still loading after almost half a second: grey blocks, not the old page
-    try { if (!page.render) page.render = await page.load(); await page.render(main, { reloadApp }); } finally { clearTimeout(slow); clearTimeout(skel); document.body.classList.remove("slow-nav"); main.classList.remove("busy"); main.removeEventListener("input", mark, true); main.removeEventListener("change", mark, true); }
+    // a page that has already drawn its own frame and is only waiting for its numbers must keep that frame: the grey blocks would wipe it and the numbers would then be drawn into nothing
+    let drawn = false;
+    const watch = new MutationObserver(() => { drawn = true; });
+    watch.observe(main, { childList: true });
+    const skel = setTimeout(() => { if (main.classList.contains("busy") && !drawn && !watch.takeRecords().length) main.replaceChildren(skeleton()); }, 450);   // still loading after almost half a second and nothing new drawn yet: grey blocks, not the old page
+    try { if (!page.render) page.render = await page.load(); await page.render(main, { reloadApp }); } finally { watch.disconnect(); clearTimeout(slow); clearTimeout(skel); document.body.classList.remove("slow-nav"); main.classList.remove("busy"); main.removeEventListener("input", mark, true); main.removeEventListener("change", mark, true); }
     if (shownPage !== page.id) { main.scrollTop = 0; play(main, "page-in", 260); } // a new tab starts at the top, not where the last one was scrolled to, and fades in
     shownPage = page.id;
     showAiBall(page.id);

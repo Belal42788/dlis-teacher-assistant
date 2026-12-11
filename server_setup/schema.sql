@@ -551,3 +551,28 @@ revoke all on function archive_school_year(text) from public, anon;
 revoke all on function restore_school_year(text) from public, anon;
 grant execute on function archive_school_year(text) to authenticated;
 grant execute on function restore_school_year(text) to authenticated;
+
+-- ============================================================
+-- The school's public page shows its news from here (the landing page, before anyone signs in).
+-- Nothing reaches it unless the administration ticked "show on the website" AND the announcement is for everyone ('all') AND it is current.
+-- Two separate locks, so a mistake in one is not enough:
+--   1. the table refuses on_website = true on an announcement that is not for everyone (a check), and
+--   2. the view repeats both tests in its own where clause. The view runs with its owner's rights (anyone may read it, nobody can write through it),
+--      so its where clause is the whole protection: it shows only the columns below, never who wrote the announcement.
+alter table announcements add column if not exists on_website boolean not null default false;
+alter table announcements drop constraint if exists announcements_site_needs_all;
+alter table announcements add constraint announcements_site_needs_all check (not on_website or audience = 'all');
+
+create or replace view public_news with (security_invoker = false) as
+select id, title, body, title_en, body_en, image_path, image_path_en, starts_on, created_at
+from announcements
+where on_website is true
+  and audience = 'all'
+  and starts_on <= current_date
+  and (ends_on is null or ends_on >= current_date);
+
+-- Supabase gives every new object in this schema full rights to the public roles. A plain view like this one can be written through, and it runs with the
+-- owner's rights: leaving those rights would let anyone on the internet change or delete announcements. Only reading is given back.
+revoke all on public_news from public, anon, authenticated;
+grant select on public_news to anon, authenticated;
+notify pgrst, 'reload schema';

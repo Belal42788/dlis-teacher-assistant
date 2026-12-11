@@ -20,7 +20,7 @@ export function announceCard(a, onDelete, onEdit) {
     h("a", { class: "ann-open", href: `#/announcements?id=${a.id}` }, h("b", {}, annPick(a, "title"))),
     body ? h("p", { class: "pre" }, preview(body)) : null,
     pic ? h("img", { class: "ann-img", src: pic, alt: "", loading: "lazy" }) : null,
-    h("div", { class: "muted small" }, dates(a)),
+    h("div", { class: "muted small" }, dates(a), a.on_website ? ` · ${t("an_on_site")}` : ""),
     h("div", { class: "row" },
       h("a", { class: "btn small", href: `#/announcements?id=${a.id}` }, icon("file"), t("an_open")),
       onEdit ? h("button", { class: "btn small", onClick: () => onEdit(a) }, icon("edit"), t("an_edit")) : null,
@@ -32,7 +32,7 @@ export function announceFull(a) {
   const pic = annPick(a, "image"), body = annPick(a, "body");
   return h("div", { class: `panel ann-full${a.active ? "" : " old"}` },
     h("h2", {}, annPick(a, "title")),
-    h("div", { class: "muted small" }, dates(a)),
+    h("div", { class: "muted small" }, dates(a), a.on_website ? ` · ${t("an_on_site")}` : ""),
     pic ? h("a", { href: pic, target: "_blank", rel: "noopener noreferrer", class: "ann-pic" }, h("img", { class: "ann-img", src: pic, alt: "" })) : null,
     body ? h("p", { class: "pre" }, body) : null);
 }

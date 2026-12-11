@@ -1,8 +1,9 @@
 "use strict";
-// The school's public page: what a visitor sees before signing in. Everything on it is public school information, so this file asks the server for nothing
-// (no data.js, no api(), no auth(), no store()). Every word comes from t() (keys lp_ in i18n.js); the pictures are in portal/assets/.
+// The school's public page: what a visitor sees before signing in. Everything on it is public school information. The only thing it asks the server for is the
+// news block, from the view public_news (anonymous, read only: see the end of server_setup/schema.sql); no data.js, no api(), no auth(), no store().
+// Every word comes from t() (keys lp_ in i18n.js); the pictures are in portal/assets/.
 // landing({ switchLang, openFamily }) returns the page as one DOM node. main.js puts it in #app and calls node.lpDispose() when the page is replaced.
-import { h, t, state } from "./core.js";
+import { h, t, state, raw, CFG, fmtDay } from "./core.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const svg = (inner, cls = "lp_i") => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true"); s.innerHTML = inner; return s; };
@@ -39,6 +40,14 @@ const MAP_EMBED = "https://www.google.com/maps?q=" + QUERY + "&output=embed";
 const PHONE = "01274741436", PHONE_TEL = "tel:+201274741436", EMAIL = "education.d.l.i.s@gmail.com", SITE = "https://dlis-education.com";
 
 const SECTIONS = [["about", "lp_n_about"], ["stages", "lp_n_stages"], ["subjects", "lp_n_support"], ["staff", "lp_n_how"], ["news", "lp_n_news"], ["contact", "lp_n_contact"]];
+
+// The news the school ticked "show on the website" for. One request per visit (a language switch redraws the page, not the request).
+// Anything wrong (no network, no view yet on the server, nothing ticked) gives [], and the page keeps its written-in news.
+let newsRequest = null;
+const publicNews = () => newsRequest || (newsRequest = raw("GET", "/rest/v1/public_news?select=id,title,body,title_en,body_en,image_path,image_path_en,starts_on,created_at&order=starts_on.desc,created_at.desc&limit=3")
+  .then((rows) => (Array.isArray(rows) ? rows : [])).catch(() => { newsRequest = null; return []; }));
+const side = (a, f) => { const ar = a[f] || "", en = a[f + "_en"] || ""; return state.lang === "en" ? en || ar : ar || en; };
+const picture = (a) => (state.lang === "en" ? a.image_path_en || a.image_path : a.image_path || a.image_path_en) || "";
 
 export function landing({ switchLang, openFamily }) {
   const ac = new AbortController(), on = { signal: ac.signal };
@@ -113,9 +122,21 @@ export function landing({ switchLang, openFamily }) {
     text("span", "lp_k_how", "lp_kick"), text("h2", "lp_k_how"), text("p", "lp_how_p", "lp_howp"),
     h("div", { class: "lp_cards" }, how.map(([ic, k]) => rv("div", { class: "lp_card3" }, h("span", { class: "lp_ico" }, svg(P[ic])), h("div", {}, h("b", {}, t(k)), h("span", {}, t(k + "d"))))))));
 
+  // the written-in news stays until the server answers with something; if it never does, it is what the visitor sees
+  const fallbackNews = () => [1, 2].map((n) => rv("div", { class: "lp_nw" }, text("div", "lp_tag", "lp_tag"), h("div", {}, h("b", {}, t("lp_a" + n)), h("span", {}, t("lp_a" + n + "d")))));
+  const newsList = h("div", { class: "lp_newslist" }, fallbackNews());
+  publicNews().then((rows) => {
+    const shown = rows.filter((a) => side(a, "title"));
+    if (!shown.length || ac.signal.aborted) return;
+    newsList.replaceChildren(...shown.map((a) => h("div", { class: "lp_nw lp_rv lp_in" },
+      h("div", { class: "lp_tag" }, fmtDay(a.starts_on)),
+      h("div", {}, h("b", {}, side(a, "title")), side(a, "body") ? h("span", { class: "lp_nwbody" }, side(a, "body")) : null,
+        picture(a) ? h("img", { class: "lp_nwimg", src: `${CFG.url}/storage/v1/object/public/announce/${String(picture(a)).split("/").map(encodeURIComponent).join("/")}`, alt: "", loading: "lazy" }) : null))));
+  });
+
   const news = h("section", { id: "news", class: "lp_news" }, h("div", { class: "lp_wrap lp_twocol" },
     h("div", {}, text("span", "lp_k_news", "lp_kick"), text("h2", "lp_news_h"),
-      [1, 2].map((n) => rv("div", { class: "lp_nw" }, text("div", "lp_tag", "lp_tag"), h("div", {}, h("b", {}, t("lp_a" + n)), h("span", {}, t("lp_a" + n + "d")))))),
+      newsList),
     h("div", {}, text("span", "lp_k_mission", "lp_kick"), text("h2", "lp_vision_h"),
       h("div", { class: "lp_qcard" }, text("p", "lp_vision_p"), h("div", { class: "lp_qfoot" }, signin(""))))));
 

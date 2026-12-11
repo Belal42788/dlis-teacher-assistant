@@ -1,4 +1,5 @@
 import { h, icon, toast, confirmBox } from "../dom.js";
+import { needBanner } from "../components/needs.js";
 import { api, guarded } from "../api.js";
 import { t, getLang } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
@@ -15,7 +16,8 @@ export async function renderResultsAdmin(root) {
   const page = (...kids) => root.replaceChildren(h("div", { class: "page" }, tabs, h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("ra_title")), h("p", {}, t("ra_lead")))), ...kids));
   if (!cl) return page(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ra_admin_only"))));
   const tris = ov.trimesters.filter((x) => x.weeks.length);
-  if (!cl.classes.length || !tris.length) return page(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ra_none"))));
+  if (!cl.classes.length) return page(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ra_none"))));
+  if (!tris.length) return page(needBanner(true));
   if (!cl.classes.includes(memo.cls)) memo.cls = cl.classes[0];
   if (memo.tri === null || !tris.some((x) => x.index === memo.tri)) memo.tri = ov.position.state === "in_term" ? ov.position.trimester : tris[0].index;
   const name = (id) => { const r = structure.rooms.find((x) => x.id === id); return r ? roomLabel(r, structure) : id; };

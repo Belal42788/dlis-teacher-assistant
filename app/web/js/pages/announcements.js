@@ -51,19 +51,24 @@ export async function renderAnnouncements(root) {
     const aud = h("select", {}, ["staff", "parents", "all"].map((a) => h("option", { value: a }, t(`an_aud_${a}`))));
     const from = dateField({ value: editing ? editing.starts_on || "" : todayIso(), label: t("an_from") }), to = dateField({ value: editing?.ends_on || "", label: t("an_to") });
     if (editing) aud.value = editing.audience;
+    // the website tick belongs only to announcements for everyone: any other audience unticks it and locks it
+    const site = h("input", { type: "checkbox" }); site.checked = !!(editing && editing.on_website && editing.audience === "all");
+    const siteRow = h("label", { class: "field" }, h("span", { class: "row" }, site, t("an_site")), h("span", { class: "hint" }, t("an_site_hint")));
+    const syncSite = () => { const all = aud.value === "all"; if (!all) site.checked = false; site.disabled = !all; siteRow.style.opacity = all ? "" : ".5"; };
+    aud.addEventListener("change", syncSite); syncSite();
     return show(head(), h("div", { class: "row", style: { marginBottom: ".8rem" } }, h("a", { class: "btn", href: "#/announcements" }, icon("back"), t("an_all"))),
       h("div", { id: "an-form" }, h("h2", {}, editing ? t("an_editing") : t("an_new")), h("p", { class: "muted small" }, t("an_one_side")),
         h("div", { class: "grid2" }, ar.el, en.el),
         h("div", { class: "panel" }, h("div", { class: "grid2" },
           h("label", { class: "field" }, h("span", { class: "label" }, t("an_for")), aud),
           h("div", { class: "field" }, h("span", { class: "label" }, t("an_from")), from),
-          h("div", { class: "field" }, h("span", { class: "label" }, t("an_to")), to))),
+          h("div", { class: "field" }, h("span", { class: "label" }, t("an_to")), to)), siteRow),
         h("div", { class: "row" },
           h("button", { class: "btn primary", onClick: () => guarded(async () => {
             if (!ar.ti.value.trim() && !en.ti.value.trim()) { showProblems(document.getElementById("an-form"), [{ el: ar.ti, label: t("an_title"), reason: t("an_need_title") }]); return; }
             if (from.value && to.value && to.value < from.value) { showProblems(document.getElementById("an-form"), [{ el: to, label: t("an_to"), reason: t("v_date_order") }]); return; }
             const pic = async (s) => (s.pic.files[0] ? { data_b64: await readFileB64(s.pic.files[0]) } : undefined);
-            const data = { title: ar.ti.value, body: ar.bo.value, title_en: en.ti.value, body_en: en.bo.value, audience: aud.value, starts_on: from.value, ends_on: to.value, image: await pic(ar), image_en: await pic(en) };
+            const data = { title: ar.ti.value, body: ar.bo.value, title_en: en.ti.value, body_en: en.bo.value, audience: aud.value, on_website: aud.value === "all" && site.checked, starts_on: from.value, ends_on: to.value, image: await pic(ar), image_en: await pic(en) };
             if (editing) await api.post(`/api/announcements/${editing.id}/update`, { ...data, remove_image: ar.drop.checked, remove_image_en: en.drop.checked });
             else await api.post("/api/announcements", data);
             go("");

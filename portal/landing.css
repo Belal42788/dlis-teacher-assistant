@@ -122,6 +122,9 @@ html.lp_lock{overflow:hidden}
 .lp_tag{flex:none;width:82px;text-align:center;align-self:flex-start;background:var(--lp-pencil-wash);color:#4f7a0d;border-radius:12px;padding:.45rem .3rem;font-weight:800;font-size:.8rem;line-height:1.4}
 .lp_nw b{display:block;font-size:1.05rem}
 .lp_nw span{color:var(--lp-muted);font-size:.95rem}
+.lp_nw>div:last-child{min-width:0}
+.lp_nw .lp_nwbody{display:block;white-space:pre-line;overflow-wrap:anywhere}
+.lp_nw .lp_nwimg{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-top:.7rem}
 .lp_qcard{margin-top:1.2rem;background:linear-gradient(140deg,#2a2350,#22707e);color:#fff;border-radius:20px;padding:1.6rem;box-shadow:0 18px 40px rgba(28,31,77,.22);position:relative;overflow:hidden}
 .lp_qcard:before{content:"";position:absolute;inset-inline-end:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(160,200,56,.2)}
 .lp_qcard p{color:#fff;font-size:1.05rem;line-height:1.9;position:relative}

@@ -31,6 +31,7 @@ DB = {
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 LOSE = {"on": True}
+NEWS = {"fail": False}                       # the public news view of the school page
 seen = []
 UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
 
@@ -44,7 +45,12 @@ class Fake(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):
         n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("PUT", self.path, body)); self._send({"id": UID()})
     def do_GET(self):
-        seen.append(("GET", self.path)); url = urllib.parse.urlparse(self.path); name = url.path.split("/rest/v1/")[1]; qs = urllib.parse.parse_qs(url.query)
+        seen.append(("GET", self.path)); url = urllib.parse.urlparse(self.path)
+        if "/rest/v1/" not in url.path: return self._send({}, 404)          # a picture from storage
+        name = url.path.split("/rest/v1/")[1]; qs = urllib.parse.parse_qs(url.query)
+        if name == "public_news":
+            if NEWS["fail"]: return self._send({"message": "down"}, 500)
+            return self._send([r for r in DB.get("public_news", [])][:3])
         if name == "profiles": return self._send([{"role": ROLE["v"]}])
         if name == "parent_students": return self._send([{"student_code": "s1"}] if ROLE["v"] == "parent" and not ROLE.get("nokids") else [])
         if name == "student_accounts": return self._send([{"student_code": "s1"}] if ROLE["v"] == "student" else [])
@@ -237,5 +243,21 @@ with sync_playwright() as p:
     nav(pg, "الدراسة"); sub(pg, "جدول الحصص"); pg.wait_for_selector("text=جدول الفصل لسه مش موجود"); nav(pg, "الرئيسية")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on a wide screen"
     assert not errs, errs; pg.context.close()
+    # ------------------------------------------------ the school page's news: written-in items until the server has real ones, and never anything but what the view returns
+    seen.clear(); DB["public_news"] = []; NEWS["fail"] = False; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(500)
+    assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي") and pg.locator(".lp_nw").count() == 2, "with nothing ticked the page shows the written-in news"
+    pg.context.close()
+    DB["public_news"] = [{"id": "n1", "title": "افتتاح المعمل", "body": "الأحد القادم\nالساعة ١٠", "title_en": "Lab opening", "body_en": "", "image_path": "pics/a.jpg", "image_path_en": "", "starts_on": "2026-11-29", "created_at": "2026-11-29T07:00:00Z"}]
+    pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_selector("text=افتتاح المعمل")
+    assert pg.locator(".lp_nw").count() == 1 and not pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "a ticked item replaces the written-in news"
+    assert pg.get_attribute(".lp_nwimg", "src").endswith("/storage/v1/object/public/announce/pics/a.jpg"), "the picture comes from the public announcements bucket"
+    if SHOTS: os.makedirs(SHOTS, exist_ok=True); pg.locator("#news").screenshot(path=f"{SHOTS}/16-landing-news.png")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "sideways scroll at 390px"
+    assert [x for x in seen if x[1].startswith("/rest/v1/public_news")] and not [x for x in seen if x[1].startswith("/rest/v1/announcements")], "the public page may only read the public view"
+    pg.click(".lp_lang"); pg.wait_for_selector("text=Lab opening"); pg.wait_for_selector(".lp_nw >> text=الأحد القادم")      # English title; the body falls back to the Arabic one
+    assert not errs, errs; pg.context.close()
+    NEWS["fail"] = True; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(700)
+    assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "with the server down the written-in news stays"
+    NEWS["fail"] = False; DB["public_news"] = []; pg.context.close()
     b.close()
 print("portal ok")

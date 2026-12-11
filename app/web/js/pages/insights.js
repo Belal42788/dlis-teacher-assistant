@@ -1,4 +1,5 @@
 import { h, icon } from "../dom.js";
+import { needBanner } from "../components/needs.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
@@ -12,7 +13,7 @@ export async function renderInsights(root) {
   const [structure, ov] = await Promise.all([api.get("/api/structure"), api.get("/api/overview")]);
   const rooms = structure.rooms, tris = ov.trimesters.filter((x) => x.weeks.length), pos = ov.position;
   const tabs = hubTabs("classes", "insights");
-  if (!rooms.length || !tris.length) { root.replaceChildren(h("div", { class: "page" }, tabs, h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("d_need_rooms"))))); return; }
+  if (!rooms.length || !tris.length) { root.replaceChildren(h("div", { class: "page" }, tabs, needBanner(rooms.length > 0))); return; }
   if (!rooms.some((r) => r.id === memo.room)) memo.room = rooms[0].id;
   if (memo.tri === null || !tris.some((x) => x.index === memo.tri)) memo.tri = pos.state === "in_term" ? pos.trimester : tris[0].index;
   const roomSel = h("select", { "aria-label": t("d_class"), onChange: () => { memo.room = roomSel.value; load(); } }, rooms.map((r) => h("option", { value: r.id }, roomLabel(r, structure))));

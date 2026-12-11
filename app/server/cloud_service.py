@@ -380,20 +380,25 @@ class CloudMixin:
 
     def _announcement_rows(self, c) -> list:
         order = "&order=starts_on.desc,created_at.desc&limit=100"
-        try:
-            return c.select("announcements", f"select={self._ANN_OLD},title_en,body_en,image_path_en{order}")
-        except AppError as e:
-            if not self._server_has_no_english(e):
-                raise                                                                # a broken server must reach the teacher, not look like "this school has no English"
-            return c.select("announcements", f"select={self._ANN_OLD}{order}")       # the server has not been updated yet (schema.sql): the Arabic side only
+        tries = (f"{self._ANN_OLD},title_en,body_en,image_path_en,on_website", f"{self._ANN_OLD},title_en,body_en,image_path_en", self._ANN_OLD)   # newest server first, then older ones (schema.sql not run yet)
+        for i, cols in enumerate(tries):
+            try:
+                return c.select("announcements", f"select={cols}{order}")
+            except AppError as e:
+                if i == len(tries) - 1 or not self._server_lacks_column(e, "title_en", "on_website"):
+                    raise                                                            # a broken server must reach the teacher, not look like "this school has no English"
+        return []
 
     @staticmethod
-    def _server_has_no_english(e: AppError) -> bool:
-        """True only when the server answered "there is no such column" about title_en: an older schema.sql, which is a real state we must live with.
+    def _server_lacks_column(e: AppError, *columns: str) -> bool:
+        """True only when the server answered "there is no such column" about one of these columns: an older schema.sql, which is a real state we must live with.
         A 500, a timeout, a refused sign-in or a permission error is NOT that: those must be shown, or the teacher quietly loses the English side of the news."""
         d = e.details or {}
         text = f"{d.get('server_code', '')} {e.message}".lower()
-        return d.get("http") == 400 and "title_en" in text and any(k in text for k in ("42703", "does not exist", "could not find", "pgrst204"))
+        return d.get("http") == 400 and any(c in text for c in columns) and any(k in text for k in ("42703", "does not exist", "could not find", "pgrst204"))
+
+    def _server_has_no_english(self, e: AppError) -> bool:
+        return self._server_lacks_column(e, "title_en")
 
     def list_announcements(self) -> dict:
         cfg = self._cloud_cfg()
@@ -408,7 +413,7 @@ class CloudMixin:
         today = date.today().isoformat()
         base = f"{cfg['url']}/storage/v1/object/public/announce/"
         for r in rows:
-            r.setdefault("title_en", ""); r.setdefault("body_en", ""); r.setdefault("image_path_en", "")
+            r.setdefault("title_en", ""); r.setdefault("body_en", ""); r.setdefault("image_path_en", ""); r["on_website"] = bool(r.get("on_website"))
             r["image_url"] = base + r["image_path"] if r.get("image_path") else ""
             r["image_url_en"] = base + r["image_path_en"] if r.get("image_path_en") else ""
             r["active"] = (r.get("starts_on") or "") <= today and (not r.get("ends_on") or r["ends_on"] >= today)
@@ -428,6 +433,10 @@ class CloudMixin:
             if b.get("audience") not in ("staff", "parents", "all"):
                 raise AppError("bad_value", "Choose who the announcement is for.", status=400)
             row["audience"] = b["audience"]
+            if b["audience"] != "all":
+                row["on_website"] = False      # the public page only ever shows what is for everyone: a notice for parents or staff is taken off it
+        if "on_website" in b and row.get("audience", "all" if partial else b.get("audience")) == "all":
+            row["on_website"] = b["on_website"] is True
         for k in ("starts_on", "ends_on"):
             if partial and k not in b:
                 continue
@@ -469,16 +478,25 @@ class CloudMixin:
     _ENGLISH_COLS = ("title_en", "body_en", "image_path_en")
 
     def _write_announcement(self, c, row: dict, write) -> None:
-        """Runs the insert/update. A server that has not had schema.sql run yet has no English columns: an announcement with no English text is still saved
-        (without them); one that has English text cannot be, and says why instead of failing with a database error."""
-        try:
-            write(row)
-        except AppError as e:
-            if not self._server_has_no_english(e):
-                raise
-            if any(row.get(k) for k in self._ENGLISH_COLS):
-                raise AppError("server_not_updated", "The school server has not been updated for English announcements yet. Run schema.sql, then try again.", status=409) from e
-            write({k: v for k, v in row.items() if k not in self._ENGLISH_COLS})
+        """Runs the insert/update. A server that has not had schema.sql run yet lacks the English columns and/or the website tick: an announcement that does not
+        use them is still saved (without them); one that does cannot be, and says why instead of failing with a database error."""
+        cur = dict(row)
+        for _ in range(3):
+            try:
+                write(cur)
+                return
+            except AppError as e:
+                if self._server_lacks_column(e, "on_website"):
+                    if cur.get("on_website"):
+                        raise AppError("server_not_updated", "The school server has not been updated for website news yet. Run schema.sql, then try again.", status=409) from e
+                    cur.pop("on_website", None)
+                elif self._server_has_no_english(e):
+                    if any(cur.get(k) for k in self._ENGLISH_COLS):
+                        raise AppError("server_not_updated", "The school server has not been updated for English announcements yet. Run schema.sql, then try again.", status=409) from e
+                    cur = {k: v for k, v in cur.items() if k not in self._ENGLISH_COLS}
+                else:
+                    raise
+        raise AppError("cloud_error", "The school server did not accept the announcement.", status=502)
 
     def post_announcement(self, b: dict) -> dict:
         if self._cloud_cfg()["role"] != "admin":

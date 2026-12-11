@@ -1,4 +1,5 @@
 import { h, icon, toast, readFileB64, confirmBox } from "../dom.js";
+import { needBanner } from "../components/needs.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { asciiDigits, markBox } from "../numerals.js";
@@ -17,7 +18,7 @@ export async function renderGrades(root) {
   const rooms = structure.rooms, tris = ov.trimesters.filter((x) => x.weeks.length), pos = ov.position;
   const tabs = hubTabs("classes", "grades");
   if (!rooms.length || !tris.length) {
-    root.replaceChildren(h("div", { class: "page" }, tabs, h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("d_need_rooms")))));
+    root.replaceChildren(h("div", { class: "page" }, tabs, needBanner(rooms.length > 0)));
     return;
   }
   if (!rooms.some((r) => r.id === memo.room)) memo.room = rooms[0].id;
