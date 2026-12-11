@@ -39,7 +39,7 @@ def _small_jpeg(b64: str, side: int = 1280) -> bytes:
     return out.getvalue()
 
 
-ROLES = ("admin", "teacher", "parent", "none")
+ROLES = ("admin", "it", "teacher", "parent", "none")
 
 _CLOUD_LOCK = threading.RLock()     # one connection object per program, one writer of the saved sign-in at a time
 
@@ -158,13 +158,18 @@ class CloudMixin:
         # when this computer's own file could not be written, the newest sign-in was kept here as a spare: the newer of the two wins (an old one would be refused by the server)
         if isinstance(mine, dict) and d.get("refresh") and int(d.get("refresh_at") or 0) >= int(mine.get("at") or 0):
             refresh = str(d["refresh"])
+        role = str(d.get("role", ""))
+        # IT has every power of the administration except the families' conversations: everywhere in the program it is "admin", and `it` marks the one place where that is not enough
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
-                "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": str(d.get("role", "")), "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
+                "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": "admin" if role == "it" else role, "it": role == "it",
+                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
 
     def _cloud_save(self, cfg: dict) -> None:
         """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
         with _CLOUD_LOCK, _session_lock():      # the file belongs to the whole computer: read it again under the lock, or the other program's sign-in is dropped
             cfg = dict(cfg)
+            if cfg.pop("it", False) and cfg.get("role") == "admin":
+                cfg["role"] = "it"                  # written back as it was given by the server
             refresh = str(cfg.pop("refresh", "") or "")
             key = str(self._need_store().root)
             all_ = _session_read()
@@ -223,7 +228,7 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         admin = cfg["role"] == "admin"
         # the address and key are the administration's business: teachers only ever see the school's name
-        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "role": cfg["role"], "mode": cfg["mode"],
+        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "role": cfg["role"], "it": bool(cfg.get("it")), "mode": cfg["mode"],
                 "state": (getattr(getattr(self, "_cloud_live", None), "state", "") or "") if cfg["refresh"] else ""}
 
     def put_cloud(self, b: dict) -> dict:

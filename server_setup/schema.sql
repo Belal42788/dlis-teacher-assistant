@@ -8,12 +8,28 @@ create table if not exists profiles (
   created_at timestamptz not null default now()
 );
 
--- the four kinds of account: the administration, teachers, parents and students (from Grade 1; KG children use their parents' account)
+-- the kinds of account: the administration ('admin'), the school's IT ('it'), teachers, parents and students (from Grade 1; KG children use their parents' account)
 alter table profiles drop constraint if exists profiles_role_check;
-alter table profiles add constraint profiles_role_check check (role in ('admin','teacher','parent','student'));
+alter table profiles add constraint profiles_role_check check (role in ('admin','it','teacher','parent','student'));
 
+-- One person, one account, a small table of the roles that person may act as (a teacher who is also a parent, an administrator who also teaches).
+-- profiles.role stays the person's MAIN role; user_roles lists every role they may use. The app/site door chooses which one a request acts as by sending the header
+-- x-dlis-role; a role the person does not hold is ignored (their main role is used), so the header can never give more than the table does.
+create table if not exists user_roles (
+  user_id uuid not null references auth.users on delete cascade,
+  role text not null check (role in ('admin','it','teacher','parent','student')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+create or replace function my_real_role() returns text language sql stable security definer set search_path = public as
+$$ select coalesce(
+     (select ur.role from user_roles ur where ur.user_id = auth.uid()
+        and ur.role = nullif(nullif(current_setting('request.headers', true), '')::json ->> 'x-dlis-role', '') limit 1),
+     (select role from profiles where id = auth.uid()),
+     'none') $$;
+-- the role every rule below speaks of: the school's IT is treated as the administration EXCEPT where my_real_role() is asked (the conversations of families: IT never sees them)
 create or replace function my_role() returns text language sql stable security definer set search_path = public as
-$$ select coalesce((select role from profiles where id = auth.uid()), 'none') $$;
+$$ select case my_real_role() when 'it' then 'admin' else my_real_role() end $$;
 
 -- the sign-in email, so the administration can find a parent to link to a student (the email itself lives in a table only the server reads)
 alter table profiles add column if not exists email text not null default '';
@@ -295,21 +311,21 @@ create or replace function is_student_account(p_student text) returns boolean la
 $$ select exists (select 1 from student_accounts where user_id = auth.uid() and student_code = p_student) $$;
 create or replace function teaches_student(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from teacher_classes tc join students s on s.class_id = tc.class_id where tc.teacher_id = p_teacher and s.code = p_student)
-   and (my_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student)) $$;      -- answers only about the caller's own child or own teaching: it is not a way to look up other people's students
+   and (my_real_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student)) $$;      -- answers only about the caller's own child or own teaching: it is not a way to look up other people's students
 
 -- who may READ a conversation: its teacher, the child's parents (both kinds of talk), the child (only the child's own talks with the teachers), and the administration
 -- thread_can_see looks only at the values it is given (it never reads the threads table), so the rule can be applied to a row that is being inserted:
 -- INSERT ... RETURNING (what the apps do) checks the READ rule on the new row before the row exists, and a rule that searched the table would not find it.
 create or replace function thread_can_see(p_teacher uuid, p_student text, p_kind text) returns boolean language sql stable security definer set search_path = public as
-$$ select my_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or (p_kind = 'student_teacher' and is_student_account(p_student)) $$;
+$$ select my_real_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or (p_kind = 'student_teacher' and is_student_account(p_student)) $$;
 create or replace function thread_visible(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from threads t where t.id = p_thread and thread_can_see(t.teacher_id, t.student_code, t.kind)) $$;
 -- who may WRITE in it: the teacher; the parents in a parent talk; the student in a student talk (parents only watch those)
 create or replace function thread_writable(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from threads t where t.id = p_thread and (
-     (t.teacher_id = auth.uid() and my_role() in ('teacher','admin'))
-     or (t.kind = 'parent_teacher' and my_role() = 'parent' and is_parent_of(t.student_code))
-     or (t.kind = 'student_teacher' and my_role() = 'student' and is_student_account(t.student_code)))) $$;
+     (t.teacher_id = auth.uid() and my_real_role() in ('teacher','admin'))
+     or (t.kind = 'parent_teacher' and my_real_role() = 'parent' and is_parent_of(t.student_code))
+     or (t.kind = 'student_teacher' and my_real_role() = 'student' and is_student_account(t.student_code)))) $$;
 create or replace function message_visible(p_message uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from messages m where m.id = p_message and thread_visible(m.thread_id)) $$;
 
@@ -319,16 +335,16 @@ drop function if exists thread_can_see(uuid, text);               -- the first v
 drop policy if exists p_thr_new on threads;
 create policy p_thr_new on threads for insert with check (
   opener_id = (select auth.uid()) and teaches_student(teacher_id, student_code) and (
-    ((select my_role()) in ('teacher','admin') and teacher_id = (select auth.uid()))
-    or (kind = 'parent_teacher' and (select my_role()) = 'parent' and is_parent_of(student_code))
-    or (kind = 'student_teacher' and (select my_role()) = 'student' and is_student_account(student_code))));
+    ((select my_real_role()) in ('teacher','admin') and teacher_id = (select auth.uid()))
+    or (kind = 'parent_teacher' and (select my_real_role()) = 'parent' and is_parent_of(student_code))
+    or (kind = 'student_teacher' and (select my_real_role()) = 'student' and is_student_account(student_code))));
 
 drop policy if exists p_msg_read on messages;
-create policy p_msg_read on messages for select using (thread_visible(thread_id) and (not hidden or (select my_role()) = 'admin'));
+create policy p_msg_read on messages for select using (thread_visible(thread_id) and (not hidden or (select my_real_role()) = 'admin'));
 drop policy if exists p_msg_send on messages;
 create policy p_msg_send on messages for insert with check (sender_id = (select auth.uid()) and not hidden and thread_writable(thread_id));
 drop policy if exists p_msg_hide on messages;
-create policy p_msg_hide on messages for update using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+create policy p_msg_hide on messages for update using ((select my_real_role()) = 'admin') with check ((select my_real_role()) = 'admin');
 revoke update on messages from anon, authenticated;
 grant update (hidden) on messages to authenticated;          -- the administration can hide a message; nobody can edit what was written
 
@@ -336,9 +352,9 @@ create or replace function touch_thread() returns trigger language plpgsql secur
 $$ begin update threads set last_at = new.created_at where id = new.thread_id; return new; end $$;
 create or replace function stamp_message() returns trigger language plpgsql security definer set search_path = public as
 $$ begin
-  new.sender_role := my_role();
+  new.sender_role := my_real_role();
   new.created_at := now();                                   -- the time is the server's: an app cannot date a message in the future (that would hide the ones after it)
-  new.sender_name := case when my_role() in ('teacher','admin')
+  new.sender_name := case when my_real_role() in ('teacher','admin')
     then coalesce(nullif((select full_name from profiles where id = auth.uid()), ''), (select max(teacher_name) from teacher_classes where teacher_id = auth.uid() and teacher_name <> ''), '') else '' end;
   return new;
 end $$;
@@ -361,9 +377,9 @@ drop policy if exists p_rep_new on message_reports;
 create policy p_rep_new on message_reports for insert with check (reporter_id = (select auth.uid()) and message_visible(message_id)
   and not exists (select 1 from messages m where m.id = message_id and m.sender_id = (select auth.uid())));      -- nobody reports their own message
 drop policy if exists p_rep_read on message_reports;
-create policy p_rep_read on message_reports for select using ((select my_role()) = 'admin' or reporter_id = (select auth.uid()));
+create policy p_rep_read on message_reports for select using ((select my_real_role()) = 'admin' or reporter_id = (select auth.uid()));
 drop policy if exists p_rep_done on message_reports;
-create policy p_rep_done on message_reports for update using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+create policy p_rep_done on message_reports for update using ((select my_real_role()) = 'admin') with check ((select my_real_role()) = 'admin');
 
 -- indexes for the questions the app asks most (by class, by student, by parent)
 create index if not exists i_students_class on students (class_id);
@@ -576,3 +592,126 @@ where on_website is true
 revoke all on public_news from public, anon, authenticated;
 grant select on public_news to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- ============================================================
+-- Roles: who may change them
+-- The school's IT may do everything the administration does EXCEPT read the conversations of families (see my_real_role above), so IT must never be able to
+-- make itself an administrator: only an administrator can give, take away or change the 'admin' role, in either table that holds it.
+alter table user_roles enable row level security;
+drop policy if exists p_roles_read on user_roles;
+create policy p_roles_read on user_roles for select using (user_id = (select auth.uid()) or (select my_role()) = 'admin');
+drop policy if exists p_roles_write on user_roles;
+create policy p_roles_write on user_roles for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+
+create or replace function guard_admin_role() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if auth.uid() is not null and my_real_role() is distinct from 'admin' then          -- the SQL editor and the server itself (no signed-in person) are not held back
+    if (tg_op <> 'DELETE' and new.role = 'admin' and (tg_op = 'INSERT' or tg_table_name = 'user_roles' or new.role is distinct from old.role))
+       or (tg_op <> 'INSERT' and old.role = 'admin' and (tg_op = 'DELETE' or tg_table_name = 'user_roles' or new.role is distinct from old.role)) then
+      raise exception 'only the administration can give or take away the administration role';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists t_guard_admin_profiles on profiles;
+create trigger t_guard_admin_profiles before insert or update of role or delete on profiles for each row execute function guard_admin_role();
+drop trigger if exists t_guard_admin_roles on user_roles;
+create trigger t_guard_admin_roles before insert or update or delete on user_roles for each row execute function guard_admin_role();
+
+-- the main role in profiles is always one of the person's roles in user_roles
+create or replace function sync_profile_role() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  insert into user_roles (user_id, role) values (new.id, new.role) on conflict do nothing;
+  if tg_op = 'UPDATE' and old.role is distinct from new.role then delete from user_roles where user_id = new.id and role = old.role; end if;
+  return new;
+end $$;
+drop trigger if exists t_profile_role on profiles;
+create trigger t_profile_role after insert or update of role on profiles for each row execute function sync_profile_role();
+insert into user_roles (user_id, role) select id, role from profiles on conflict do nothing;
+revoke all on function guard_admin_role() from public, anon, authenticated;
+revoke all on function sync_profile_role() from public, anon, authenticated;
+
+-- ============================================================
+-- Classes, subjects, staff: one row for each, so they can be named, grouped, renamed and archived in one place.
+-- The apps still send a class id and a subject as plain text (that does not change); a row for it is made the first time it is seen, and the administration then
+-- gives it a name, a stage, a department, or archives it. Nothing here deletes or blocks anything the apps already do.
+create table if not exists classes (
+  id text primary key,                                       -- the same text the apps send as class_id (for example g4-a)
+  name text not null default '', name_en text not null default '',
+  grade_id text not null default '',
+  archived_at timestamptz, created_at timestamptz not null default now()
+);
+create table if not exists subjects (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,                                        -- as the apps send it
+  name_ar text not null default '', name_en text not null default '',
+  department text not null default '',                       -- the head of a department sees the subjects of his department
+  archived_at timestamptz, created_at timestamptz not null default now()
+);
+create unique index if not exists subjects_name_key on subjects (lower(btrim(name)));
+create table if not exists staff (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null, full_name_en text not null default '',
+  user_id uuid unique references auth.users on delete set null,      -- the account of this person, once they have one
+  department text not null default '',
+  archived_at timestamptz, created_at timestamptz not null default now()
+);
+create unique index if not exists staff_name_key on staff (lower(regexp_replace(btrim(full_name), '\s+', ' ', 'g')));
+alter table classes enable row level security;  alter table subjects enable row level security;  alter table staff enable row level security;
+drop policy if exists p_classes_read on classes;   create policy p_classes_read on classes for select using ((select my_role()) <> 'none');
+drop policy if exists p_classes_write on classes;  create policy p_classes_write on classes for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop policy if exists p_subjects_read on subjects;  create policy p_subjects_read on subjects for select using ((select my_role()) <> 'none');
+drop policy if exists p_subjects_write on subjects; create policy p_subjects_write on subjects for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop policy if exists p_staff_read on staff;   create policy p_staff_read on staff for select using ((select my_role()) in ('admin', 'teacher'));
+drop policy if exists p_staff_write on staff;  create policy p_staff_write on staff for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+
+create or replace function register_class() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(new.class_id, '') <> '' then insert into classes (id) values (new.class_id) on conflict do nothing; end if;
+  return new;
+end $$;
+create or replace function register_subject() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if btrim(coalesce(new.subject, '')) <> '' then insert into subjects (name) values (btrim(new.subject)) on conflict do nothing; end if;
+  return new;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['students', 'class_timetable', 'teacher_classes', 'week_plans', 'publications', 'results_release'] loop
+    execute format('drop trigger if exists t_register_class on %I', t);
+    execute format('create trigger t_register_class before insert or update of class_id on %I for each row execute function register_class()', t);
+  end loop;
+  foreach t in array array['class_timetable', 'teacher_classes', 'week_plans', 'results'] loop
+    execute format('drop trigger if exists t_register_subject on %I', t);
+    execute format('create trigger t_register_subject before insert or update of subject on %I for each row execute function register_subject()', t);
+  end loop;
+end $$;
+revoke all on function register_class() from public, anon, authenticated;
+revoke all on function register_subject() from public, anon, authenticated;
+
+-- a new teacher/administration account takes the staff row of the same name (made from the timetable) or gets its own
+create or replace function sync_staff() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if new.role in ('admin', 'it', 'teacher') and btrim(new.full_name) <> '' and not exists (select 1 from staff where user_id = new.id) then
+    update staff set user_id = new.id where user_id is null
+      and lower(regexp_replace(btrim(full_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(new.full_name), '\s+', ' ', 'g'));
+    if not found then insert into staff (full_name, user_id) values (btrim(new.full_name), new.id) on conflict do nothing; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists t_profile_staff on profiles;
+create trigger t_profile_staff after insert or update of role, full_name on profiles for each row execute function sync_staff();
+revoke all on function sync_staff() from public, anon, authenticated;
+
+-- fill them from what the server already holds (safe to run again)
+insert into classes (id) select class_id from (
+  select class_id from students union select class_id from class_timetable union select class_id from teacher_classes
+  union select class_id from week_plans union select class_id from publications union select class_id from results_release) x
+  where coalesce(class_id, '') <> '' on conflict do nothing;
+update classes c set grade_id = s.g from (select class_id, max(grade_id) g from students where grade_id <> '' group by class_id) s where s.class_id = c.id and c.grade_id = '';
+insert into subjects (name) select distinct btrim(subject) from (
+  select subject from class_timetable union all select subject from teacher_classes union all select subject from week_plans
+  union all select subject from results union all select subject from grades) x
+  where btrim(coalesce(subject, '')) <> '' on conflict do nothing;
+insert into staff (full_name, user_id) select btrim(full_name), id from profiles where role in ('admin', 'it', 'teacher') and btrim(full_name) <> '' on conflict do nothing;
+insert into staff (full_name) select n from (select distinct btrim(unnest(string_to_array(teacher, '/'))) n from class_timetable) x
+  where n <> '' on conflict do nothing;                       -- teachers who are in the timetable but have no account yet

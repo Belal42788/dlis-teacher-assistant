@@ -221,6 +221,20 @@ class TestMessages(unittest.TestCase):
         self.svc.msg_hide(M1, {"hidden": False}); self.assertFalse(Fake.db["messages"][0]["hidden"])
         self.assertEqual(self.svc.msg_reports()["open"], 0)
 
+    def test_it_is_the_administration_without_the_conversations(self):
+        ROLE["v"] = "it"; got = self.svc.cloud_login({"email": "it@x.com", "password": "pw"})
+        self.assertEqual((got["role"], got["it"]), ("admin", True))                                    # everywhere else IT works as the administration
+        self.assertEqual(json.loads((self.svc._cloud_path()).read_text(encoding="utf-8"))["role"], "it")   # and the saved file keeps what the server said
+        self.assertEqual(self.svc.get_cloud()["it"], True)
+        self.assertEqual(self.svc.cloud_code_make()["code"][:5], "DLIS-")                              # an administration-only action is open to it
+        self.assertEqual(self.svc.msg_threads(), {"connected": False, "role": "admin", "threads": [], "unread": 0, "unread_msgs": 0})
+        for call in (lambda: self.svc.msg_send({"thread_id": TH1, "body": "hi"}), lambda: self.svc.msg_thread(TH1), lambda: self.svc.msg_reports()):
+            with self.assertRaises(AppError) as e:
+                call()
+            self.assertEqual(e.exception.code, "cloud_staff_only")
+        ROLE["v"] = "teacher"; got = self.svc.cloud_login({"email": "t@x.com", "password": "pw"})       # another person signing in on the same computer
+        self.assertEqual((got["role"], got["it"]), ("teacher", False))
+
     def test_signed_out_gets_an_empty_inbox(self):
         self.svc.cloud_logout()
         self.assertEqual(self.svc.msg_threads(), {"connected": False, "role": "", "threads": [], "unread": 0, "unread_msgs": 0})

@@ -89,7 +89,7 @@ async function boot(forceWizardStep) {
   api.get("/api/cloud").then((c) => {
     paintNet(c);
     if (c.signed_in) api.post("/api/cloud/check", {}).then(paintNet).catch(() => {});
-    if (c.signed_in && c.role) watchUnread();
+    if (c.signed_in && c.role && !c.it) watchUnread();
     const today = new Date().toISOString().slice(0, 10);
     if (c.signed_in && (c.role === "teacher" || c.role === "admin") && localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); api.post("/api/status/push", {}).catch(() => {}); }
   }).catch(() => {});
@@ -221,9 +221,10 @@ window.addEventListener("dlis-net", (e) => paintNet(e.detail));
 // Paints the "connected to school server" chip and the admin-only nav links; re-run after every shell redraw.
 function paintNet(c) {
   if (c) lastNet = c;
-  if (c && c.signed_in && c.role) watchUnread();      // signing in after the program opened must start the message watcher too
+  if (c && c.signed_in && c.role && !c.it) watchUnread();      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
-  document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });   // only the teachers' follow-up hides; the other school-server pages say "not connected"
+  document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
+  document.querySelectorAll('.nav a[data-page="messages"]').forEach((a) => { a.hidden = !!n.it; });      // IT never sees the families' conversations   // only the teachers' follow-up hides; the other school-server pages say "not connected"
   const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
   // "connected" only once the server accepted the saved sign-in; until then it says it is checking (it used to say connected from the saved file alone)
   const ok = n.signed_in && n.state === "ok";

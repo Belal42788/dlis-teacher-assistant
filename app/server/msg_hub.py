@@ -79,7 +79,7 @@ class MsgHub:
     # ------------------------------------------------------------------ the account
     def _who(self):
         cfg = self.svc._cloud_cfg()
-        if cfg["role"] not in ("teacher", "admin") or not cfg["refresh"] or not cfg["url"]:
+        if cfg["role"] not in ("teacher", "admin") or cfg.get("it") or not cfg["refresh"] or not cfg["url"]:      # IT has no conversations
             return None
         return cfg
 

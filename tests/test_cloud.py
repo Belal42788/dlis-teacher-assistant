@@ -55,7 +55,7 @@ class TestCloud(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 svc = Service(); svc.store = DataStore(d)
-                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "school": "", "key_set": False, "email": "", "signed_in": False, "role": "", "mode": "", "state": ""})
+                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "school": "", "key_set": False, "email": "", "signed_in": False, "role": "", "it": False, "mode": "", "state": ""})
                 with self.assertRaises(AppError):
                     svc.put_cloud({"url": "not a url"})
                 svc.put_cloud({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON"})

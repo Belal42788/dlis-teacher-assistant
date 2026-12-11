@@ -558,6 +558,77 @@ class TestServerRules(unittest.TestCase):
         self.untouched(T1, "update announcements set on_website = true;")                                                # only the administration can tick
         self.untouched(P1, "update announcements set on_website = true;")
 
+    def test_22_it_is_the_administration_without_the_conversations_and_roles_are_a_table(self):
+        IT, DUAL = "00000000-0000-0000-0000-0000000001a1", "00000000-0000-0000-0000-0000000001a2"
+        self.run_sql(f"""insert into auth.users (id, email) values ('{IT}', 'it'), ('{DUAL}', 'dual');
+            update profiles set role = 'it', full_name = 'Ihab IT' where id = '{IT}';
+            update profiles set role = 'teacher', full_name = 'Dina Dual' where id = '{DUAL}';""")
+        roles = lambda u: self.run_sql(f"select string_agg(role, ',' order by role) from user_roles where user_id = '{u}';")
+        self.assertEqual((roles(IT), roles(DUAL)), ("it", "teacher"))                        # the main role is always in the table; the old one is replaced
+        # IT acts as the administration ...
+        self.assertEqual(self.ok(IT, "select my_role() || '/' || my_real_role();").splitlines()[-1], "admin/it")
+        self.ok(IT, "insert into announcements (title, audience) values ('by IT', 'all');")
+        self.ok(IT, "update students set display_name = display_name where code = 'st1';")
+        self.assertGreater(self.count(IT, "students"), 0)
+        # ... except that it never sees the conversations of families, nor the reports about them
+        self.assertGreater(self.count(ADMIN, "threads"), 0); self.assertGreater(self.count(ADMIN, "messages"), 0)
+        for table in ("threads", "messages", "thread_reads", "message_reports"):
+            self.assertEqual(self.count(IT, table), 0, table)
+        self.no(IT, f"insert into messages (thread_id, body) values ('{THREAD_P}', 'hello');")
+        self.untouched(IT, "update messages set hidden = true;")
+        # IT cannot make itself (or anyone) an administrator, nor take the role away; the administration can
+        self.no(IT, f"insert into user_roles (user_id, role) values ('{IT}', 'admin');")
+        self.no(IT, f"update profiles set role = 'admin' where id = '{IT}';")
+        self.no(IT, f"insert into user_roles (user_id, role) values ('{DUAL}', 'admin');")
+        self.no(IT, f"delete from user_roles where user_id = '{ADMIN}' and role = 'admin';")
+        self.no(IT, f"update profiles set role = 'teacher' where id = '{ADMIN}';")
+        self.assertEqual(roles(ADMIN), "admin")
+        self.ok(IT, f"insert into user_roles (user_id, role) values ('{DUAL}', 'parent');")      # other roles it may give
+        self.ok(IT, f"delete from user_roles where user_id = '{DUAL}' and role = 'parent';")
+        self.ok(ADMIN, f"insert into user_roles (user_id, role) values ('{DUAL}', 'admin');")
+        self.assertEqual(roles(DUAL), "admin,teacher")
+        # one person, two roles: the door (header) chooses, and only among the roles the person holds
+        as_ = lambda who, role, sql: self.ok(who, f"select set_config('request.headers', '{{\"x-dlis-role\": \"{role}\"}}', false); {sql}").splitlines()[-1]
+        self.assertEqual(self.ok(DUAL, "select my_role();").splitlines()[-1], "teacher")                  # no header: the main role
+        self.assertEqual(as_(DUAL, "admin", "select my_role();"), "admin")
+        self.assertEqual(as_(DUAL, "teacher", "select my_role();"), "teacher")
+        self.assertEqual(as_(DUAL, "parent", "select my_role();"), "teacher")                              # a role the person does not hold is ignored
+        self.assertEqual(as_(DUAL, "it", "select my_role();"), "teacher")
+        self.assertEqual(as_(DUAL, "nonsense", "select my_role();"), "teacher")
+        self.assertGreater(int(as_(DUAL, "admin", "select count(*) from students;")), 0)                  # at the administration's door: all of it
+        self.assertEqual(int(as_(DUAL, "teacher", "select count(*) from students;")), 0)                  # at the teacher's door: only own classes (none here)
+        self.assertEqual(int(as_(P1, "admin", "select count(*) from students where code = 'zzz';")), 0)   # a parent cannot ask for the administration's door
+        self.assertEqual(as_(P1, "admin", "select my_role();"), "parent")
+        self.assertEqual(as_(IT, "teacher", "select my_role();"), "admin")                                 # IT holds only 'it'
+        # who reads the roles table
+        self.assertEqual(self.count(T1, "user_roles"), 1); self.assertGreater(self.count(IT, "user_roles"), 3)
+        self.untouched(T1, f"update user_roles set role = 'admin' where user_id = '{T1}';")
+
+    def test_23_classes_subjects_and_staff_fill_themselves_and_the_administration_names_them(self):
+        self.assertTrue({"c1", "c2"} <= set(self.run_sql("select id from classes;").split()))              # filled from what the server already held
+        self.assertTrue({"ICT", "Math"} <= set(self.run_sql("select name from subjects;").split()))
+        self.assertEqual(self.run_sql("select grade_id from classes where id = 'c1';"), "g4")
+        self.ok(ADMIN, "insert into students (code, class_id, grade_id, display_name) values ('st77', 'c9', 'g7', 'New');")      # a class the server has not seen
+        self.assertEqual(self.run_sql("select count(*) from classes where id = 'c9';"), "1")
+        # a teacher's own upload registers its subject although a teacher cannot write the subjects table
+        self.ok(T1, "insert into week_plans (class_id, trimester, week, subject) values ('c1', 1, 1, 'Robotics');")
+        self.assertEqual(self.run_sql("select count(*) from subjects where name = 'Robotics';"), "1")
+        self.ok(T1, "insert into week_plans (class_id, trimester, week, subject) values ('c1', 1, 2, ' robotics ');")      # the same subject spelled with other spaces/case
+        self.assertEqual(self.run_sql("select count(*) from subjects where lower(btrim(name)) = 'robotics';"), "1")
+        self.no(T1, "insert into subjects (name) values ('Hack');")
+        self.no(P1, "insert into classes (id) values ('zz');")
+        self.untouched(P1, "update classes set name = 'x';")
+        self.ok(ADMIN, "update classes set name = 'Grade 4 A', name_en = 'Grade 4 A' where id = 'c1';")
+        self.ok(ADMIN, "update subjects set department = 'Science' where name = 'Math';")
+        self.assertGreater(self.count(P1, "classes"), 1)                                                      # families may read the names
+        self.assertEqual(self.count(P1, "staff"), 0); self.assertGreater(self.count(T1, "staff"), 0)       # staff: the staff only
+        self.assertEqual(self.run_sql("select count(*) from staff where full_name = 'Dina Dual' and user_id is not null;"), "1")    # people with an account come from profiles
+        self.run_sql("insert into class_timetable (class_id, day, period, subject, teacher) values ('c1', 'Sunday', '1', 'Math', 'Mona Newcomer/Ihab IT');")
+        self.run_sql(SCHEMA.read_text(encoding="utf-8"))                                                      # a name in the timetable becomes a staff row without an account; running again duplicates nothing
+        self.assertEqual(self.run_sql("select count(*) from staff where full_name = 'Mona Newcomer' and user_id is null;"), "1")
+        self.assertEqual(self.run_sql("select count(*) from staff where full_name = 'Ihab IT';"), "1")
+        self.untouched(T1, "update staff set department = 'x';")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,7 @@ def _later(a: str, b: str) -> bool:
 class MessagesMixin:
     def _msg_cloud(self):
         cfg = self._cloud_cfg()
-        if cfg["role"] not in ("teacher", "admin") or not cfg["refresh"]:
+        if cfg["role"] not in ("teacher", "admin") or cfg.get("it") or not cfg["refresh"]:       # IT never sees the families' conversations
             raise AppError("cloud_staff_only", "Sign in to the school server with a teacher account first.", status=403)
         return self._cloud_client(), cfg
 
@@ -81,7 +81,7 @@ class MessagesMixin:
         """The conversation list from the local copy (instant, also with no internet); `refresh` asks the server right now."""
         cfg = self._cloud_cfg()
         hub = self._hub()
-        if not (cfg["url"] and cfg["key"] and cfg["refresh"]) or cfg["role"] not in ("teacher", "admin") or not hub.ensure():
+        if not (cfg["url"] and cfg["key"] and cfg["refresh"]) or cfg["role"] not in ("teacher", "admin") or cfg.get("it") or not hub.ensure():
             return {"connected": False, "role": cfg["role"], "threads": [], "unread": 0, "unread_msgs": 0}
         try:
             if refresh:
