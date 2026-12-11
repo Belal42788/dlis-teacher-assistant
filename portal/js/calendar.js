@@ -1,11 +1,20 @@
 "use strict";
 // The school calendar, drawn like the teacher app's calendar page: the term card, one month (a week number on each row, holidays tinted),
 // what is coming, then every week of every term as a square. Only the dates of the child's grade are shown. Read-only.
-import { h, clear, icon, t, state } from "./core.js";
+import { h, clear, icon, t, state, api } from "./core.js";
 import { kid } from "./data.js";
 
 let cached = null;
+// The calendar of the current school year comes from the school server (the administration publishes it there); the file next to the site is the fallback
+// when the server has none yet, is older than this feature, or cannot be reached. A server answer that is not a calendar is never used.
+const looksRight = (c) => c && Array.isArray(c.terms) && c.terms.length && Array.isArray(c.holidays) && Array.isArray(c.events);
 export async function loadCalendar() {
+  if (!cached) {
+    try {
+      const rows = await api("GET", "/rest/v1/school_years?select=calendar&is_current=eq.true&limit=1");
+      if (rows && rows[0] && looksRight(rows[0].calendar)) cached = rows[0].calendar;
+    } catch { /* the file below is used */ }
+  }
   if (!cached) { const r = await fetch("calendar.json", { cache: "no-cache" }); if (!r.ok) throw new Error("calendar"); cached = await r.json(); }
   return cached;
 }

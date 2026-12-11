@@ -629,6 +629,38 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.run_sql("select count(*) from staff where full_name = 'Ihab IT';"), "1")
         self.untouched(T1, "update staff set department = 'x';")
 
+    def test_24_school_years_hold_the_calendar_and_a_year_cannot_be_archived_twice_over_new_marks(self):
+        cal = json.dumps({"year": "2026-2027", "terms": [{"start": "2026-09-06", "end": "2026-11-26", "week1": "2026-09-06"}], "holidays": [{"start": "2026-10-06", "end": "2026-10-06", "en": "Day", "ar": "يوم"}], "events": []})
+        call = lambda year, c=cal: f"select publish_school_year('{year}', '{c}'::jsonb);"
+        for who in (T1, P1, "anon"):
+            self.no(who, call("2026-2027"))                                                                      # only the administration publishes a year
+        self.no(ADMIN, call("2026"))                                                                             # the name must look like 2026-2027
+        self.no(ADMIN, "select publish_school_year('2026-2027', '{\"terms\": []}'::jsonb);")                       # a calendar needs terms, holidays and events
+        self.assertEqual(json.loads(self.ok(ADMIN, call("2026-2027")).splitlines()[-1])["terms"], 1)
+        self.ok(ADMIN, call("2027-2028"))
+        self.assertEqual(self.run_sql("select string_agg(label, ',' order by label) from school_years where is_current;"), "2027-2028")   # one current year, always
+        self.ok(ADMIN, call("2026-2027"))                                                                        # publishing again replaces the calendar and makes that year current
+        self.assertEqual(self.run_sql("select string_agg(label, ',' order by label) from school_years where is_current;"), "2026-2027")
+        self.assertEqual(self.run_sql("select count(*) from school_years;"), "2")
+        self.assertEqual((self.count(P1, "school_years"), self.count(T1, "school_years")), (2, 2))                  # everyone signed in reads the calendar
+        self.assertEqual(self.count("anon", "school_years"), 0)                                                  # a stranger does not
+        self.no(T1, "insert into school_years (label) values ('2030-2031');")
+        self.no(ADMIN, "insert into school_years (label, is_current) values ('2030-2031', true);")              # two current years are refused by the table itself
+        # archiving a year closes it; archiving the same name again over NEW marks is refused (it would mix two years), and so is a name already used while marks exist
+        self.run_sql("insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('st1', 1, 1, 'ICT', 'quiz', 7, 10) on conflict do nothing;")
+        self.ok(ADMIN, "select archive_school_year('2026-2027');")
+        self.assertEqual(self.run_sql("select (closed_at is not null)::text from school_years where label = '2026-2027';"), "true")
+        self.ok(ADMIN, "select archive_school_year('2026-2027');")                                               # nothing new was written: running it again is harmless
+        self.run_sql("insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('st1', 1, 2, 'ICT', 'quiz', 9, 10) on conflict do nothing;")
+        self.no(ADMIN, "select archive_school_year('2026-2027');")
+        self.untouched(ADMIN, "delete from grades where false;")
+        self.assertEqual(self.run_sql("select count(*) from grades;"), "1")                                      # the new mark stayed where it was
+        self.ok(ADMIN, "select archive_school_year('2027-2028');")                                               # a new name is fine
+        self.ok(ADMIN, "select restore_school_year('2026-2027');")
+        self.assertEqual(self.run_sql("select (closed_at is null)::text from school_years where label = '2026-2027';"), "true")
+        self.run_sql(SCHEMA.read_text(encoding="utf-8"))                                                         # running the schema again changes nothing
+        self.assertEqual(self.run_sql("select count(*) from school_years;"), "2")
+
 
 if __name__ == "__main__":
     unittest.main()

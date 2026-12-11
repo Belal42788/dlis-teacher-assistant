@@ -339,6 +339,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/alarms/([a-z0-9_-]+)/update", lambda m, b: svc.update_alarm(m.group(1), b)),
             ("POST", r"/api/alarms/([a-z0-9_-]+)/delete", lambda m, b: svc.delete_alarm(m.group(1))),
             ("GET", r"/api/school-calendar", lambda m, b: svc.school_calendar()),
+            ("POST", r"/api/school-calendar/publish", lambda m, b: svc.calendar_publish()),
             ("POST", r"/api/fs/native", lambda m, b: svc.pick_folder_native(b.get("start", ""))),
             ("GET", r"/api/fs/list", lambda m, b: svc.fs_list(q.get("path", ""))),
             ("POST", r"/api/fs/mkdir", lambda m, b: svc.fs_mkdir(b.get("parent", ""), b.get("name", ""))),

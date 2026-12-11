@@ -136,6 +136,16 @@ with sync_playwright() as p:
     sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 1"); pg.wait_for_selector(".mo-wk >> text=1"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")
+    assert any(x[1].startswith("/rest/v1/school_years") for x in seen), "the calendar asks the school server first"
+    # the calendar of the current school year comes from the server; a server with none, or an answer that is not a calendar, leaves the file next to the site in use
+    fromfile = json.load(open("portal/calendar.json", encoding="utf-8"))
+    DB["school_years"] = [{"calendar": {**fromfile, "events": fromfile["events"] + [{"date": "2026-11-30", "en": "Server Day", "ar": "يوم السيرفر"}]}}]
+    pg.reload(); pg.wait_for_selector(".tabs"); nav(pg, "الدراسة"); sub(pg, "التقويم"); pg.wait_for_selector(".mo-grid")
+    pg.click(".mo-d:not(.mute):has(.mo-n:text-is('30'))"); pg.wait_for_selector(".day-panel >> text=يوم السيرفر")
+    DB["school_years"] = [{"calendar": {"oops": 1}}]
+    pg.reload(); pg.wait_for_selector(".tabs"); nav(pg, "الدراسة"); sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 1")
+    assert not pg.is_visible("text=يوم السيرفر"), "a server answer that is not a calendar must not be shown"
+    DB["school_years"] = []
     nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector("text=Ali did well today")
     assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")

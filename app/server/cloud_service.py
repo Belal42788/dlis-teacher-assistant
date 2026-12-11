@@ -297,6 +297,23 @@ class CloudMixin:
             pass
         return self.get_cloud()
 
+    def calendar_publish(self) -> dict:
+        """Administration (or IT) only: the school's official calendar goes to the school server as the CURRENT school year, so the parents' site and every device read the same one."""
+        cfg = self._cloud_cfg()
+        if cfg["role"] != "admin":
+            raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
+        from ..core.portal_calendar import build
+        cal = build()
+        label = str(cal.get("year") or "")
+        try:
+            r = self._cloud_client().rpc("publish_school_year", {"p_label": label, "p_calendar": cal}) or {}
+        except AppError as e:
+            d = e.details or {}
+            if d.get("http") == 404 and "publish_school_year" in f"{d.get('server_code', '')} {e.message}":
+                raise AppError("server_not_updated", "The school server has not been updated for school years yet. Run schema.sql, then try again.", status=409) from e
+            raise
+        return {"label": label, "terms": int(r.get("terms") or 0), "holidays": int(r.get("holidays") or 0), "events": int(r.get("events") or 0)}
+
     def cloud_sync_classes(self) -> dict:
         """Tell the school server which classes this teacher teaches (class and subject only, no student names), so the families can write to the right teacher."""
         cfg = self._cloud_cfg()

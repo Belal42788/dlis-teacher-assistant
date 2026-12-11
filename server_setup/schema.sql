@@ -520,6 +520,40 @@ create policy p_settings_read on school_settings for select using ((select my_ro
 drop policy if exists p_settings_write on school_settings;
 create policy p_settings_write on school_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
+-- THE SCHOOL YEARS: one row per year, with the year's calendar (terms, holidays, events: the same shape the parents' site reads) and which year is the current one.
+-- The live tables (grades, results...) always hold the current year; a finished year lives in year_archive under its label (below), so a mark is never mixed between years.
+create table if not exists school_years (
+  label text primary key check (label ~ '^[0-9]{4}-[0-9]{4}$'),
+  calendar jsonb not null default '{}'::jsonb,
+  is_current boolean not null default false,
+  closed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists school_years_one_current on school_years (is_current) where is_current;
+alter table school_years enable row level security;
+drop policy if exists p_school_years_read on school_years;
+create policy p_school_years_read on school_years for select using ((select my_role()) is not null and (select my_role()) <> 'none');
+drop policy if exists p_school_years_write on school_years;
+create policy p_school_years_write on school_years for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+
+-- Publishing a year (the administration, or IT): saves its calendar and makes it the current year in one step, so there is never "no current year" or two.
+create or replace function publish_school_year(p_label text, p_calendar jsonb) returns jsonb language plpgsql security definer set search_path = public as
+$$
+begin
+  if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
+  if p_label !~ '^[0-9]{4}-[0-9]{4}$' then raise exception 'the year must look like 2026-2027'; end if;
+  if jsonb_typeof(p_calendar -> 'terms') is distinct from 'array' or jsonb_typeof(p_calendar -> 'holidays') is distinct from 'array' or jsonb_typeof(p_calendar -> 'events') is distinct from 'array' then
+    raise exception 'the calendar needs terms, holidays and events';
+  end if;
+  update school_years set is_current = false where is_current and label <> p_label;
+  insert into school_years (label, calendar, is_current) values (p_label, p_calendar, true)
+    on conflict (label) do update set calendar = excluded.calendar, is_current = true, updated_at = now();
+  return jsonb_build_object('label', p_label, 'terms', jsonb_array_length(p_calendar -> 'terms'), 'holidays', jsonb_array_length(p_calendar -> 'holidays'), 'events', jsonb_array_length(p_calendar -> 'events'));
+end $$;
+revoke all on function publish_school_year(text, jsonb) from public, anon;
+grant execute on function publish_school_year(text, jsonb) to authenticated;
+
 -- ARCHIVE OF A FINISHED SCHOOL YEAR: at the end of the year the marks and final results are moved out of the live tables into year_archive (one row each, kept as they were),
 -- so the new year starts empty and the old year can be brought back. Only the administration can do either, and only through these two functions.
 create table if not exists year_archive (
@@ -540,12 +574,17 @@ declare g int; r int; rr int;
 begin
   if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
   if btrim(coalesce(p_label, '')) = '' then raise exception 'the year needs a name'; end if;
+  -- a year that is already archived must not take this year's new marks under the same name (running it again when nothing new was written is still fine)
+  if exists (select 1 from year_archive where year_label = p_label) and (exists (select 1 from grades) or exists (select 1 from results) or exists (select 1 from results_release)) then
+    raise exception 'the year % is already archived and new marks were written since: give the new year its own name', p_label;
+  end if;
   with moved as (delete from grades returning *) insert into year_archive (year_label, source, row) select p_label, 'grades', to_jsonb(moved) from moved;
   get diagnostics g = row_count;
   with moved as (delete from results returning *) insert into year_archive (year_label, source, row) select p_label, 'results', to_jsonb(moved) from moved;
   get diagnostics r = row_count;
   with moved as (delete from results_release returning *) insert into year_archive (year_label, source, row) select p_label, 'results_release', to_jsonb(moved) from moved;
   get diagnostics rr = row_count;
+  update school_years set closed_at = coalesce(closed_at, now()) where label = p_label;
   return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
 end $$;
 
@@ -561,6 +600,7 @@ begin
   insert into results_release select x.* from jsonb_populate_recordset(null::results_release, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'results_release')) x on conflict do nothing;
   get diagnostics rr = row_count;
   delete from year_archive where year_label = p_label;
+  update school_years set closed_at = null where label = p_label;
   return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
 end $$;
 revoke all on function archive_school_year(text) from public, anon;

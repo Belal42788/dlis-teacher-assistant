@@ -84,6 +84,49 @@ class TestTeacherAccounts(helpers.AiCase):
                 self.svc.teacher_accounts_create({"domain": bad})
         self.assertEqual(self.server.users, [])
 
+class TestCalendarPublish(helpers.AiCase):
+    """The administration (or IT) puts the official calendar on the school server as the current school year."""
+
+    class Srv:
+        def __init__(self, fail=None):
+            self.calls, self.fail = [], fail
+
+        def rpc(self, name, params=None):
+            if self.fail:
+                raise self.fail
+            self.calls.append((name, params))
+            return {"terms": len(params["p_calendar"]["terms"]), "holidays": len(params["p_calendar"]["holidays"]), "events": len(params["p_calendar"]["events"])}
+
+    def login(self, role, server, it=False):
+        self.svc._cloud_client = lambda: server
+        cfg = self.svc._cloud_cfg()
+        self.svc._cloud_cfg = lambda: {**cfg, "role": role, "it": it, "email": "a@dlis.school"}
+
+    def test_the_official_calendar_goes_up_as_the_current_year(self):
+        s = self.Srv(); self.login("admin", s)
+        r = self.svc.calendar_publish()
+        self.assertEqual(r["label"], "2026-2027")
+        self.assertEqual((s.calls[0][0], s.calls[0][1]["p_label"]), ("publish_school_year", "2026-2027"))
+        cal = s.calls[0][1]["p_calendar"]
+        self.assertEqual((len(cal["terms"]), r["terms"]), (3, 3))
+        self.assertTrue(all("staff" not in e["en"].lower() for e in cal["events"]))                      # the families never get the staff-only days
+        s2 = self.Srv(); self.login("admin", s2, it=True); self.assertEqual(self.svc.calendar_publish()["label"], "2026-2027")      # IT is the administration here
+
+    def test_only_the_administration_and_an_old_server_say_so(self):
+        for role in ("teacher", "parent", ""):
+            self.login(role, self.Srv())
+            with self.assertRaises(AppError) as e:
+                self.svc.calendar_publish()
+            self.assertEqual(e.exception.code, "cloud_admin_only")
+        self.login("admin", self.Srv(AppError("cloud_error", "Could not find the function public.publish_school_year", status=502, http=404)))
+        with self.assertRaises(AppError) as e:
+            self.svc.calendar_publish()
+        self.assertEqual((e.exception.code, e.exception.status), ("server_not_updated", 409))
+        self.login("admin", self.Srv(AppError("cloud_error", "boom", status=502, http=500)))
+        with self.assertRaises(AppError) as e:
+            self.svc.calendar_publish()
+        self.assertEqual(e.exception.code, "cloud_error")                                                # any other failure is shown as it is
+
 
 if __name__ == "__main__":
     unittest.main()
