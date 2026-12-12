@@ -151,6 +151,10 @@ export function startWizard(root, onFinished, startAt) {
     },
 
     async timetable(v) {
+      if ((await api.get("/api/cloud")).managed) {        // connected to a school: the administration sets the timetable; it is taken from the school (Timetable page), not typed here
+        v.skippable = true;
+        return h("div", {}, h("h1", {}, t("timetable_title")), h("div", { class: "banner info" }, icon("info"), h("div", {}, h("b", {}, t("sm_note")), " · ", t("sm_note_lead"))));
+      }
       state.structure = await api.get("/api/structure");
       const [tt, settings] = [await api.get("/api/timetable"), await api.get("/api/settings")];
       const ed = timetableEditor({ timetable: tt, structure: state.structure, workingDays: settings.working_days });
@@ -160,6 +164,10 @@ export function startWizard(root, onFinished, startAt) {
     },
 
     async calendar(v) {
+      if ((await api.get("/api/cloud")).managed) {
+        v.skippable = true;
+        return h("div", {}, h("h1", {}, t("calendar_title")), h("div", { class: "banner info" }, icon("info"), h("div", {}, h("b", {}, t("sm_note")), " · ", t("sm_note_lead"))));
+      }
       let cal = await api.get("/api/calendar");
       const fresh = !cal.trimesters.some((x) => x.start);
       if (fresh) cal = await api.get("/api/school-calendar"); // everyone at DLIS uses the same official calendar

@@ -89,6 +89,7 @@ class BellMixin:
         return {"bell": custom or paths.bell_schedule(), "default": paths.bell_schedule(), "custom": bool(custom)}
 
     def put_bell(self, b: dict) -> dict:
+        self.need_free_hand()
         clean = clean_bell((b or {}).get("bell"))
         if clean == {k: v for k, v in paths.bell_schedule().items() if k in ("periods", *KINDS)}:
             return self.reset_bell()   # same as the school's: nothing to keep
@@ -96,6 +97,7 @@ class BellMixin:
         return self.get_bell()
 
     def reset_bell(self) -> dict:
+        self.need_free_hand()
         f = self._bell_path()
         if f.is_file():
             f.unlink()

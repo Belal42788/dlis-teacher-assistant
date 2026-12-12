@@ -522,7 +522,18 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
         tt.periods = [Period(**p) for p in self._bell()["periods"]]
         return tt
 
+    def school_managed(self) -> bool:
+        """True when this person works WITH a school: signed in to the school's server and not its administration. Then the timetable, the bell times and the school's calendar are set by the administration only,
+        even while the internet is down (the computer keeps the last copy and uses it). A teacher who works on their own, with no school connection, sets them themselves."""
+        cfg = self._cloud_cfg()
+        return bool(cfg["url"] and cfg["key"] and cfg["mode"] == "online" and cfg["role"] != "admin")
+
+    def need_free_hand(self) -> None:
+        if self.school_managed():
+            raise AppError("school_managed", "This is set by your school's administration. Ask them to change it, or leave the school in Settings to work on your own.", status=403)
+
     def put_timetable(self, data: dict) -> dict:
+        self.need_free_hand()
         store = self._need_store()
         data = dict(data or {})
         data.pop("periods", None)
@@ -606,6 +617,10 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
     def put_calendar(self, data: dict) -> dict:
         store = self._need_store()
         cal = _validate(Calendar, data)
+        if self.school_managed():          # the school's terms and holidays are the administration's; the person's own notes on days stay theirs
+            old = store.load_calendar()
+            if (cal.academic_year, cal.trimesters, cal.holidays) != (old.academic_year, old.trimesters, old.holidays):
+                self.need_free_hand()
         for t in cal.trimesters:
             if t.start and t.end and t.start > t.end:
                 raise AppError("trimester_dates", f"{t.name}: the end date is before the start date.")

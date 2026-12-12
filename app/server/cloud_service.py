@@ -228,7 +228,7 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         admin = cfg["role"] == "admin"
         # the address and key are the administration's business: teachers only ever see the school's name
-        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "mode": cfg["mode"],
+        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "managed": self.school_managed(), "mode": cfg["mode"],
                 "state": (getattr(getattr(self, "_cloud_live", None), "state", "") or "") if cfg["refresh"] else ""}
 
     def put_cloud(self, b: dict) -> dict:

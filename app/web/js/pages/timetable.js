@@ -55,8 +55,11 @@ export async function renderTimetable(root) {
     dirty = false; toast(t("tt_school_done", { n: r.lessons }));
     renderTimetable(root);
   }
+  // connected to a school: the administration sets the timetable and the bell times; this person only looks (and takes their lessons from the school)
+  const managed = !!((await api.get("/api/cloud").catch(() => ({}))) || {}).managed;
   root.replaceChildren(h("div", { class: "page full" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_timetable")), h("p", {}, t("timetable_page_lead"))),
-      h("div", { class: "row" }, status, h("button", { class: "btn", onClick: fromSchool }, icon("download"), t("tt_school")), h("button", { class: "btn", onClick: shape }, icon("clock"), t("tt_shape")), saveBtn)),
-    h("div", { class: "panel" }, ed.el)));
+      h("div", { class: "row" }, status, h("button", { class: "btn", onClick: fromSchool }, icon("download"), t("tt_school")), managed ? null : h("button", { class: "btn", onClick: shape }, icon("clock"), t("tt_shape")), managed ? null : saveBtn)),
+    managed ? h("div", { class: "banner info" }, icon("info"), h("div", {}, h("b", {}, t("sm_note")), " · ", t("sm_note_lead"))) : null,
+    h("div", { class: "panel" }, managed ? h("fieldset", { disabled: true, style: "border:0;padding:0;margin:0;min-width:0" }, ed.el) : ed.el)));
 }
