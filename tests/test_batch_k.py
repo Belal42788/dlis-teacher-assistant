@@ -5,6 +5,8 @@ from datetime import date
 from unittest import mock
 
 from helpers import AiCase
+from datetime import datetime
+
 from app.core.errors import AppError
 from app.server.teacher_accounts_service import name_key, unique_names
 
@@ -16,6 +18,7 @@ class Fake:
     def select(self, table, q): return self.rows
     def upsert(self, table, rows, on): self.calls.append(("upsert", table, rows))
     def delete(self, table, q): self.calls.append(("delete", table, q))
+    def update(self, table, q, row): self.calls.append(("update", table, q, row))
 
 
 class TestBatchK(AiCase):
@@ -33,7 +36,11 @@ class TestBatchK(AiCase):
         self.assertNotEqual(new, "AAAA1111")
         self.assertEqual(fake.calls[0][:2], ("upsert", "activation_codes"))     # the new one is there before the old one goes
         self.assertEqual(fake.calls[0][2][0]["max_uses"], 2)
-        self.assertEqual(fake.calls[1][0], "delete"); self.assertIn("AAAA1111", fake.calls[1][2])
+        self.assertEqual(fake.calls[1][0], "update")                                  # the new code is stamped: it works for one month from today
+        self.assertIn(new, fake.calls[1][2])
+        r0 = fake.calls[1][3]
+        self.assertEqual((datetime.fromisoformat(r0["expires_at"]) - datetime.fromisoformat(r0["printed_at"])).days, 30)
+        self.assertEqual(fake.calls[2][0], "delete"); self.assertIn("AAAA1111", fake.calls[2][2])
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["g4-a|Omar Samy"]["activation"], new)
 
     def test_reissue_is_for_the_administration_and_for_students_with_a_code(self):
@@ -72,3 +79,14 @@ class TestBatchK(AiCase):
         with self.assertRaises(AppError) as e:
             self.svc.change_today({"action": "uncancel", "period": "1"})
         self.assertEqual(e.exception.status, 409)
+
+    def test_a_server_without_the_expiry_columns_keeps_working_and_other_failures_show(self):
+        class Old(Fake):
+            def __init__(self, err): super().__init__(); self.err = err
+            def update(self, table, q, row): raise self.err
+        old = AppError("cloud_error", "Could not find the 'printed_at' column of 'activation_codes' in the schema cache", status=502, http=400, server_code="PGRST204")
+        self.svc._stamp_codes(Old(old), ["AAAA1111"])                        # an older schema.sql: no limit, nothing breaks
+        with self.assertRaises(AppError):
+            self.svc._stamp_codes(Old(AppError("cloud_error", "permission denied", status=502, http=403)), ["AAAA1111"])
+        fake = Fake(); self.svc._stamp_codes(fake, [f"C{i:07d}" for i in range(130)])
+        self.assertEqual([c[0] for c in fake.calls], ["update"] * 3)         # long lists go in pieces

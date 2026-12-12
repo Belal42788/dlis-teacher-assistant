@@ -85,6 +85,8 @@ create table if not exists grades (
   primary key (student_code, trimester, week, subject, item)
 );
 alter table grades add column if not exists teacher_id uuid references auth.users default auth.uid();
+-- absent: the student was away (the mark, if any, is kept and still counted); families will see it
+alter table grades add column if not exists absent boolean not null default false;
 
 -- A teacher reads and writes only their OWN grades, files and week plans (policies below); the administration sees all.
 -- files and links the teacher approved for parents (presentations, quizzes, revision sheets, videos, sites)
@@ -180,6 +182,9 @@ create table if not exists activation_codes (
 alter table activation_codes add column if not exists uses int not null default 0;
 alter table activation_codes add column if not exists max_uses int not null default 2;
 alter table activation_codes add column if not exists kind text not null default 'parent';
+-- a printed code works for one month from the day it was printed (null = no limit, e.g. the codes printed before this existed); the app sets both when it prints
+alter table activation_codes add column if not exists printed_at timestamptz;
+alter table activation_codes add column if not exists expires_at timestamptz;
 alter table activation_codes drop constraint if exists activation_codes_kind_check;
 alter table activation_codes add constraint activation_codes_kind_check check (kind in ('parent','student'));
 alter table activation_codes enable row level security;
@@ -221,6 +226,7 @@ begin
   if v.kind = 'student' then                                          -- the student's own code: a brand-new account becomes that student's login
     if exists (select 1 from student_accounts where user_id = auth.uid() and student_code = v.student_code) then return v.student_code; end if;
     if p_as is distinct from 'student' then return '!bad'; end if;    -- typed as a parent's code: nothing changes
+    if v.expires_at is not null and v.expires_at < now() then return '!expired'; end if;      -- printed more than a month ago: the administration prints a new one (not a wrong guess)
     if me <> 'parent' or exists (select 1 from parent_students where parent_id = auth.uid()) then return '!bad'; end if;
     if v.uses >= v.max_uses or exists (select 1 from student_accounts where student_code = v.student_code) then return '!bad'; end if;
     update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
@@ -233,6 +239,7 @@ begin
   if exists (select 1 from parent_students where parent_id = auth.uid() and student_code = v.student_code) then
     return v.student_code;                                            -- the same parent typing it again: nothing changes
   end if;
+  if v.expires_at is not null and v.expires_at < now() then return '!expired'; end if;
   if v.uses >= v.max_uses then return '!bad'; end if;                 -- usually two parents per child; a used-up code is not a wrong guess
   update activation_codes set uses = uses + 1, used_by = auth.uid(), used_at = now() where code = v.code;
   insert into parent_students (parent_id, student_code) values (auth.uid(), v.student_code) on conflict do nothing;
@@ -546,6 +553,7 @@ begin
   if jsonb_typeof(p_calendar -> 'terms') is distinct from 'array' or jsonb_typeof(p_calendar -> 'holidays') is distinct from 'array' or jsonb_typeof(p_calendar -> 'events') is distinct from 'array' then
     raise exception 'the calendar needs terms, holidays and events';
   end if;
+  perform audit_event('publish_school_year', 'school_years', p_label, '{}'::jsonb);
   update school_years set is_current = false where is_current and label <> p_label;
   insert into school_years (label, calendar, is_current) values (p_label, p_calendar, true)
     on conflict (label) do update set calendar = excluded.calendar, is_current = true, updated_at = now();
@@ -585,6 +593,7 @@ begin
   with moved as (delete from results_release returning *) insert into year_archive (year_label, source, row) select p_label, 'results_release', to_jsonb(moved) from moved;
   get diagnostics rr = row_count;
   update school_years set closed_at = coalesce(closed_at, now()) where label = p_label;
+  perform audit_event('archive_school_year', 'school_years', p_label, jsonb_build_object('grades', g, 'results', r, 'results_release', rr));
   return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
 end $$;
 
@@ -593,7 +602,7 @@ $$
 declare g int; r int; rr int;
 begin
   if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
-  insert into grades select x.* from jsonb_populate_recordset(null::grades, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'grades')) x on conflict do nothing;
+  insert into grades select x.* from jsonb_populate_recordset(null::grades, (select coalesce(jsonb_agg(row || jsonb_build_object('absent', coalesce((row ->> 'absent')::boolean, false))), '[]'::jsonb) from year_archive where year_label = p_label and source = 'grades')) x on conflict do nothing;
   get diagnostics g = row_count;
   insert into results select x.* from jsonb_populate_recordset(null::results, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'results')) x on conflict do nothing;
   get diagnostics r = row_count;
@@ -601,6 +610,7 @@ begin
   get diagnostics rr = row_count;
   delete from year_archive where year_label = p_label;
   update school_years set closed_at = null where label = p_label;
+  perform audit_event('restore_school_year', 'school_years', p_label, '{}'::jsonb);
   return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
 end $$;
 revoke all on function archive_school_year(text) from public, anon;
@@ -755,3 +765,83 @@ insert into subjects (name) select distinct btrim(subject) from (
 insert into staff (full_name, user_id) select btrim(full_name), id from profiles where role in ('admin', 'it', 'teacher') and btrim(full_name) <> '' on conflict do nothing;
 insert into staff (full_name) select n from (select distinct btrim(unnest(string_to_array(teacher, '/'))) n from class_timetable) x
   where n <> '' on conflict do nothing;                       -- teachers who are in the timetable but have no account yet
+
+-- ============================================================
+-- AUDIT LOG: who in the administration (or IT) changed what, and when. Read by the administration and IT only; nobody can change or delete a line.
+-- Only changes made by a signed-in administration/IT account are written (teachers' marks and parents' actions are not, and neither is the SQL editor, so a bulk fix there stays quiet).
+create table if not exists audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor uuid, actor_name text not null default '', actor_role text not null default '',
+  action text not null, target text not null, key text not null default '', detail jsonb not null default '{}'::jsonb
+);
+create index if not exists audit_log_at on audit_log (at desc);
+alter table audit_log enable row level security;
+drop policy if exists p_audit_read on audit_log;
+create policy p_audit_read on audit_log for select using ((select my_role()) = 'admin');
+revoke insert, update, delete, truncate on audit_log from anon, authenticated;
+
+create or replace function audit_event(p_action text, p_target text, p_key text, p_detail jsonb) returns void language plpgsql security definer set search_path = public as
+$$ begin
+  if my_role() is distinct from 'admin' then return; end if;
+  insert into audit_log (actor, actor_name, actor_role, action, target, key, detail)
+    values (auth.uid(), coalesce((select full_name from profiles where id = auth.uid()), ''), my_real_role(), p_action, p_target, coalesce(p_key, ''), coalesce(p_detail, '{}'::jsonb));
+end $$;
+revoke all on function audit_event(text, text, text, jsonb) from public, anon, authenticated;
+
+-- one trigger function for every audited table; the arguments are the key columns (joined with /). An update writes only the columns that changed: {column: [before, after]}.
+create or replace function audit_row() returns trigger language plpgsql security definer set search_path = public as
+$$
+declare r jsonb; o jsonb; c text; k text := ''; d jsonb;
+begin
+  if my_role() is distinct from 'admin' then return null; end if;
+  r := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  o := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
+  foreach c in array tg_argv loop k := k || case when k = '' then '' else '/' end || coalesce(r ->> c, ''); end loop;
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_object_agg(e.key, jsonb_build_array(o -> e.key, e.value)), '{}'::jsonb) into d from jsonb_each(r) e
+      where (o -> e.key) is distinct from e.value and e.key not in ('updated_at', 'calendar');
+    if d = '{}'::jsonb then return null; end if;
+  else
+    d := r - 'updated_at' - 'calendar';
+  end if;
+  perform audit_event(lower(tg_op), tg_table_name, k, d);
+  return null;
+end $$;
+revoke all on function audit_row() from public, anon, authenticated;
+
+do $$
+declare t record; args text;
+begin
+  for t in select * from (values ('user_roles', 'user_id,role'), ('classes', 'id'), ('subjects', 'id'), ('staff', 'id'), ('school_years', 'label'), ('students', 'code'),
+                                 ('class_timetable', 'class_id,day,period'), ('announcements', 'id'), ('school_settings', 'key'), ('teacher_classes', 'teacher_id,class_id,subject')) v(tbl, keys)
+  loop
+    args := array_to_string(array(select quote_literal(x) from unnest(string_to_array(t.keys, ',')) x), ', ');
+    execute format('drop trigger if exists t_audit_i on %I', t.tbl);
+    execute format('drop trigger if exists t_audit_u on %I', t.tbl);
+    execute format('drop trigger if exists t_audit_d on %I', t.tbl);
+    execute format('create trigger t_audit_i after insert on %I for each row execute function audit_row(%s)', t.tbl, args);
+    execute format('create trigger t_audit_u after update on %I for each row when (old.* is distinct from new.*) execute function audit_row(%s)', t.tbl, args);
+    execute format('create trigger t_audit_d after delete on %I for each row execute function audit_row(%s)', t.tbl, args);
+  end loop;
+end $$;
+-- a change of someone's main role (the new accounts of every family are not written: that would be noise)
+drop trigger if exists t_audit_role on profiles;
+create trigger t_audit_role after update of role on profiles for each row when (old.role is distinct from new.role) execute function audit_row('id');
+
+-- who is the owner of a subject in a class, as a name shown to the families and on the certificate (the administration sets it; any teacher assigned to the class still writes the marks)
+create table if not exists class_subjects (
+  class_id text not null, subject text not null, owner_name text not null default '',
+  primary key (class_id, subject)
+);
+alter table class_subjects enable row level security;
+drop policy if exists p_class_subjects_read on class_subjects;
+create policy p_class_subjects_read on class_subjects for select using ((select my_role()) in ('admin', 'teacher') or class_id in (select my_classes()));
+drop policy if exists p_class_subjects_write on class_subjects;
+create policy p_class_subjects_write on class_subjects for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop trigger if exists t_audit_i on class_subjects; drop trigger if exists t_audit_u on class_subjects; drop trigger if exists t_audit_d on class_subjects;
+create trigger t_audit_i after insert on class_subjects for each row execute function audit_row('class_id', 'subject');
+create trigger t_audit_u after update on class_subjects for each row when (old.* is distinct from new.*) execute function audit_row('class_id', 'subject');
+create trigger t_audit_d after delete on class_subjects for each row execute function audit_row('class_id', 'subject');
+
+notify pgrst, 'reload schema';

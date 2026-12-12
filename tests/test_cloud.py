@@ -348,7 +348,7 @@ class TestCloud(unittest.TestCase):
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer
         from app.server.service import Service
-        role = {"v": "parent"}; posted = []
+        role = {"v": "parent"}; posted = []; patched = []
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a): pass
@@ -359,6 +359,9 @@ class TestCloud(unittest.TestCase):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 if "grant_type" in self.path: return self._out({"access_token": "AT", "refresh_token": "RT", "expires_in": 3600, "user": {"id": "u1"}})
                 posted.append((self.path.split("?")[0], body)); self._out(body)
+            def do_PATCH(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                patched.append((self.path, body)); self._out([])
 
         srv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
@@ -386,6 +389,9 @@ class TestCloud(unittest.TestCase):
                 self.assertGreaterEqual(kinds.count("parent"), 4)
                 self.assertTrue(all(c["max_uses"] == 1 for c in codes1 if c["kind"] == "student"))
                 self.assertEqual(r1["student_logins"], 2)
+                stamped = [c for p, b in patched if "/activation_codes" in p for c in p.split("code=in.(")[1].split(")")[0].split(",")]
+                self.assertEqual(set(stamped), {c["code"] for c in codes1})                         # every printed code got its print date and a month's life
+                self.assertTrue(all(b["expires_at"] > b["printed_at"] for p, b in patched))
                 studs = [row for path, rows in posted if path.endswith("/students") for row in rows]
                 self.assertTrue(studs and all(r.get("display_name_en") for r in studs), "the server gets the English spelling of every student too")
                 svc.prepare_codes()                                                   # running it again changes nothing for old students

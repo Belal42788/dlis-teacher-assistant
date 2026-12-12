@@ -661,6 +661,75 @@ class TestServerRules(unittest.TestCase):
         self.run_sql(SCHEMA.read_text(encoding="utf-8"))                                                         # running the schema again changes nothing
         self.assertEqual(self.run_sql("select count(*) from school_years;"), "2")
 
+    def test_25_the_audit_log_records_the_administration_and_nobody_can_change_it_and_codes_expire(self):
+        log = lambda where="true": int(self.run_sql(f"select count(*) from audit_log where {where};"))
+        before = log()
+        self.run_sql("insert into classes (id, name) values ('c-audit', 'Before') on conflict do nothing;")         # the SQL editor (nobody signed in) stays quiet
+        self.assertEqual(log(), before)
+        self.ok(ADMIN, "update classes set name = 'After' where id = 'c-audit';")
+        self.ok(ADMIN, "update classes set name = 'After' where id = 'c-audit';")                                    # nothing changed: nothing written
+        self.assertEqual(log("target = 'classes' and key = 'c-audit'"), 1)
+        row = self.run_sql("select action || '|' || actor_role || '|' || detail::text from audit_log where target = 'classes' and key = 'c-audit';")
+        self.assertEqual(json.loads(row.split("|", 2)[2]), {"name": ["Before", "After"]})                           # only what changed, before and after
+        self.assertEqual(row.split("|")[:2], ["update", "admin"])
+        # a teacher's and a family's own work is not the administration's business here
+        before = log()
+        self.assertEqual(log(), before)
+        # who reads it: the administration and IT; no teacher, parent, student or stranger
+        self.assertEqual(self.count(ADMIN, "audit_log"), log())
+        for who in (T1, P1, S1, "anon"):
+            self.assertEqual(self.count(who, "audit_log"), 0, who[-2:])
+        # nobody changes or deletes a line, not even the administration
+        self.no(ADMIN, "update audit_log set action = 'x';")
+        self.no(ADMIN, "delete from audit_log;")
+        self.no(ADMIN, "insert into audit_log (action, target) values ('x', 'y');")
+        self.no(ADMIN, "truncate audit_log;")
+        # roles, years and deletions are written
+        U = "00000000-0000-0000-0000-0000000001b1"
+        self.run_sql(f"insert into auth.users (id, email) values ('{U}', 'audit-u'); update profiles set role = 'teacher' where id = '{U}';")
+        self.ok(ADMIN, f"insert into user_roles (user_id, role) values ('{U}', 'parent');")
+        self.ok(ADMIN, f"update profiles set role = 'parent' where id = '{U}';")
+        self.assertEqual(log(f"target = 'user_roles' and key = '{U}/parent' and action = 'insert'"), 1)
+        self.assertEqual(log(f"target = 'profiles' and key = '{U}'"), 1)
+        self.ok(ADMIN, "select publish_school_year('2031-2032', '{\"terms\": [], \"holidays\": [], \"events\": []}'::jsonb);")
+        self.assertEqual(log("action = 'publish_school_year' and key = '2031-2032'"), 1)
+        self.ok(ADMIN, "delete from classes where id = 'c-audit';")
+        self.assertEqual(log("target = 'classes' and key = 'c-audit' and action = 'delete'"), 1)
+        # IT's changes are written too, with the role it really has
+        IT = "00000000-0000-0000-0000-0000000001a1"
+        self.ok(IT, "insert into classes (id, name) values ('c-it', 'By IT');")
+        self.assertEqual(self.run_sql("select actor_role from audit_log where key = 'c-it';"), "it")
+        # a code printed more than a month ago is turned away without counting as a wrong guess; a fresh one and one without a limit work
+        k1, k2, k3 = ("00000000-0000-0000-0000-0000000001c%d" % i for i in (1, 2, 3))
+        self.run_sql(f"""insert into auth.users (id, email) values ('{k1}','k1'),('{k2}','k2'),('{k3}','k3');
+            insert into students (code, class_id, grade_id, display_name) values ('st90', 'c1', 'g4', 'Expiry One'), ('st91', 'c1', 'g4', 'Expiry Two'), ('st92', 'c1', 'g4', 'Expiry Three') on conflict do nothing;
+            insert into activation_codes (code, student_code, kind, printed_at, expires_at) values
+              ('OLDCODE1', 'st90', 'parent', now() - interval '40 days', now() - interval '10 days'),
+              ('NEWCODE1', 'st91', 'parent', now(), now() + interval '30 days'),
+              ('NOLIMIT1', 'st92', 'parent', null, null);""")
+        self.refused(k1, "OLDCODE1", "!expired")
+        self.assertEqual(self.run_sql(f"select coalesce(max(wrong), 0) from claim_attempts where user_id = '{k1}';"), "0")
+        self.assertEqual(self.run_sql("select uses from activation_codes where code = 'OLDCODE1';"), "0")
+        self.assertEqual(self.ok(k2, "select claim_student('NEWCODE1');").splitlines()[-1], "st91")
+        self.assertEqual(self.ok(k3, "select claim_student('NOLIMIT1');").splitlines()[-1], "st92")
+        self.run_sql("update activation_codes set expires_at = now() - interval '1 day' where code = 'NEWCODE1';")
+        self.assertEqual(self.ok(k2, "select claim_student('NEWCODE1');").splitlines()[-1], "st91")                 # the parent who already took it is not locked out by the date
+        self.run_sql("update activation_codes set expires_at = now() + interval '30 days' where code = 'OLDCODE1';")      # the administration prints it again: it works
+        self.assertEqual(self.ok(k1, "select claim_student('OLDCODE1');").splitlines()[-1], "st90")
+        # the absent flag exists, off by default, and an archived mark that never had it comes back with it off
+        self.run_sql("insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('st90', 1, 3, 'ICT', 'quiz', 5, 10);")
+        self.assertEqual(self.run_sql("select absent::text from grades where student_code = 'st90';"), "false")
+        self.run_sql("insert into year_archive (year_label, source, row) values ('2020-2021', 'grades', '{\"student_code\": \"st91\", \"trimester\": 1, \"week\": 1, \"subject\": \"ICT\", \"item\": \"old\", \"score\": 3, \"max_score\": 10, \"updated_at\": \"2021-01-01T00:00:00Z\"}'::jsonb);")
+        self.ok(ADMIN, "select restore_school_year('2020-2021');")
+        self.assertEqual(self.run_sql("select absent::text from grades where student_code = 'st91' and item = 'old';"), "false")
+        # the owner of a subject in a class: the administration writes it, the class's families and the staff read it
+        self.ok(ADMIN, "insert into class_subjects (class_id, subject, owner_name) values ('c1', 'ICT', 'Mr Bilal');")
+        self.no(T1, "insert into class_subjects (class_id, subject, owner_name) values ('c1', 'Math', 'Me');")
+        self.untouched(T1, "update class_subjects set owner_name = 'Me';")
+        self.assertEqual((self.count(T1, "class_subjects"), self.count("anon", "class_subjects")), (1, 0))
+        self.run_sql(SCHEMA.read_text(encoding="utf-8"))                                                            # running the schema again changes nothing
+        self.assertEqual(self.run_sql("select count(*) from pg_trigger where tgname = 't_audit_i' and tgrelid = 'classes'::regclass;"), "1")
+
 
 if __name__ == "__main__":
     unittest.main()

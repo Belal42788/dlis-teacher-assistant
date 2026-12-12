@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.parse
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from ..core import paths
 from ..core.cloud import Cloud, clean_url
@@ -781,9 +781,24 @@ class CloudMixin:
         removed, in_use = self._archive_stale_students(c, filled, {e["code"] for e in everyone})
         if new_codes:
             c.upsert("activation_codes", new_codes, "code")
+        self._stamp_codes(c, [code for _room, rows in sheet for _name, *codes in rows for code in codes if code])      # every code on the printed sheet works for a month from now
         store.write_json(self._codes_path(), mapping)
         out = self._codes_sheet(sheet)
         return {**self._result(out), "new": len(new_students), "reused": reused, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+
+    @classmethod
+    def _stamp_codes(cls, c, codes: list) -> None:
+        """A printed code works for one month from the day it is printed (the server turns it away after that and the administration prints a new one). An older server that has no such columns just keeps the codes without a limit."""
+        now = datetime.now(timezone.utc)
+        row = {"printed_at": now.isoformat(), "expires_at": (now + timedelta(days=30)).isoformat()}
+        for i in range(0, len(codes), 60):
+            part = ",".join(urllib.parse.quote(x, safe="") for x in codes[i:i + 60])
+            try:
+                c.update("activation_codes", f"code=in.({part})", row)
+            except AppError as e:
+                if cls._server_lacks_column(e, "printed_at", "expires_at"):
+                    return
+                raise
 
     def reissue_parent_code(self, b: dict) -> dict:
         """A parent code that is used up (two parents) or lost: a new one for the same student. The old one stops working, the student and the parents already linked are untouched."""
@@ -799,6 +814,7 @@ class CloudMixin:
         new, old = self._new_activation(taken), entry.get("activation", "")
         c = self._cloud_client()
         c.upsert("activation_codes", [{"code": new, "student_code": entry["student"], "kind": "parent", "max_uses": 2}], "code")      # the new one exists before the old one goes
+        self._stamp_codes(c, [new])
         if old:
             c.delete("activation_codes", f"code=eq.{urllib.parse.quote(old, safe='')}")
         entry["activation"] = new
@@ -858,6 +874,8 @@ class CloudMixin:
                 doc.add_page_break()
             doc.add_heading(room.name, level=1)
             doc.add_paragraph("Parents: open the DLIS parents' portal, create your account, and type the code of your child. / ولي الأمر: افتح بوابة الأولياء، اعمل حساب، واكتب كود ابنك.")
+            until = (date.today() + timedelta(days=30)).isoformat()
+            doc.add_paragraph(f"The codes work until {until} (one month from printing); after that ask the school for a new one. / الأكواد صالحة حتى {until} (شهر من الطباعة)، بعدها اطلب كودًا جديدًا من المدرسة.")
             if any(x[2] for x in rows):
                 doc.add_paragraph("Students (Grade 1 and up): open the same portal, create your own account, and type your student code. / الطالب (من الصف الأول): افتح نفس البوابة، اعمل حسابك، واكتب كود الطالب.")
             tb = doc.add_table(rows=1, cols=4); tb.style = "Table Grid"

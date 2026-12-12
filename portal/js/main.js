@@ -70,7 +70,7 @@ function loginScreen(signup, note) {
         if (!code.value.trim()) return say(msg, t("badCode"), true);
         await auth("signup", { email: em.value.trim(), password: pw.value });
         if (!store.get()) await auth("token?grant_type=password", { email: em.value.trim(), password: pw.value });
-        try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp.v }); if (typeof r === "string" && r.startsWith("!")) S.flash = r === "!locked" ? t("locked") : t("badCode"); } catch (e) { S.flash = e instanceof NetErr ? t("net") : t("badCode"); }
+        try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp.v }); if (typeof r === "string" && r.startsWith("!")) S.flash = r === "!locked" ? t("locked") : r === "!expired" ? t("expiredCode") : t("badCode"); } catch (e) { S.flash = e instanceof NetErr ? t("net") : t("badCode"); }
       } else await auth("token?grant_type=password", { email: em.value.trim(), password: pw.value });
       lastEmail.set(em.value.trim());
       boot();
@@ -136,7 +136,7 @@ const addKidBox = () => {
   const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", placeholder: "XXXX-XXXX", "aria-label": t("code") }), msg = h("div", {});
   const kp = S.kids.length ? null : kindPick();      // an account that already has a child can only add another child; an empty one may still be a student's first sign-up
   return h("div", { class: "card" }, h("h2", {}, icon("plus"), t("addKid")), h("p", { class: "muted" }, S.kids.length ? t("addKidText") : t("noKids")), kp ? kp.box : null, code, msg,
-    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp ? kp.v : "parent" }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
+    h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp ? kp.v : "parent" }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : r === "!expired" ? t("expiredCode") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));
 };
 const segs = (labels, value, onpick) => h("div", { class: "seg", role: "group" }, labels.map((l, i) => h("button", { type: "button", "aria-pressed": String(i === value), onclick: () => onpick(i) }, l)));
 function account(box) {

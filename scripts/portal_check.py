@@ -69,7 +69,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
             return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": f"RT{ROT['n']}", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/auth/v1/signup" in self.path or "grant_type" in self.path: return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": "RT", "expires_in": 3600, "user": {"email": "p@x.com"}})
-        if "/rpc/claim_student" in self.path: return self._send("!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
+        if "/rpc/claim_student" in self.path: return self._send("!expired" if body.get("p_code") == "OLD-00000" else "!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
         if "/storage/v1/object/sign/" in self.path: return self._send({"signedURL": "/object/sign/files/x?token=1"})
         if "/rest/v1/threads" in self.path:
             row = {"id": "th-new", "kind": body["kind"], "teacher_id": body["teacher_id"], "student_code": body["student_code"], "last_at": "2026-11-24T09:00:00Z"}; DB["threads"].append(row); return self._send([row], 201)
@@ -242,6 +242,7 @@ with sync_playwright() as p:
     ROLE.update(v="parent", nokids=True); pg, errs = fresh(b, 390)
     pg.click("text=أول مرة"); pg.fill("input[type=email]", "n@x.com"); pg.fill("input[type=password]", "password1"); pg.fill("#cd", "WRONG-000"); pg.click("button[type=submit]")
     pg.wait_for_selector("text=الكود مش صح")
+    pg.fill(".card input[dir=ltr]", "OLD-00000"); pg.click("text=إضافة"); pg.wait_for_selector("text=انتهت صلاحيته")      # an old printed code is not "wrong": it says to ask for a new one
     pg.fill(".card input[dir=ltr]", "LOCK-0000"); pg.click("text=إضافة"); pg.wait_for_selector("text=اتقفل")
     # ------------------------------------------------ a new family with nothing published yet: the cards say what will appear, the loading screen is the app's
     ROLE.update(v="parent", nokids=False)
