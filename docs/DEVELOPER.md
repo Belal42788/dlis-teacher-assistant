@@ -42,6 +42,7 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 153 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 282 |
 | `BellMixin` | `app/server/bell_service.py` | 102 |
@@ -83,7 +84,7 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `classtt`, `map`, `followup`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `classtt`, `map`, `admin`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -273,6 +274,13 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/yearend` | `yearend_preview` |
 | POST | `/api/yearend` | `yearend_run` |
 | POST | `/api/yearend/server` | `yearend_server_run` |
+| GET | `/api/admin/people` | `admin_people` |
+| POST | `/api/admin/people` | `admin_person_save` |
+| GET | `/api/admin/classes` | `admin_classes` |
+| POST | `/api/admin/classes` | `admin_class_save` |
+| GET | `/api/admin/subjects` | `admin_subjects` |
+| POST | `/api/admin/subjects` | `admin_subject_save` |
+| GET | `/api/admin/audit` | `admin_audit` |
 | GET | `/api/teacher-accounts` | `teacher_accounts_overview` |
 | POST | `/api/teacher-accounts` | `teacher_accounts_create` |
 | GET | `/api/class-timetables` | `class_timetables_overview` |

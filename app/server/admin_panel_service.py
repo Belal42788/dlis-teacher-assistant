@@ -1,0 +1,153 @@
+"""The administration panel: what only the administration (and the school's IT) may look at and change on the school server, from one place.
+People and their roles, the classes, the subjects, and the log of who changed what. The server decides again for every change (an IT account can never make
+or remove an administrator, nobody can edit the log); this side only keeps the screens simple and the answers readable."""
+from __future__ import annotations
+
+import urllib.parse
+from datetime import datetime, timezone
+
+from ..core.errors import AppError
+
+_q = urllib.parse.quote
+STAFF_ROLES = ("admin", "it", "teacher")
+ALL_ROLES = ("admin", "it", "teacher", "parent", "student")
+
+
+def _clean(s, n=120) -> str:
+    return " ".join(str(s or "").split())[:n]
+
+
+class AdminPanelMixin:
+    def _ap(self):
+        cfg = self._cloud_cfg()
+        if not cfg["role"]:
+            raise AppError("cloud_signed_out", "Sign in to the school server first.", status=401)
+        if cfg["role"] != "admin":
+            raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
+        return self._cloud_client()
+
+    @staticmethod
+    def _ap_old_server(e: AppError) -> AppError:
+        """A table or column the server does not have yet is an older schema.sql: say so, instead of a bare 404."""
+        d = e.details or {}
+        if d.get("http") in (400, 404) and any(k in f"{d.get('server_code', '')} {e.message}".lower() for k in ("pgrst205", "pgrst204", "42p01", "42703", "does not exist", "could not find")):
+            return AppError("server_not_updated", "The school server has not been updated for this yet. Run schema.sql, then try again.", status=409)
+        return e
+
+    def _ap_select(self, c, table: str, query: str) -> list:
+        try:
+            return c.select(table, query)
+        except AppError as e:
+            raise self._ap_old_server(e) from e
+
+    # ------------------------------------------------------------ people and roles
+    def admin_people(self, q: dict | None = None) -> dict:
+        """The staff (administration, IT, teachers) by default; a search word finds anyone by name or email (parents too). The roles each person may act as come with them."""
+        c = self._ap()
+        word = _clean(_clean((q or {}).get("q"), 60).replace("*", "").replace(",", " ").replace("(", " ").replace(")", " "))      # the characters that mean something in a filter never reach it
+        if word:
+            like = _q(f"*{word}*", safe="*")
+            query = f"select=id,full_name,email,role&or=(email.ilike.{like},full_name.ilike.{like})&order=full_name&limit=100"
+        else:
+            query = "select=id,full_name,email,role&role=in.(admin,it,teacher)&order=full_name&limit=500"
+        people = self._ap_select(c, "profiles", query)
+        roles: dict = {}
+        if people:
+            ids = ",".join(_q(p["id"], safe="") for p in people)
+            for r in self._ap_select(c, "user_roles", f"select=user_id,role&user_id=in.({ids})&limit=2000"):
+                roles.setdefault(r["user_id"], []).append(r["role"])
+        out = [{"id": p["id"], "name": p.get("full_name") or "", "email": p.get("email") or "", "role": p["role"],
+                "roles": sorted(set(roles.get(p["id"], [])) | {p["role"]}, key=ALL_ROLES.index)} for p in people]
+        return {"people": out, "searched": bool(word)}
+
+    def admin_person_save(self, b: dict) -> dict:
+        """Changes a person's name, main role, or the other roles they may act as. IT and the administration both may; the server refuses what IT must not do (the administrator role)."""
+        c = self._ap()
+        uid = str((b or {}).get("id") or "")
+        if not uid:
+            raise AppError("bad_request", "Choose a person.", status=400)
+        rows = self._ap_select(c, "profiles", f"select=id,role,full_name&id=eq.{_q(uid, safe='')}")
+        if not rows:
+            raise AppError("not_found", "This person is not on the school server.", status=404)
+        now = rows[0]
+        role = str(b.get("role") or now["role"])
+        if role not in ALL_ROLES:
+            raise AppError("bad_request", "Unknown role.", status=400)
+        extra = {r for r in (b.get("roles") or []) if r in ALL_ROLES} - {role} if "roles" in b else None
+        patch = {}
+        if role != now["role"]:
+            patch["role"] = role
+        if "name" in b and _clean(b["name"]) != (now.get("full_name") or ""):
+            patch["full_name"] = _clean(b["name"])
+        if patch:
+            c.update("profiles", f"id=eq.{_q(uid, safe='')}", patch)
+        if extra is not None:
+            have = {r["role"] for r in c.select("user_roles", f"select=role&user_id=eq.{_q(uid, safe='')}&limit=20")}
+            for r in sorted(extra - have):
+                c.insert("user_roles", {"user_id": uid, "role": r})
+            for r in sorted(have - extra - {role}):
+                c.delete("user_roles", f"user_id=eq.{_q(uid, safe='')}&role=eq.{_q(r, safe='')}")
+        return {"id": uid, "changed": sorted(patch) + (["roles"] if extra is not None else [])}
+
+    # ------------------------------------------------------------ classes and subjects
+    def admin_classes(self) -> dict:
+        c = self._ap()
+        rows = self._ap_select(c, "classes", "select=id,name,name_en,grade_id,archived_at&order=id&limit=500")
+        counts: dict = {}
+        for s in self._ap_select(c, "students", "select=class_id&archived_at=is.null&limit=20000"):
+            counts[s["class_id"]] = counts.get(s["class_id"], 0) + 1
+        return {"classes": [{**r, "archived": bool(r.get("archived_at")), "students": counts.get(r["id"], 0)} for r in rows]}
+
+    def admin_class_save(self, b: dict) -> dict:
+        """Names a class (Arabic and English) or archives/restores it. A class is never deleted: its students, marks and timetables keep pointing to it."""
+        c = self._ap()
+        cid = str((b or {}).get("id") or "").strip()
+        if not cid:
+            raise AppError("bad_request", "Choose a class.", status=400)
+        if not self._ap_select(c, "classes", f"select=id&id=eq.{_q(cid, safe='')}"):
+            raise AppError("not_found", "This class is not on the school server yet.", status=404)
+        patch = {}
+        for k in ("name", "name_en"):
+            if k in b:
+                patch[k] = _clean(b[k], 80)
+        if "archived" in b:
+            patch["archived_at"] = datetime.now(timezone.utc).isoformat() if b["archived"] else None
+        if patch:
+            c.update("classes", f"id=eq.{_q(cid, safe='')}", patch)
+        return {"id": cid, "changed": sorted(patch)}
+
+    def admin_subjects(self) -> dict:
+        c = self._ap()
+        rows = self._ap_select(c, "subjects", "select=id,name,name_ar,name_en,department,archived_at&order=name&limit=1000")
+        return {"subjects": [{**r, "archived": bool(r.get("archived_at"))} for r in rows]}
+
+    def admin_subject_save(self, b: dict) -> dict:
+        """Adds a subject or changes its names, department or archived state. «name» is what the timetables and marks use; changing it does not rewrite them, so it is a new subject."""
+        c = self._ap()
+        sid = str((b or {}).get("id") or "")
+        patch = {}
+        for k in ("name_ar", "name_en", "department"):
+            if k in b:
+                patch[k] = _clean(b[k], 80)
+        if "archived" in b:
+            patch["archived_at"] = datetime.now(timezone.utc).isoformat() if b["archived"] else None
+        if not sid:
+            name = _clean(b.get("name"), 80)
+            if not name:
+                raise AppError("bad_request", "Write the subject's name.", status=400)
+            if any(r["name"].casefold() == name.casefold() for r in self._ap_select(c, "subjects", "select=name&limit=1000")):
+                raise AppError("duplicate", "This subject is already there.", status=409)
+            c.insert("subjects", {"name": name, **patch})
+            return {"id": "", "changed": ["name"]}
+        if patch:
+            c.update("subjects", f"id=eq.{_q(sid, safe='')}", patch)
+        return {"id": sid, "changed": sorted(patch)}
+
+    # ------------------------------------------------------------ the log
+    def admin_audit(self, q: dict | None = None) -> dict:
+        c = self._ap()
+        target = str((q or {}).get("target") or "")
+        n = max(1, min(int((q or {}).get("limit") or 100), 500))
+        flt = f"&target=eq.{_q(target, safe='')}" if target else ""
+        rows = self._ap_select(c, "audit_log", f"select=id,at,actor_name,actor_role,action,target,key,detail&order=id.desc&limit={n}{flt}")
+        return {"rows": rows}

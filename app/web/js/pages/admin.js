@@ -1,0 +1,101 @@
+import { h, icon, toast } from "../dom.js";
+import { api, guarded } from "../api.js";
+import { t } from "../i18n.js";
+import { segTabs } from "../components/seg.js";
+
+// The administration panel (administration and IT only): people and their roles, the classes, the subjects, and the log of who changed what.
+// Everything is kept on the school server; the server checks every change again (IT can never make or remove an administrator, nobody can edit the log).
+const ROLES = ["admin", "it", "teacher", "parent", "student"];
+const roleName = (r) => t(`ap_role_${r}`);
+const when = (at) => String(at || "").slice(0, 16).replace("T", " ");
+
+export async function renderAdmin(root) {
+  const c = await api.get("/api/cloud");
+  const head = h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_admin")), h("p", {}, t("ap_lead"))));
+  if (!c.signed_in || c.role !== "admin") {
+    root.replaceChildren(h("div", { class: "page" }, head, h("div", { class: "banner warn" }, icon("warn"), h("div", {}, c.signed_in ? t("fu_admin_only") : t("an_not_connected"))),
+      h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
+    return;
+  }
+  const people = h("div", { class: "paper" }), classes = h("div", { class: "paper" }), subjects = h("div", { class: "paper" }), log = h("div", { class: "paper" });
+  root.replaceChildren(h("div", { class: "page full" }, head, ...segTabs("admin", [["people", t("ap_people"), people], ["classes", t("ap_classes"), classes], ["subjects", t("ap_subjects"), subjects], ["log", t("ap_log"), log]])));
+
+  const fail = (box, e) => box.replaceChildren(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, e.friendly || t("err_internal"))));
+  const field = (value, attrs = {}) => h("input", { type: "text", value: value || "", ...attrs });
+  const bar = (...kids) => h("div", { class: "row", style: "display:flex;gap:.6rem;align-items:center;margin-bottom:.6rem" }, kids);      // a few controls side by side, not stretched over the page
+  const saved = (n) => toast(n ? t("ap_saved") : t("ap_nothing"));
+
+  // ---------------------------------------------------------- people
+  let term = "";
+  const search = field("", { placeholder: t("ap_search"), "aria-label": t("ap_search"), style: "max-width:22rem", onKeydown: (e) => { if (e.key === "Enter") { term = search.value; loadPeople(); } } });
+  async function loadPeople() {
+    try {
+      const d = await api.get(`/api/admin/people${term.trim() ? `?q=${encodeURIComponent(term.trim())}` : ""}`);
+      const rows = d.people.map((p) => personRow(p));
+      people.replaceChildren(
+        bar(search, h("button", { class: "btn", onClick: () => { term = search.value; loadPeople(); } }, t("ap_find"))),
+        h("p", { class: "muted small" }, d.searched ? t("ap_found", { n: d.people.length }) : t("ap_staff_note")),
+        d.people.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_name"), t("ap_email"), t("ap_main_role"), t("ap_also"), ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows)) : h("p", { class: "muted" }, t("ap_none")));
+    } catch (e) { fail(people, e); }
+  }
+  function personRow(p) {
+    const name = field(p.name, { "aria-label": t("ap_name") });
+    const main = h("select", { "aria-label": t("ap_main_role") }, ROLES.filter((r) => !(c.it && r === "admin" && p.role !== "admin")).map((r) => h("option", { value: r, selected: r === p.role ? true : null }, roleName(r))));
+    const boxes = ROLES.map((r) => ({ r, box: h("input", { type: "checkbox", checked: p.roles.includes(r) && r !== p.role ? true : null, "aria-label": roleName(r) }) }));
+    const also = h("div", { class: "row small" }, boxes.filter((x) => !(c.it && x.r === "admin")).map((x) => h("label", {}, x.box, " ", roleName(x.r))));
+    const sync = () => boxes.forEach((x) => { x.box.disabled = x.r === main.value; if (x.r === main.value) x.box.checked = false; });
+    main.addEventListener("change", sync); sync();
+    const save = h("button", { class: "btn", onClick: () => guarded(async () => {
+      const r = await api.post("/api/admin/people", { id: p.id, name: name.value, role: main.value, roles: boxes.filter((x) => x.box.checked).map((x) => x.r) });
+      saved(r.changed.length); loadPeople();
+    }) }, t("save"));
+    return h("tr", {}, h("td", {}, name), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, save));
+  }
+
+  // ---------------------------------------------------------- classes
+  async function loadClasses() {
+    try {
+      const d = await api.get("/api/admin/classes");
+      classes.replaceChildren(h("p", { class: "muted small" }, t("ap_classes_note")),
+        d.classes.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_id"), t("ap_name_ar"), t("ap_name_en"), t("ap_students"), t("ap_archived"), ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, d.classes.map((k) => {
+            const ar = field(k.name), en = field(k.name_en, { dir: "ltr" }), arch = h("input", { type: "checkbox", checked: k.archived ? true : null, "aria-label": t("ap_archived") });
+            return h("tr", { class: k.archived ? "muted" : "" }, h("td", { dir: "ltr" }, h("b", {}, k.id)), h("td", {}, ar), h("td", {}, en), h("td", {}, String(k.students)), h("td", {}, arch),
+              h("td", {}, h("button", { class: "btn", onClick: () => guarded(async () => { const r = await api.post("/api/admin/classes", { id: k.id, name: ar.value, name_en: en.value, archived: arch.checked }); saved(r.changed.length); loadClasses(); }) }, t("save"))));
+          }))) : h("p", { class: "muted" }, t("ap_none")));
+    } catch (e) { fail(classes, e); }
+  }
+
+  // ---------------------------------------------------------- subjects
+  async function loadSubjects() {
+    try {
+      const d = await api.get("/api/admin/subjects");
+      const add = field("", { placeholder: t("ap_new_subject"), "aria-label": t("ap_new_subject"), style: "max-width:22rem" });
+      subjects.replaceChildren(
+        bar(add, h("button", { class: "btn primary", onClick: () => guarded(async () => { await api.post("/api/admin/subjects", { name: add.value }); toast(t("ap_saved")); loadSubjects(); }) }, icon("plus"), t("ap_add"))),
+        h("p", { class: "muted small" }, t("ap_subjects_note")),
+        d.subjects.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_subject"), t("ap_name_ar"), t("ap_name_en"), t("ap_department"), t("ap_archived"), ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, d.subjects.map((s) => {
+            const ar = field(s.name_ar), en = field(s.name_en, { dir: "ltr" }), dep = field(s.department), arch = h("input", { type: "checkbox", checked: s.archived ? true : null, "aria-label": t("ap_archived") });
+            return h("tr", { class: s.archived ? "muted" : "" }, h("td", {}, h("b", {}, s.name)), h("td", {}, ar), h("td", {}, en), h("td", {}, dep), h("td", {}, arch),
+              h("td", {}, h("button", { class: "btn", onClick: () => guarded(async () => { const r = await api.post("/api/admin/subjects", { id: s.id, name_ar: ar.value, name_en: en.value, department: dep.value, archived: arch.checked }); saved(r.changed.length); loadSubjects(); }) }, t("save"))));
+          }))) : h("p", { class: "muted" }, t("ap_none")));
+    } catch (e) { fail(subjects, e); }
+  }
+
+  // ---------------------------------------------------------- the log
+  let target = "";
+  async function loadLog() {
+    try {
+      const d = await api.get(`/api/admin/audit?limit=200${target ? `&target=${encodeURIComponent(target)}` : ""}`);
+      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects"];
+      const pick = h("select", { "aria-label": t("ap_log_filter"), style: "max-width:16rem", onChange: () => { target = pick.value; loadLog(); } }, kinds.map((k) => h("option", { value: k, selected: k === target ? true : null }, k || t("ap_all"))));
+      log.replaceChildren(bar(pick), h("p", { class: "muted small" }, t("ap_log_note")),
+        d.rows.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_when"), t("ap_who"), t("ap_what"), t("ap_where"), t("ap_detail")].map((x) => h("th", {}, x)))),
+          h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", { class: "small", dir: "ltr" }, when(r.at)), h("td", {}, r.actor_name || "—", " ", h("span", { class: "muted small" }, r.actor_role ? roleName(r.actor_role) : "")),
+            h("td", {}, r.action), h("td", { dir: "ltr" }, `${r.target} · ${r.key}`), h("td", { class: "small", dir: "ltr" }, JSON.stringify(r.detail).slice(0, 200)))))) : h("p", { class: "muted" }, t("ap_none")));
+    } catch (e) { fail(log, e); }
+  }
+
+  loadPeople(); loadClasses(); loadSubjects(); loadLog();
+}
