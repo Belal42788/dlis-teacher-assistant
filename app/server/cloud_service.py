@@ -303,7 +303,7 @@ class CloudMixin:
         if cfg["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         from ..core.portal_calendar import build
-        cal = build()
+        cal = build(local=self.get_calendar())          # what the administration has set here (terms and holidays), not only the file that ships with the app
         label = str(cal.get("year") or "")
         try:
             r = self._cloud_client().rpc("publish_school_year", {"p_label": label, "p_calendar": cal}) or {}
@@ -313,6 +313,25 @@ class CloudMixin:
                 raise AppError("server_not_updated", "The school server has not been updated for school years yet. Run schema.sql, then try again.", status=409) from e
             raise
         return {"label": label, "terms": int(r.get("terms") or 0), "holidays": int(r.get("holidays") or 0), "events": int(r.get("events") or 0)}
+
+    def calendar_from_school(self) -> dict:
+        """Take the school's published terms and holidays (the administration's) as this computer's calendar. The person's own notes on days stay."""
+        cfg = self._cloud_cfg()
+        if not (cfg["url"] and cfg["key"]):
+            raise AppError("cloud_not_set", "This computer is not connected to a school.", status=409)
+        rows = self._cloud_client().select("school_years", "select=label,calendar&is_current=eq.true&limit=1")
+        cal = (rows[0].get("calendar") if rows else None) or {}
+        app = cal.get("app") if isinstance(cal, dict) else None
+        if not isinstance(app, dict) or not app.get("academic_year") or not app.get("trimesters"):
+            raise AppError("calendar_not_published", "The administration has not published the calendar yet.", status=409)
+        from ..core.models import Calendar
+        from .service import _validate
+        store = self._need_store()
+        old = store.load_calendar()
+        new = self._without_weekend_holidays(_validate(Calendar, {"academic_year": app["academic_year"], "trimesters": app["trimesters"],
+                                                                  "holidays": app.get("holidays") or [], "events": [e.model_dump() for e in old.events]}))
+        store.save_calendar(new)
+        return {"label": new.academic_year, "terms": len(new.trimesters), "holidays": len(new.holidays)}
 
     def cloud_sync_classes(self) -> dict:
         """Tell the school server which classes this teacher teaches (class and subject only, no student names), so the families can write to the right teacher."""

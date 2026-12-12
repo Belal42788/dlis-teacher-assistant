@@ -62,7 +62,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 890 |
+| `CloudMixin` | `app/server/cloud_service.py` | 909 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 168 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -260,6 +260,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/alarms/([a-z0-9_-]+)/delete` | `delete_alarm` |
 | GET | `/api/school-calendar` | `school_calendar` |
 | POST | `/api/school-calendar/publish` | `calendar_publish` |
+| POST | `/api/school-calendar/pull` | `calendar_from_school` |
 | POST | `/api/fs/native` | `pick_folder_native` |
 | GET | `/api/fs/list` | `fs_list` |
 | POST | `/api/fs/mkdir` | `fs_mkdir` |

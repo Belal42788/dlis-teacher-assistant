@@ -44,6 +44,9 @@ with sync_playwright() as p:
         edit_visible = pg.locator("#main button:visible", has_text="Edit").count()
         if managed and edit_visible:
             bad.append("the calendar edit button should be hidden when managed")
+        pull_visible = pg.locator("#main button:visible", has_text="Get the school calendar").count()
+        if bool(pull_visible) != managed:
+            bad.append(f"the 'get the school calendar' button should show only when managed (managed={managed}, found={pull_visible})")
         if not managed and not edit_visible:
             bad.append("the calendar edit button should show for a free teacher")
     b.close()

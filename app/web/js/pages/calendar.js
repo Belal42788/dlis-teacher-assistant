@@ -57,10 +57,15 @@ export async function renderCalendar(root, edit = false) {
     const r = await api.post("/api/school-calendar/publish", {});
     toast(t("cal_published", { year: r.label, n: r.events }));
   }) }, icon("upload"), t("cal_publish"));
-  api.get("/api/cloud").then((c) => { publishBtn.hidden = !(c.signed_in && c.role === "admin"); editBtn.hidden = !!c.managed; }).catch(() => {});      // connected to a school: its terms and holidays are the administration's (your own notes on days stay yours)
+  const pullBtn = h("button", { class: "btn", hidden: true, title: t("cal_pull_hint"), onClick: () => guarded(async () => {
+    const r = await api.post("/api/school-calendar/pull", {});
+    toast(t("cal_pulled", { year: r.label, n: r.terms }));
+    await renderCalendar(root);
+  }) }, icon("download"), t("cal_pull"));
+  api.get("/api/cloud").then((c) => { publishBtn.hidden = !(c.signed_in && c.role === "admin"); pullBtn.hidden = !c.managed; editBtn.hidden = !!c.managed; }).catch(() => {});      // connected to a school: its terms and holidays are the administration's (your own notes on days stay yours)
   root.replaceChildren(h("div", { class: "page full" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_calendar")), h("p", {}, t("calendar_page_lead"))),
-      h("div", { class: "row" }, publishBtn, editBtn)),
+      h("div", { class: "row" }, publishBtn, pullBtn, editBtn)),
     box,
     weeksLine(ov, cal, idx, (start) => { const d = new Date(`${start}T00:00:00Z`); view.y = d.getUTCFullYear(); view.m = d.getUTCMonth(); drawMonth(); box.scrollIntoView({ behavior: "smooth", block: "start" }); }),
     termCard(ov)));

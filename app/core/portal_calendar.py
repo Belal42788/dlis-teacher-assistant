@@ -54,11 +54,16 @@ def grades_of(name: str):
     return sorted(set(out), key=GRADES.index) or None
 
 
-def build(src: Path | None = None) -> dict:
-    """The calendar the parents' site reads, made from the official school calendar file (the one the teacher app ships with)."""
+def build(src: Path | None = None, local: dict | None = None) -> dict:
+    """The calendar the parents' site reads, made from the official school calendar file (the one the teacher app ships with).
+    With `local` (the administration's own calendar, as the app keeps it) its year, terms and holidays replace the file's, and the same three
+    are also kept untouched under "app", so a teacher's app can take them as they are."""
     cal = json.loads((src or paths.resources_dir() / "school_calendar.json").read_text(encoding="utf-8"))
+    mine = {"academic_year": cal["academic_year"], "trimesters": cal["trimesters"], "holidays": cal["holidays"]}
+    if local and local.get("academic_year") and local.get("trimesters"):
+        mine = {"academic_year": local["academic_year"], "trimesters": local["trimesters"], "holidays": local.get("holidays") or []}
     holidays = []
-    for h in cal["holidays"]:
+    for h in mine["holidays"]:
         en, _, ar = (h["name"].partition(" / "))
         holidays.append({"start": h["start"], "end": h["end"] or h["start"], "en": en.strip(), "ar": ar.strip() or en.strip()})
     events = []
@@ -70,5 +75,8 @@ def build(src: Path | None = None) -> dict:
         if g:
             row["grades"] = g
         events.append(row)
-    terms = [{"start": t["start"], "end": t["end"], "week1": t.get("week1_start") or t["start"]} for t in cal["trimesters"]]
-    return {"year": cal["academic_year"], "terms": terms, "holidays": holidays, "events": events}
+    terms = [{"start": t["start"], "end": t["end"], "week1": t.get("week1_start") or t["start"]} for t in mine["trimesters"]]
+    out = {"year": mine["academic_year"], "terms": terms, "holidays": holidays, "events": events}
+    if local:
+        out["app"] = mine
+    return out

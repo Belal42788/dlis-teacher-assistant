@@ -127,6 +127,44 @@ class TestCalendarPublish(helpers.AiCase):
             self.svc.calendar_publish()
         self.assertEqual(e.exception.code, "cloud_error")                                                # any other failure is shown as it is
 
+    def test_what_the_administration_changed_is_what_goes_up_and_a_teacher_takes_it_as_it_is(self):
+        cal = self.svc.get_calendar()
+        cal["trimesters"][0]["end"] = "2026-12-20"
+        cal["holidays"].append({"start": "2027-01-05", "end": "", "name": "Extra day / يوم إضافي"})
+        self.svc.put_calendar(cal)                                                                      # (not connected here, so this person may edit)
+        s = self.Srv(); self.login("admin", s)
+        self.svc.calendar_publish()
+        sent = s.calls[0][1]["p_calendar"]
+        self.assertEqual(sent["terms"][0]["end"], "2026-12-20")
+        self.assertIn({"start": "2027-01-05", "end": "2027-01-05", "en": "Extra day", "ar": "يوم إضافي"}, sent["holidays"])
+        self.assertEqual(sent["app"]["trimesters"][0]["end"], "2026-12-20")
+        # a second computer, connected to the school as a teacher, takes it and keeps its own notes
+        t = helpers.AiCase(); t.setUp()
+        try:
+            me = t.svc
+            me.put_calendar({**me.get_calendar(), "events": [{"date": "2026-11-02", "name": "My trip"}]})
+            class Pull:
+                def select(self, table, query):
+                    return [{"label": "2026-2027", "calendar": sent}]
+            me._cloud_client = lambda: Pull()
+            cfg = me._cloud_cfg(); me._cloud_cfg = lambda: {**cfg, "url": "https://x.supabase.co", "key": "k", "mode": "online", "role": "teacher"}
+            r = me.calendar_from_school()
+            self.assertEqual((r["label"], r["terms"]), ("2026-2027", 3))
+            got = me.get_calendar()
+            self.assertEqual(got["trimesters"][0]["end"], "2026-12-20")
+            self.assertEqual([e["name"] for e in got["events"]], ["My trip"])
+            self.assertTrue(any(h["start"] == "2027-01-05" for h in got["holidays"]))
+            Pull.select = lambda self, table, query: [{"label": "2026-2027", "calendar": {"year": "2026-2027", "terms": []}}]     # published by an older version: no app copy
+            with self.assertRaises(AppError) as e:
+                me.calendar_from_school()
+            self.assertEqual((e.exception.code, e.exception.status), ("calendar_not_published", 409))
+            Pull.select = lambda self, table, query: []
+            with self.assertRaises(AppError) as e:
+                me.calendar_from_school()
+            self.assertEqual(e.exception.code, "calendar_not_published")
+        finally:
+            t.tearDown()
+
 
 if __name__ == "__main__":
     unittest.main()
