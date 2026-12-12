@@ -668,6 +668,19 @@ create trigger t_guard_admin_profiles before insert or update of role or delete 
 drop trigger if exists t_guard_admin_roles on user_roles;
 create trigger t_guard_admin_roles before insert or update or delete on user_roles for each row execute function guard_admin_role();
 
+-- the school always keeps at least one administrator: the last one cannot be demoted or removed by a signed-in person (the SQL editor can, so a mistake is never a dead end)
+create or replace function guard_last_admin() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if auth.uid() is not null and old.role = 'admin' and (tg_op = 'DELETE' or new.role is distinct from 'admin')
+     and not exists (select 1 from profiles where role = 'admin' and id <> old.id) then
+    raise exception 'the school must keep at least one administrator';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists t_guard_last_admin on profiles;
+create trigger t_guard_last_admin before update of role or delete on profiles for each row execute function guard_last_admin();
+revoke all on function guard_last_admin() from public, anon, authenticated;
+
 -- the main role in profiles is always one of the person's roles in user_roles
 create or replace function sync_profile_role() returns trigger language plpgsql security definer set search_path = public as
 $$ begin
@@ -843,5 +856,11 @@ drop trigger if exists t_audit_i on class_subjects; drop trigger if exists t_aud
 create trigger t_audit_i after insert on class_subjects for each row execute function audit_row('class_id', 'subject');
 create trigger t_audit_u after update on class_subjects for each row when (old.* is distinct from new.*) execute function audit_row('class_id', 'subject');
 create trigger t_audit_d after delete on class_subjects for each row execute function audit_row('class_id', 'subject');
+
+-- how many students each class has (for the administration panel): counted by the server, so the panel does not read every student
+create or replace view class_student_counts with (security_invoker = true) as
+  select class_id, count(*)::int as students from students where archived_at is null group by class_id;
+revoke all on class_student_counts from public, anon, authenticated;
+grant select on class_student_counts to authenticated;
 
 notify pgrst, 'reload schema';

@@ -730,6 +730,29 @@ class TestServerRules(unittest.TestCase):
         self.run_sql(SCHEMA.read_text(encoding="utf-8"))                                                            # running the schema again changes nothing
         self.assertEqual(self.run_sql("select count(*) from pg_trigger where tgname = 't_audit_i' and tgrelid = 'classes'::regclass;"), "1")
 
+    def test_26_the_last_administrator_stays_and_the_panel_counts_come_from_the_server(self):
+        A2 = "00000000-0000-0000-0000-0000000001d2"
+        self.run_sql(f"insert into auth.users (id, email) values ('{A2}', 'second-admin'); update profiles set role = 'admin' where id = '{A2}';")
+        admins = lambda: int(self.run_sql("select count(*) from profiles where role = 'admin';"))
+        while admins() > 1:                                                                                      # all but one step down (the SQL editor is never held back)
+            self.run_sql("update profiles set role = 'teacher' where id = (select id from profiles where role = 'admin' and id <> '%s' limit 1);" % A2)
+        r = self.psql(f"update profiles set role = 'teacher' where id = '{A2}';", A2)                           # the last one cannot step down, and the answer says why
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("at least one administrator", r.stderr)
+        self.untouched(A2, f"delete from profiles where id = '{A2}';")                                         # (nobody deletes a profile through the API at all; the trigger covers the rest)
+        self.assertEqual(admins(), 1)
+        self.run_sql(f"update profiles set role = 'admin' where id = '{T1}';")                                    # a second one appears: now the first may be stepped down by it
+        self.ok(T1, f"update profiles set role = 'teacher' where id = '{A2}';")
+        self.assertEqual(admins(), 1)
+        self.no(T1, f"update profiles set role = 'teacher' where id = '{T1}';")                                  # and that one is now the last
+        self.run_sql(f"update profiles set role = 'teacher' where id = '{T1}'; update profiles set role = 'admin' where id = '{ADMIN}';")   # the SQL editor can always repair it
+        self.assertEqual(admins(), 1)
+        # the counts view: right numbers for the administration, nothing for a stranger or a family
+        self.assertEqual(self.run_sql("select students from class_student_counts where class_id = 'c1';"), self.run_sql("select count(*) from students where class_id = 'c1' and archived_at is null;"))
+        self.no("anon", "select count(*) from class_student_counts;")                                            # a stranger is turned away outright
+        self.no(ADMIN, "update class_student_counts set students = 0;")                                          # and nobody writes through it
+        self.assertEqual(self.count(P1, "class_student_counts") <= self.count(ADMIN, "class_student_counts"), True)
+
 
 if __name__ == "__main__":
     unittest.main()

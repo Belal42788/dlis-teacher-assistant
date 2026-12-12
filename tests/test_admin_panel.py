@@ -18,6 +18,8 @@ class Srv:
             "audit_log": [{"id": 2, "action": "update"}, {"id": 1, "action": "insert"}],
         }
         self.calls, self.queries = [], []
+        self.t["class_student_counts"] = [{"class_id": "g4-a", "students": 21}]
+        self.dup = False
 
     def select(self, table, query="select=*"):
         self.queries.append((table, query))
@@ -38,7 +40,10 @@ class Srv:
             uid = query.split("=eq.")[1]
             old = next(p["role"] for p in self.t["profiles"] if p["id"] == uid)
             self.t["user_roles"] = [r for r in self.t["user_roles"] if (r["user_id"], r["role"]) != (uid, old)] + [{"user_id": uid, "role": row["role"]}]
-    def insert(self, table, row): self.calls.append(("insert", table, row)); return [row]
+    def insert(self, table, row):
+        if self.dup:
+            raise AppError("cloud_error", 'The server said no (409). duplicate key value violates unique constraint "subjects_name_key"', status=502, http=409, server_code="23505")
+        self.calls.append(("insert", table, row)); return [row]
     def delete(self, table, query): self.calls.append(("delete", table, query))
 
 
@@ -99,7 +104,8 @@ class TestAdminPanel(helpers.AiCase):
     def test_classes_are_named_and_archived_never_deleted(self):
         self.login("admin")
         got = self.svc.admin_classes()["classes"][0]
-        self.assertEqual((got["id"], got["students"], got["archived"]), ("g4-a", 2, False))
+        self.assertEqual((got["id"], got["students"], got["archived"]), ("g4-a", 21, False))               # counted by the server, not by reading every student
+        self.assertEqual([q[0] for q in self.srv.queries], ["classes", "class_student_counts"])
         self.svc.admin_class_save({"id": "g4-a", "name": "  رابعة   أ ", "name_en": "Grade 4 A", "archived": True})
         c = self.srv.calls[0]
         self.assertEqual((c[0], c[1], c[2]), ("update", "classes", "id=eq.g4-a"))
@@ -144,3 +150,36 @@ class TestAdminPanel(helpers.AiCase):
         with self.assertRaises(AppError) as e:
             self.svc.admin_audit()
         self.assertEqual(e.exception.code, "cloud_error")
+
+    def test_the_log_limit_is_a_number_or_the_default(self):
+        self.login("admin")
+        for raw, expect in (("abc", "limit=100"), ("", "limit=100"), ("-5", "limit=100"), ("0", "limit=1"), ("7", "limit=7")):
+            self.svc.admin_audit({"limit": raw})
+            self.assertIn(expect, self.srv.queries[-1][1], raw)
+
+    def test_an_administrator_cannot_take_their_own_administration_away(self):
+        self.login("admin", uid="a1")
+        with self.assertRaises(AppError) as e:
+            self.svc.admin_person_save({"id": "a1", "role": "teacher"})
+        self.assertEqual((e.exception.code, e.exception.status), ("admin_self_demote", 409))
+        self.assertEqual(self.srv.calls, [])
+        self.svc.admin_person_save({"id": "a1", "name": "Mona A.", "roles": ["teacher"]})              # anything else about themselves is fine
+        self.assertEqual(self.srv.calls[0][3], {"full_name": "Mona A."})
+        self.login("admin", uid="a1"); self.srv.t["profiles"].append({"id": "a2", "full_name": "Second", "email": "s@x", "role": "admin"})
+        self.svc.admin_person_save({"id": "a2", "role": "teacher"})                                    # another administrator can step down (the server keeps one)
+        self.assertEqual(self.srv.calls[0][3], {"role": "teacher"})
+
+    def test_two_people_adding_the_same_subject_get_the_friendly_answer(self):
+        self.login("admin"); self.srv.dup = True
+        with self.assertRaises(AppError) as e:
+            self.svc.admin_subject_save({"name": "History"})
+        self.assertEqual((e.exception.code, e.exception.status), ("duplicate", 409))
+
+    def test_an_older_server_without_the_counts_view_still_counts(self):
+        class NoView(Srv):
+            def select(self, table, query="select=*"):
+                if table == "class_student_counts":
+                    raise AppError("cloud_error", "Could not find the table", status=502, http=404, server_code="PGRST205")
+                return super().select(table, query)
+        self.login("admin", NoView())
+        self.assertEqual(self.svc.admin_classes()["classes"][0]["students"], 2)

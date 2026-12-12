@@ -40,7 +40,8 @@ export async function renderAdmin(root) {
   }
   function personRow(p) {
     const name = field(p.name, { "aria-label": t("ap_name") });
-    const main = h("select", { "aria-label": t("ap_main_role") }, ROLES.filter((r) => !(c.it && r === "admin" && p.role !== "admin")).map((r) => h("option", { value: r, selected: r === p.role ? true : null }, roleName(r))));
+    const me = p.id === c.uid;                                                  // nobody takes their own administration away; the server keeps at least one administrator too
+    const main = h("select", { "aria-label": t("ap_main_role"), disabled: me && p.role === "admin" ? true : null }, ROLES.filter((r) => !(c.it && r === "admin" && p.role !== "admin")).map((r) => h("option", { value: r, selected: r === p.role ? true : null }, roleName(r))));
     const boxes = ROLES.map((r) => ({ r, box: h("input", { type: "checkbox", checked: p.roles.includes(r) && r !== p.role ? true : null, "aria-label": roleName(r) }) }));
     const also = h("div", { class: "row small" }, boxes.filter((x) => !(c.it && x.r === "admin")).map((x) => h("label", {}, x.box, " ", roleName(x.r))));
     const sync = () => boxes.forEach((x) => { x.box.disabled = x.r === main.value; if (x.r === main.value) x.box.checked = false; });

@@ -42,7 +42,7 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 153 |
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 164 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 282 |
 | `BellMixin` | `app/server/bell_service.py` | 102 |

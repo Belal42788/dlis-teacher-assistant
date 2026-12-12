@@ -73,6 +73,8 @@ class AdminPanelMixin:
         role = str(b.get("role") or now["role"])
         if role not in ALL_ROLES:
             raise AppError("bad_request", "Unknown role.", status=400)
+        if uid == self._cloud_cfg().get("uid") and now["role"] == "admin" and role != "admin":      # nobody takes their own administration away (the server also keeps one administrator)
+            raise AppError("admin_self_demote", "You cannot take the administration role away from yourself. Ask another administrator.", status=409)
         extra = {r for r in (b.get("roles") or []) if r in ALL_ROLES} - {role} if "roles" in b else None
         patch = {}
         if role != now["role"]:
@@ -93,9 +95,12 @@ class AdminPanelMixin:
     def admin_classes(self) -> dict:
         c = self._ap()
         rows = self._ap_select(c, "classes", "select=id,name,name_en,grade_id,archived_at&order=id&limit=500")
-        counts: dict = {}
-        for s in self._ap_select(c, "students", "select=class_id&archived_at=is.null&limit=20000"):
-            counts[s["class_id"]] = counts.get(s["class_id"], 0) + 1
+        try:                                                       # counted by the server; a server older than this view counts the rows itself
+            counts = {r["class_id"]: r["students"] for r in c.select("class_student_counts", "select=class_id,students&limit=1000")}
+        except AppError:
+            counts = {}
+            for s in self._ap_select(c, "students", "select=class_id&archived_at=is.null&limit=20000"):
+                counts[s["class_id"]] = counts.get(s["class_id"], 0) + 1
         return {"classes": [{**r, "archived": bool(r.get("archived_at")), "students": counts.get(r["id"], 0)} for r in rows]}
 
     def admin_class_save(self, b: dict) -> dict:
@@ -137,7 +142,12 @@ class AdminPanelMixin:
                 raise AppError("bad_request", "Write the subject's name.", status=400)
             if any(r["name"].casefold() == name.casefold() for r in self._ap_select(c, "subjects", "select=name&limit=1000")):
                 raise AppError("duplicate", "This subject is already there.", status=409)
-            c.insert("subjects", {"name": name, **patch})
+            try:
+                c.insert("subjects", {"name": name, **patch})
+            except AppError as e:                                   # two people adding it at once: the server's own unique index says no
+                if (e.details or {}).get("server_code") == "23505" or "duplicate key" in e.message.lower():
+                    raise AppError("duplicate", "This subject is already there.", status=409) from e
+                raise
             return {"id": "", "changed": ["name"]}
         if patch:
             c.update("subjects", f"id=eq.{_q(sid, safe='')}", patch)
@@ -147,7 +157,8 @@ class AdminPanelMixin:
     def admin_audit(self, q: dict | None = None) -> dict:
         c = self._ap()
         target = str((q or {}).get("target") or "")
-        n = max(1, min(int((q or {}).get("limit") or 100), 500))
+        raw = str((q or {}).get("limit") or "")
+        n = max(1, min(int(raw), 500)) if raw.isdigit() else 100
         flt = f"&target=eq.{_q(target, safe='')}" if target else ""
         rows = self._ap_select(c, "audit_log", f"select=id,at,actor_name,actor_role,action,target,key,detail&order=id.desc&limit={n}{flt}")
         return {"rows": rows}
