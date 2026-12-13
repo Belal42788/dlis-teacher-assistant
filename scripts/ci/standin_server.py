@@ -173,16 +173,26 @@ def _order(query: dict) -> str:
 # ---------------------------------------------------------------- the database
 
 class Pool:
-    """A few connections shared by the request threads."""
+    """A fixed number of connections shared by the request threads.
 
-    def __init__(self, dsn: str, size: int = 32):
+    The number is the limit on purpose: PostgreSQL's own default of 100 clients is easy to walk into during a burst, and when it
+    is reached every request fails with "too many clients" - a limit of the harness, not of the program being tested. Above this
+    number requests wait their turn instead, which shows up as latency, which is the truth we want to measure."""
+
+    def __init__(self, dsn: str, size: int = 20):
         self.dsn, self.size, self.free, self.lock = dsn, size, [], threading.Lock()
+        self.slots = threading.BoundedSemaphore(size)
 
     def get(self):
+        self.slots.acquire()
         with self.lock:
             if self.free:
                 return self.free.pop()
-        return psycopg.connect(self.dsn, autocommit=False)
+        try:
+            return psycopg.connect(self.dsn, autocommit=False)
+        except Exception:
+            self.slots.release()
+            raise
 
     def put(self, conn) -> None:
         try:
@@ -193,12 +203,15 @@ class Pool:
                 conn.close()
             except Exception:
                 pass
+            self.slots.release()
             return
         with self.lock:
             if len(self.free) < self.size:
                 self.free.append(conn)
+                self.slots.release()
                 return
         conn.close()
+        self.slots.release()
 
 
 POOL = Pool(DSN)
@@ -218,6 +231,7 @@ def _stat(route: str, status: int, ms: float, error: str = "", db_ms: float = 0.
                 STATS["errors"].append({"route": route, "status": status, "error": error[:300]})
         STATS["latency"].append(round(ms, 1))
         STATS.setdefault("db", []).append(round(db_ms, 1))
+        STATS.setdefault("db_by_route", {}).setdefault(route, []).append(round(db_ms, 1))
         if len(STATS["latency"]) > 200000:
             del STATS["latency"][:100000]
         STATS["slowest"].append((round(ms, 1), route))
@@ -331,6 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                    "max_ms": max(lat) if lat else 0, "errors": list(STATS["errors"]),
                    "db_p50_ms": _percent(db, 0.5), "db_p95_ms": _percent(db, 0.95), "db_p99_ms": _percent(db, 0.99),
                    "db_max_ms": max(db) if db else 0,
+                   "db_by_route_p95": {k: _percent(v, 0.95) for k, v in sorted(STATS.get("db_by_route", {}).items()) if len(v) >= 5},
                    "slowest": [{"ms": m, "route": r} for m, r in STATS["slowest"][-10:]]}
         return out
 
@@ -422,17 +437,31 @@ class Handler(BaseHTTPRequestHandler):
         return {"access_token": access, "token_type": "bearer", "expires_in": ACCESS_SECONDS, "expires_at": int(until.timestamp()),
                 "refresh_token": refresh, "user": {"id": uid, "email": email, "role": "authenticated", "aud": "authenticated"}}
 
+    _WHO: dict = {}
+    _WHO_LOCK = threading.Lock()
+
     def _whoami(self) -> tuple:
         auth = self.headers.get("Authorization") or ""
         token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
         if not token:
             return "", ""
+        now = time.time()
+        with Handler._WHO_LOCK:
+            got = Handler._WHO.get(token)
+            if got and got[2] > now:
+                return got[0], got[1]
         conn = POOL.get()
         try:
             with conn.transaction():
                 row = conn.execute("select s.uid, u.email from ci.sessions s join ci.users u on u.id = s.uid "
                                    "where s.token = %s and s.kind = 'access' and (s.expires_at is null or s.expires_at > now())", (token,)).fetchone()
-            return (str(row[0]), row[1]) if row else ("", "")
+            if row:
+                with Handler._WHO_LOCK:
+                    if len(Handler._WHO) > 5000:
+                        Handler._WHO.clear()
+                    Handler._WHO[token] = (str(row[0]), row[1], now + 60)
+                return str(row[0]), row[1]
+            return "", ""
         finally:
             POOL.put(conn)
 
