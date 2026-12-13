@@ -55,7 +55,8 @@ html.lp_lock{overflow:hidden}
 @media (max-width:980px){
   .lp_hd .lp_wrap{height:82px;gap:.45rem}.lp_acts{gap:.45rem}
   .lp_logo{height:44px}
-  .lp_menubtn{display:inline-flex}
+  .lp_menubtn{display:none}
+  .lp_brand{order:0}.lp_acts{order:1}
   .lp_nav{position:absolute;top:100%;inset-inline:0;display:none;flex-direction:column;align-items:stretch;gap:0;padding:.3rem 1.1rem 1rem;background:#fff;border-bottom:1px solid var(--lp-rule);box-shadow:0 18px 30px rgba(28,31,77,.12)}
   .lp_nav[data-open]{display:flex}
   .lp_nav a{padding:.75rem .2rem;border-bottom:1px solid var(--lp-rule);font-size:1rem}
@@ -67,32 +68,31 @@ html.lp_lock{overflow:hidden}
 .lp_root .lp_hero{position:relative;overflow:hidden;padding:3.2rem 0 3.6rem}
 .lp_hero:before{content:"";position:absolute;inset-inline-start:-160px;top:-120px;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(90,174,210,.28),rgba(90,174,210,0) 68%)}
 .lp_hero:after{content:"";position:absolute;inset-inline-end:-120px;bottom:-200px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(162,198,90,.22),rgba(162,198,90,0) 70%)}
-.lp_herogrid{position:relative;z-index:1;display:grid;grid-template-columns:1.02fr .98fr;gap:3.4rem;align-items:center}
-.lp_eyebrow{display:inline-flex;align-items:center;gap:.6rem;font-weight:700;color:var(--lp-teal);background:var(--lp-wash);padding:.4rem .9rem;border-radius:999px;font-size:.9rem}
-.lp_eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--lp-pencil);display:block;flex:none;animation:lp_pulse 2.4s infinite}
-@keyframes lp_pulse{0%{box-shadow:0 0 0 0 rgba(160,200,56,.55)}100%{box-shadow:0 0 0 12px rgba(160,200,56,0)}}
-.lp_hero h1{font-size:clamp(2rem,3.4vw,3.15rem);line-height:1.22;font-weight:800;margin:1.1rem 0 .9rem;letter-spacing:-.01em;isolation:isolate}
+.lp_herogrid{position:relative;z-index:1;display:grid;grid-template-columns:1.02fr .98fr;grid-template-areas:"text shot" "rest shot";gap:0 3.4rem;align-items:center}
+.lp_herotext{grid-area:text}
+.lp_herorest{grid-area:rest}
+.lp_shotcol{grid-area:shot;align-self:center}
+.lp_hero h1{font-size:clamp(1.9rem,2.65vw,2.6rem);line-height:1.22;font-weight:800;margin:1.1rem 0 .9rem;letter-spacing:-.01em;isolation:isolate}
 .lp_h1a{display:block}
-.lp_hero h1 em{display:block;width:fit-content;max-width:100%;font-style:normal;color:var(--lp-teal);position:relative}
-.lp_hero h1 em:after{content:"";position:absolute;inset-inline:0;bottom:.06em;height:.34em;background:linear-gradient(90deg,rgba(162,198,90,.55),rgba(162,198,90,.15));z-index:-1;border-radius:4px;transform-origin:right;animation:lp_swipe .9s .5s cubic-bezier(.2,.8,.2,1) both}
-[dir="ltr"] .lp_hero h1 em:after{transform-origin:left}
-@keyframes lp_swipe{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.lp_hero h1 em{display:block;width:fit-content;max-width:100%;font-style:normal;color:var(--lp-teal);position:relative;font-size:.84em;line-height:1.28}
 .lp_root .lp_lead{font-size:1.1rem;color:var(--lp-ink2);max-width:34rem;margin-bottom:1.5rem}
 .lp_heroacts{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}
 .lp_mini{display:flex;gap:1.6rem;margin-top:2rem;padding-top:1.2rem;border-top:1px solid var(--lp-rule)}
 .lp_mini b{display:block;font-size:1.5rem;color:var(--lp-indigo);line-height:1.1}
 .lp_mini span{font-size:.9rem;color:var(--lp-muted)}
-.lp_shot{position:relative;margin:0;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(28,31,77,.18);transform:rotate(-1.2deg);background:linear-gradient(160deg,#f4f9ec 0%,#ffffff 46%,#eef7fb 100%)}
+.lp_shot{position:relative;margin:0;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(28,31,77,.18);background:linear-gradient(160deg,#f4f9ec 0%,#ffffff 46%,#eef7fb 100%)}
 .lp_shot img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 
 /* sections */
 .lp_root section{padding:4.2rem 0;position:relative;scroll-margin-top:96px}
 .lp_root .lp_hero{scroll-margin-top:96px}
-.lp_kick{display:block;color:var(--lp-teal);font-weight:700;margin-bottom:.4rem;padding-bottom:.45rem;position:relative}
+.lp_kick{display:block;color:var(--lp-teal);font-weight:700;margin-bottom:.4rem;padding-bottom:.78rem;position:relative}
 .lp_kick:after{content:"";position:absolute;inset-inline-start:0;bottom:0;width:40px;height:4px;border-radius:2px;background:var(--lp-pencil)}
 .lp_root h2{font-size:clamp(1.6rem,2.3vw,2.15rem);font-weight:800;line-height:1.3}
 .lp_twocol{display:grid;grid-template-columns:1fr 1fr;gap:3.4rem;align-items:start}
-.lp_about p{color:var(--lp-ink2);font-size:1.06rem;margin-top:.9rem}
+.lp_aboutgrid{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem 3.4rem;align-items:start}
+.lp_aboutgrid>div:last-child{padding-top:1.9rem}
+.lp_about p{color:var(--lp-ink2);font-size:1.06rem;margin:0}
 .lp_vis{display:grid;gap:.9rem}
 .lp_vis>div{display:flex;gap:.9rem;align-items:center;background:#fff;border:1px solid var(--lp-rule);border-radius:14px;padding:.9rem 1rem;transition:border-color .25s}
 .lp_vis>div:hover{border-color:var(--lp-blue)}
@@ -115,7 +115,7 @@ html.lp_lock{overflow:hidden}
 .lp_subj .lp_i{color:var(--lp-teal);width:1.35em;height:1.35em}
 .lp_staff{background:linear-gradient(120deg,#eaf5fb,#f4faf0)}
 .lp_root .lp_howp{color:var(--lp-ink2);max-width:44rem;margin-top:.6rem}
-.lp_cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-top:1.8rem}
+.lp_cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-top:1.8rem}
 .lp_card3{background:#fff;border-radius:16px;padding:1.2rem;border:1px solid var(--lp-rule);display:flex;gap:.9rem}
 .lp_card3 .lp_ico{color:var(--lp-green)}
 .lp_nw{display:flex;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--lp-rule)}
@@ -145,9 +145,14 @@ html.lp_lock{overflow:hidden}
 .lp_lb:hover{background:var(--lp-wash)}
 .lp_lb svg{width:1.1em;height:1.1em;color:var(--lp-teal)}
 
+/* the four support rooms, last section before the footer */
+.lp_fac .lp_vis{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.6rem}
+@media (max-width:900px){.lp_fac .lp_vis{grid-template-columns:1fr}}
+
 /* footer */
-.lp_ft{background:linear-gradient(120deg,#2a2350,#22707e);color:#fff;padding:2.8rem 0}
-.lp_ftgrid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:2.4rem}
+.lp_ft{background:linear-gradient(120deg,#2a2350,#22707e);color:#fff;padding:2.4rem 0}
+.lp_ftgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:2.4rem}
+.lp_ftmain{display:grid;grid-template-columns:auto 1fr;gap:2.4rem;align-items:start}
 .lp_ft h3{font-size:1rem;margin-bottom:.6rem;color:#e3f3a3}
 .lp_ft p,.lp_ft li{color:rgba(255,255,255,.88);font-size:.95rem}
 .lp_ft ul{list-style:none;padding:0;margin:0}
@@ -184,8 +189,13 @@ html.lp_lock{overflow:hidden}
 @media print{.lp_rv{opacity:1!important;transform:none!important}}
 
 @media (max-width:980px){
-  .lp_herogrid,.lp_twocol,.lp_contactgrid{grid-template-columns:1fr;gap:2rem}
-  .lp_sg{grid-template-columns:1fr 1fr}.lp_subj{grid-template-columns:1fr 1fr}.lp_cards{grid-template-columns:1fr}.lp_ftgrid{grid-template-columns:1fr}
+  .lp_twocol,.lp_contactgrid{grid-template-columns:1fr;gap:2rem}
+  .lp_aboutgrid{grid-template-columns:1fr;gap:.4rem}
+  .lp_aboutgrid>div:last-child{padding-top:0}
+  .lp_about p{margin-top:.6rem}
+  .lp_herogrid{grid-template-columns:1fr 1fr;gap:1rem 2rem}
+  .lp_sg{grid-template-columns:1fr 1fr}.lp_subj{grid-template-columns:1fr 1fr}.lp_cards{grid-template-columns:1fr}
+  .lp_ftgrid,.lp_ftmain{grid-template-columns:1fr;gap:1.6rem}
   .lp_root section,.lp_root .lp_hero{scroll-margin-top:82px}
 }
 @media (max-width:640px){
@@ -193,6 +203,19 @@ html.lp_lock{overflow:hidden}
   .lp_sg,.lp_subj{grid-template-columns:1fr}
   .lp_root .lp_hero{padding:2rem 0 2.4rem}.lp_hero h1{font-size:1.85rem}
   .lp_mini{gap:1rem}
+  .lp_herogrid{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);grid-template-areas:"text shot" "lead shot" "rest rest";gap:.45rem .75rem;align-items:start}
+  .lp_herorest{display:contents}
+  .lp_herotext{align-self:start}
+  .lp_lead{grid-area:lead}
+  .lp_mini{grid-area:rest}
+  .lp_shotcol{display:block;grid-area:shot;align-self:start}
+  .lp_root .lp_lead{font-size:1rem;margin-bottom:0}
+  .lp_hero h1{font-size:1.34rem;margin-top:.2rem}
+  .lp_heroacts{grid-area:acts;margin-top:1rem;flex-direction:column;align-items:stretch}
+  .lp_heroacts .lp_btn{justify-content:center}
+  .lp_herocontact{grid-area:contact}
+  .lp_mini{grid-area:rest}
+  .lp_ph .lp_phhero{display:list-item}
 }
 @media (max-width:520px){
   .lp_hd .lp_wrap{gap:.4rem}
@@ -208,14 +231,76 @@ html.lp_lock{overflow:hidden}
   .lp_pill{padding:0 .45rem;font-size:.78rem}
 }
 
-/* the school in pictures (js/landing.js, portal/assets/campus/): the front of the building on its own line, the inside in a grid under it */
+/* the school in pictures (js/landing.js, portal/assets/campus/): the front of the building on its own line, the inside in one strip that
+   moves sideways by itself, pictures only, no captions. The list is drawn twice, so shifting by half the row loops without a seam. */
 .lp_photos{background:#fff;border-block:1px solid var(--lp-rule)}
 .lp_photosp{color:var(--lp-ink2);max-width:44rem;margin-top:.6rem}
-.lp_ph{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;margin-top:2rem}
-.lp_ph figure{position:relative;margin:0;border-radius:16px;overflow:hidden;background:#f3f7fa;border:1px solid var(--lp-rule);box-shadow:0 2px 8px rgba(28,31,77,.06)}
-.lp_ph img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:transform .6s}
-.lp_ph figure:hover img{transform:scale(1.05)}
-.lp_ph figcaption{padding:.6rem .85rem .65rem;font-size:.85rem;color:var(--lp-muted);background:#fff;border-top:1px solid var(--lp-rule)}
-@media (max-width:980px){.lp_ph{grid-template-columns:1fr 1fr;gap:.8rem}}
-@media (max-width:640px){.lp_ph figcaption{font-size:.78rem;padding:.45rem .6rem}}
-@media (max-width:480px){.lp_ph{grid-template-columns:1fr}}
+.lp_ph{margin-top:2rem;overflow:hidden;direction:ltr}
+.lp_phrow{display:flex;width:max-content;animation:lp_marq 72s linear infinite;will-change:transform}
+.lp_ph:hover .lp_phrow,.lp_ph:focus-within .lp_phrow{animation-play-state:paused}
+.lp_phhero{display:none}
+.lp_ph figure{position:relative;margin:0 1.1rem 0 0;flex:0 0 clamp(210px,24vw,320px);border-radius:16px;overflow:hidden;background:#f3f7fa;border:1px solid var(--lp-rule);box-shadow:0 2px 8px rgba(28,31,77,.06)}
+.lp_ph img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+@keyframes lp_marq{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+@media (max-width:640px){.lp_ph figure{flex:0 0 62vw;margin-inline-end:.7rem}}
+@media (prefers-reduced-motion:reduce){.lp_ph{overflow-x:auto}.lp_phrow{animation:none;width:auto}.lp_phrow>[aria-hidden="true"]{display:none}}
+
+/* ---- the ways in: the phone, WhatsApp and the mail, right under the two hero buttons ---- */
+.lp_herocontact{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;align-items:center;margin-top:1.1rem;font-size:.95rem}
+.lp_herocontact a{display:inline-flex;align-items:center;gap:.45rem;color:var(--lp-teal);font-weight:700;text-decoration:none}
+.lp_herocontact a:hover{text-decoration:underline}
+.lp_herocontact .lp_i{width:1.05em;height:1.05em;flex:none}
+
+/* ---- the three facts under the hero words: sentences a parent can compare, not numerals ---- */
+.lp_mini{align-items:flex-start;flex-wrap:wrap;gap:1rem 1.6rem}
+.lp_mini b{font-size:1.1rem;line-height:1.35;max-width:15rem}
+.lp_mini span{display:block;margin-top:.1rem}
+
+/* ---- the two teams: who teaches, and who supports ---- */
+.lp_grps{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem 2.6rem;margin-top:1.8rem}
+.lp_grp h3{font-size:1.05rem;color:var(--lp-teal);margin-bottom:.3rem}
+.lp_grp ul{list-style:none;margin:0;padding:0}
+.lp_grp li{display:flex;align-items:center;gap:.8rem;padding:.8rem .2rem;border-bottom:1px solid var(--lp-rule)}
+.lp_grp .lp_i{color:var(--lp-teal);width:1.35em;height:1.35em;flex:none}
+.lp_grpnote{margin-top:1.3rem;color:var(--lp-ink2);font-size:1rem;max-width:44rem}
+@media (max-width:900px){.lp_grps{grid-template-columns:1fr;gap:1.4rem}}
+
+/* ---- what we believe: its own short band ---- */
+.lp_vision .lp_qcard{max-width:52rem}
+
+/* ---- one line under a section heading, the way the reviewed copy reads ---- */
+.lp_intro{color:var(--lp-ink2);font-size:1.02rem;margin-top:.7rem;max-width:46rem}
+.lp_fac .lp_intro,.lp_contact .lp_intro{margin-bottom:1.4rem}
+
+/* the hero frames, the photo strip and the map: added with the reviewed landing design */
+/* ============ preview additions (this file only) ============ */
+
+/* the hero: three scenes in one frame, cross-faded, the box keeps the picture's own ratio so nothing crops or distorts */
+.lp_shot.lp_shotrot{background:#fff}
+.lp_frames{position:relative;display:block;width:100%;aspect-ratio:900/562;overflow:hidden;border-radius:inherit}
+.lp_frame{position:absolute;inset:0;display:block;margin:0;opacity:0;transition:opacity 1s ease-in-out;will-change:opacity}
+.lp_frame.is-on{opacity:1}
+.lp_shot .lp_frame img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:auto}
+@media (max-width:780px){.lp_frames{aspect-ratio:900/1124}}
+
+/* the strip: the row is moved by the scroller, not by a transform on one 8,000-10,000px wide layer. Moving the whole
+   row with a GPU transform puts all 32 photos in a single layer, and a phone compositor paints the far end of a layer
+   that size late or blank, which is the photo that dropped out near the wrap. Scrolling paints only what is on screen,
+   and the loop is exact because it wraps at the row's own half width, measured from the DOM. */
+.lp_ph{overflow:hidden;overscroll-behavior:contain}
+.lp_phrow{animation:none;will-change:auto}
+
+/* the map: a tidy card behind the frame, so the block still reads if the map cannot load */
+.lp_map{background:#eef5fa}
+.lp_mapfb{position:absolute;inset:44px 0 0;display:grid;place-content:center;justify-items:center;gap:.5rem;
+  color:#22707e;font-weight:700;font-size:.95rem;text-align:center;padding:1rem;background:#eef5fa}
+.lp_mapfb svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lp_gmap{position:relative;z-index:1;background:transparent}   /* a blank frame lets the card behind it show, instead of a white hole */
+
+/* the three facts on a phone: one per row, label over its line, right-aligned, nothing squeezed (reviewed fix) */
+@media (max-width:640px){
+  .lp_mini{display:grid;grid-template-columns:1fr;gap:.85rem;margin-top:1.15rem;padding-top:.95rem}
+  .lp_mini>div{display:block;text-align:right}
+  .lp_mini b{display:block;font-size:1.08rem;line-height:1.25;max-width:none;margin:0}
+  .lp_mini span{display:block;margin-top:.12rem;font-size:.92rem;line-height:1.4}
+}
