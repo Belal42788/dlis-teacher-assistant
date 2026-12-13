@@ -308,4 +308,4 @@ html.lp_lock{overflow:hidden}
 /* the news block, back in the design after the pictures and before contact */
 .lp_news .lp_newslist{max-width:56rem;margin-top:1.2rem}
 .lp_news .lp_nw:last-child{border-bottom:0}
-@media(min-width:900px){.lp_news .lp_newslist{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(19rem,1fr));gap:0 2rem;align-items:start}.lp_news .lp_nw{border-bottom:1px solid var(--lp-rule)}}
+@media(min-width:900px){.lp_news .lp_newslist{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(19rem,1fr));gap:0 2.2rem;margin-top:1.6rem;align-items:start}.lp_news .lp_nw{border-bottom:1px solid var(--lp-rule)}.lp_news .lp_nw>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.1rem}.lp_news .lp_nw b{grid-column:1;grid-row:1}.lp_news .lp_nw .lp_nwbody{grid-column:1;grid-row:2}.lp_news .lp_nw .lp_nwimg{grid-column:2;grid-row:1/span 2;width:132px;height:88px;max-height:none;object-fit:cover;border-radius:10px;margin:0;align-self:start}}
