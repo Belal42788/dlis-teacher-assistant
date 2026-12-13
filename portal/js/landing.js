@@ -32,25 +32,31 @@ export function landing({ switchLang, openFamily }) {
   const mainEl = root.querySelector("#lp_main");
 
   // ---------------------------------------------------------------- the menu
-  const setMenu = (open) => {
+  const setMenu = (open, refocus = true) => {
     if (!nav || !menuBtn) return;
-    if (open) nav.setAttribute("data-open", "true"); else nav.removeAttribute("data-open");
+    if (open) { nav.setAttribute("data-open", "true"); const f = nav.querySelector("a"); if (f) f.focus({ preventScroll: true }); }
+    else nav.removeAttribute("data-open");
     menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open && refocus && nav.contains(document.activeElement)) menuBtn.focus({ preventScroll: true });
   };
   if (menuBtn) menuBtn.addEventListener("click", () => setMenu(!nav.hasAttribute("data-open")), on);
-  if (header) document.addEventListener("click", (ev) => { if (nav && nav.hasAttribute("data-open") && !header.contains(ev.target)) setMenu(false); }, on);
+  if (header) document.addEventListener("click", (ev) => { if (nav && nav.hasAttribute("data-open") && !header.contains(ev.target)) setMenu(false, false); }, on);
   window.addEventListener("resize", () => { if (window.innerWidth > 980) setMenu(false); }, on);
 
   // ------------------------------------------------------- the sign-in chooser
   const focusables = () => [...dlg.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((e) => !e.disabled);
+  // the parts of the page that stop answering while the chooser is open
+  const behind = [header, mainEl, root.querySelector(".lp_ft")].filter(Boolean);
   const openChooser = () => {
     if (!dlg) return;
     dlg.hidden = false; html.classList.add("lp_lock");
+    behind.forEach((e) => { e.inert = true; });
     const first = dlg.querySelector(".lp_opt"); if (first) first.focus({ preventScroll: true });
   };
   const closeChooser = () => {
     if (!dlg) return;
     dlg.hidden = true; html.classList.remove("lp_lock");
+    behind.forEach((e) => { e.inert = false; });
   };
   root.querySelectorAll('[aria-haspopup="dialog"]').forEach((b) => b.addEventListener("click", openChooser, on));
   if (dlg) {
@@ -83,7 +89,7 @@ export function landing({ switchLang, openFamily }) {
     const a = ev.target.closest("a[data-go]"); if (!a) return;
     ev.preventDefault();
     const to = root.querySelector("#" + a.dataset.go); if (!to) return;
-    setMenu(false);
+    setMenu(false, false);
     to.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
     if (!to.hasAttribute("tabindex")) to.setAttribute("tabindex", "-1");
     to.focus({ preventScroll: true });
