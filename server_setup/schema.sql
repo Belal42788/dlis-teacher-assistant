@@ -803,12 +803,16 @@ end $$;
 revoke all on function audit_event(text, text, text, jsonb) from public, anon, authenticated;
 
 -- one trigger function for every audited table; the arguments are the key columns (joined with /). An update writes only the columns that changed: {column: [before, after]}.
+-- who may silence the per-row lines: only a function that can write this private table (nobody signed in can: no rights, row security on, no policy). A setting anyone could change would not be safe.
+create table if not exists audit_quiet (txid bigint primary key);
+alter table audit_quiet enable row level security;
+revoke all on audit_quiet from public, anon, authenticated;
 create or replace function audit_row() returns trigger language plpgsql security definer set search_path = public as
 $$
 declare r jsonb; o jsonb; c text; k text := ''; d jsonb;
 begin
   if my_role() is distinct from 'admin' then return null; end if;
-  if coalesce(current_setting('dlis.audit_quiet', true), '') = '1' then return null; end if;       -- a bulk step (the end of the year) writes ONE line of its own instead of one per student
+  if exists (select 1 from audit_quiet where txid = txid_current()) then return null; end if;       -- a bulk step (the end of the year) writes ONE line of its own instead of one per student
   r := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
   o := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
   foreach c in array tg_argv loop k := k || case when k = '' then '' else '/' end || coalesce(r ->> c, ''); end loop;
@@ -893,7 +897,7 @@ begin
   if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
   if btrim(coalesce(p_label, '')) = '' then raise exception 'the year needs a name'; end if;
   if exists (select 1 from year_end_runs where label = p_label) then raise exception 'the end of the year % was already done on the server', p_label; end if;
-  perform set_config('dlis.audit_quiet', '1', true);
+  insert into audit_quiet (txid) values (txid_current()) on conflict do nothing;
   for r in select code, class_id, grade_id from students where archived_at is null order by code loop
     if r.code = any(coalesce(p_leaving, '{}')) then
       update students set archived_at = now() where code = r.code; lft := lft + 1; continue;
@@ -918,7 +922,7 @@ begin
   delete from week_plans where true;
   marks := archive_school_year(p_label);
   insert into year_end_runs (label, moved, graduated, left_school, stayed) values (p_label, moved, grads, lft, stuck);
-  perform set_config('dlis.audit_quiet', '', true);
+  delete from audit_quiet where txid = txid_current();
   perform audit_event('year_end', 'school_years', p_label, jsonb_build_object('moved', moved, 'graduated', grads, 'left_school', lft, 'stayed', stuck, 'publications', pubs));
   return jsonb_build_object('moved', moved, 'graduated', grads, 'left_school', lft, 'stayed', stuck,
     'stayed_classes', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from unnest(stuck_classes) x), 'publications', pubs, 'paths', files, 'marks', marks);

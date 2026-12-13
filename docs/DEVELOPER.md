@@ -64,7 +64,7 @@ Feature files (each is a mixin of `Service`):
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
 | `CloudMixin` | `app/server/cloud_service.py` | 909 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
-| `YearEndMixin` | `app/server/yearend_service.py` | 173 |
+| `YearEndMixin` | `app/server/yearend_service.py` | 193 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 418 |
 | `AiMixin` | `app/server/ai_service.py` | 424 |

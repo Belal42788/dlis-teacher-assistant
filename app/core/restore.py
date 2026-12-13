@@ -78,6 +78,38 @@ def check_backup(store: DataStore, backup_id: str):
     return path, [rel for _, rel in members]
 
 
+def _year_end_to_undo(store: DataStore, backup_path) -> dict | None:
+    """The record of the last end of the year, when the backup being put back was made BEFORE it ran (so putting it back means going back to before the year end). Read before anything is written."""
+    try:
+        info = store.read_json(store.root / "yearend.json", {}) or {}
+        ran = datetime.fromisoformat(str(info.get("at") or ""))
+        made = datetime.fromtimestamp(backup_path.stat().st_mtime)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return info if made < ran else None
+
+
+def _undo_year_end(store: DataStore, info: dict, names: set[str]) -> list[str]:
+    """Takes away what the year end itself made: the class folders it created for classes the app did not have (so a student is not left in two classes
+    once that class is added), and its record (so the panel no longer says the year is done). Nothing else is touched."""
+    gone = []
+    for rel in info.get("created") or []:
+        rel = _safe_member(str(rel))
+        if not rel or not rel.startswith("rooms/") or rel in names:        # only class folders; a file the backup itself holds was just put back
+            continue
+        p = store.root / rel
+        if p.is_file():
+            p.unlink()
+            gone.append(rel)
+            try:
+                p.parent.rmdir()                                           # only when nothing else lives there
+            except OSError:
+                pass
+    if "yearend.json" not in names:                                        # (a backup that holds an older record has just put that one back)
+        (store.root / "yearend.json").unlink(missing_ok=True)
+    return gone
+
+
 def restore(store: DataStore, backup_id: str) -> dict:
     """Copies the folder aside, then writes every file of the backup over the current ones.
     Files that were made after the backup are kept (nothing is deleted), so nothing is lost by choosing the wrong date."""
@@ -85,6 +117,7 @@ def restore(store: DataStore, backup_id: str) -> dict:
         raise AppError("data_locked", "This data folder cannot be changed by this version of the app.", status=409, why=store.locked)
     path, names = check_backup(store, backup_id)
     names = set(names)
+    year_end = _year_end_to_undo(store, path)
     with store._lock:
         stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
         safety = store.backup_root() / "before_restore" / f"DLIS_before_restore_{stamp}.zip"
@@ -108,4 +141,5 @@ def restore(store: DataStore, backup_id: str) -> dict:
                 count += 1
         if "data_version.json" not in names:
             (store.root / "data_version.json").unlink(missing_ok=True)   # a backup from before version numbers existed: the next open reads it as version 1
-    return {"restored": count, "safety": safety.name, "from": path.name}
+        undone = _undo_year_end(store, year_end, names) if year_end else None
+    return {"restored": count, "safety": safety.name, "from": path.name, "year_end_undone": undone is not None, "year_end_folders_removed": undone or []}

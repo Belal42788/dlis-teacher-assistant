@@ -2,7 +2,7 @@
 // one grade, and the students who are leaving the school are taken off.
 import { h, icon, toast, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
-import { t } from "../i18n.js";
+import { t, getLang } from "../i18n.js";
 
 export function yearEndPanel({ reloadApp }) {
   const box = h("div", {});
@@ -26,7 +26,8 @@ export function yearEndPanel({ reloadApp }) {
       h("b", {}, t("ye_done", { label: r.label })),
       h("ul", { class: "small" },
         h("li", {}, t("ye_res_moved", { n: r.moved })), r.left ? h("li", {}, t("ye_res_left", { n: r.left })) : null,
-        r.graduated ? h("li", {}, t("ye_res_grad", { n: r.graduated })) : null, r.elsewhere ? h("li", {}, t("ye_res_else", { n: r.elsewhere })) : null),
+        r.graduated ? h("li", {}, t("ye_res_grad", { n: r.graduated })) : null,
+        r.elsewhere && !Object.keys(r.waiting || {}).length ? h("li", {}, t("ye_res_else", { n: r.elsewhere })) : null),         // (when their names are waiting, the line below says it)
       Object.keys(r.waiting || {}).length ? h("p", {}, t("ye_res_wait", { n: Object.values(r.waiting).reduce((a, b) => a + b, 0) })) : null,
       r.empty.length ? h("p", {}, t("ye_res_empty", { list: r.empty.join("، ") })) : null,
       h("p", { class: "small dir-ltr" }, `Archive: ${r.archive}`), h("p", { class: "small dir-ltr" }, `Backup: ${r.backup}`),
@@ -53,7 +54,8 @@ export function yearEndPanel({ reloadApp }) {
           const r = await guarded(() => api.post("/api/yearend/server", { confirm: true }));
           if (r) show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
             h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files })), h("li", {}, t("ye_srv_r_marks", { n: r.marks_archived })),
-              r.stayed ? h("li", {}, t("ye_srv_r_stayed", { n: r.stayed, classes: (r.stayed_classes || []).join(", ") })) : null),
+              r.stayed ? h("li", {}, t("ye_srv_r_stayed", { n: r.stayed, classes: (r.stayed_classes || []).map((c) => (getLang() === "ar" ? c.name_ar : c.name)).join(getLang() === "ar" ? "، " : ", ") })) : null,
+              r.files_failed ? h("li", {}, t("ye_srv_r_files_failed", { n: r.files_failed })) : null),
             h("p", { class: "small dir-ltr" }, `Backup: ${r.backup_path}`))));
         } }, icon("check"), t("ye_srv_start"))));
     }).catch(() => {});

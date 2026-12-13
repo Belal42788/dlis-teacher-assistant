@@ -13,7 +13,7 @@ import shutil
 from datetime import datetime
 
 from ..core.errors import AppError
-from ..core.presets import GRADE_PRESETS
+from ..core.presets import GRADE_PRESET_BY_ID, GRADE_PRESETS
 
 YEAR_FILES = ("grades.json", "lesson_log.json", "behavior.json", "parent_week.json", "seating.json")
 _ORDER = [g["id"] for g in sorted(GRADE_PRESETS, key=lambda g: g.get("order", 0))]
@@ -119,15 +119,33 @@ class YearEndMixin:
 
         for f in YEAR_FILES:
             (store.root / f).unlink(missing_ok=True)
+        created = []                                                               # class folders THIS step made for classes the app does not have: a restore must take them away again
         for rid, studs in new_lists.items():                                       # 3. the new class lists
+            if rid not in by_id:
+                path = store.students_path(rid)
+                if path.exists():                                                  # a folder left from a class that was removed earlier: keep its names, add the waiting ones
+                    old = store.load_students_full(rid); have = {x["name"] for x in old}
+                    studs = old + [x for x in studs if x["name"] not in have]
+                else:
+                    created.append(path.relative_to(store.root).as_posix())
             store.save_students_full(rid, studs)
         if mapping:                                                                # 4. the parents' codes follow the students
             store.write_json(codes_path, new_map)
         empty = [by_id[rid].name for rid, studs in new_lists.items() if rid in by_id and not studs]
         waiting = {rid: len(studs) for rid, studs in new_lists.items() if rid not in by_id and studs}
         store.write_json(self._yearend_path(), {"label": label, "at": datetime.now().isoformat(timespec="seconds"), "archive": str(arch), "backup": str(backup),
-                                                "server": {"moved": moved, "removed": removed, "done": False}})
+                                                "created": created, "server": {"moved": moved, "removed": removed, "done": False}})
         return {**report, "label": label, "archive": str(arch), "backup": str(backup), "empty": empty, "waiting": waiting, "server_changes": len(moved) + len(removed), "server_moved": len(moved), "server_removed": len(removed)}
+
+    @staticmethod
+    def _stayed_class_name(class_id: str) -> dict:
+        """g4-b -> {"id": "g4-b", "name": "Grade 4 B", "name_ar": "الصف الرابع B"} (an id the presets do not know is shown as it is)."""
+        grade, _, letter = str(class_id).rpartition("-")
+        g = GRADE_PRESET_BY_ID.get(grade)
+        if not g:
+            return {"id": class_id, "name": class_id, "name_ar": class_id}
+        L = letter.upper()
+        return {"id": class_id, "name": f"{g['name']} {L}".strip(), "name_ar": f"{g['name_ar']} {L}".strip()}
 
     def yearend_server_run(self, b: dict) -> dict:
         """Administration only, after the local end of the year: the school server follows, for the WHOLE school, in ONE step that happens completely or not at all (run_year_end on the server).
@@ -161,13 +179,15 @@ class YearEndMixin:
         failed = 0
         for p in paths_:                                                               # 3. the old files leave the storage (the records are already gone: a failure here only leaves a stray file)
             try:
-                c.remove_object("files", p)
+                ok = c.remove_object("files", p)                                       # says True/False, it never raises (a test double may raise: counted the same)
             except AppError:
+                ok = False
+            if not ok:
                 failed += 1
         srv["done"] = True
         info["server"] = srv; info["server_at"] = datetime.now().isoformat(timespec="seconds")
         store.write_json(self._yearend_path(), info)
         marks = dict(r.get("marks") or {})
         return {"backup": backup["name"], "backup_path": backup["path"], "moved": int(r.get("moved") or 0), "graduated": int(r.get("graduated") or 0),
-                "removed": int(r.get("left_school") or 0) + int(r.get("graduated") or 0), "stayed": int(r.get("stayed") or 0), "stayed_classes": list(r.get("stayed_classes") or []),
+                "removed": int(r.get("left_school") or 0) + int(r.get("graduated") or 0), "stayed": int(r.get("stayed") or 0), "stayed_classes": [self._stayed_class_name(x) for x in (r.get("stayed_classes") or [])],
                 "publications": int(r.get("publications") or 0), "files": len(paths_) - failed, "files_failed": failed, "marks_archived": sum(int(v or 0) for v in marks.values())}

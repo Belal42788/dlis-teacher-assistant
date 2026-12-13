@@ -792,6 +792,13 @@ class TestServerRules(unittest.TestCase):
         for who in (T1, P1, "anon"):
             self.assertEqual(self.count(who, "year_end_runs") if who != "anon" else 0, 0)
         self.no(ADMIN, "delete from year_end_runs;")
+        # nobody can silence the change log from outside the step: a setting does nothing, and the private table cannot be written
+        mark = log()
+        self.ok(ADMIN, "select set_config('dlis.audit_quiet', '1', false); update classes set name_en = 'forged quiet' where id = 'g4-a';")
+        self.assertEqual(log() - mark, 1)
+        for who in (ADMIN, T1, "anon"):
+            self.no(who, "insert into audit_quiet (txid) values (txid_current());")
+            self.no(who, "select * from audit_quiet;")
 
 
 if __name__ == "__main__":

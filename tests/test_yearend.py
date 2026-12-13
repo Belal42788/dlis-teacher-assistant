@@ -1,5 +1,7 @@
 """End of the year: backup, archive, classes move up one grade, students leaving, the parents' codes follow the students."""
 import json
+import os
+import time
 import unittest
 from pathlib import Path
 
@@ -28,6 +30,7 @@ class FakeCloud:
 
     def remove_object(self, bucket, path):
         self.calls.append(("remove", bucket, path))
+        return True                                                                                                  # like the real helper: True or False, never an exception
 
 
 
@@ -99,6 +102,44 @@ class TestYearEnd(helpers.AiCase):
         self.assertEqual(self.svc.get_students("g6-a")["names"], ["يوسف حسن"])
         self.assertEqual(self.svc.get_students("g5-b")["names"], ["ليلى أحمد"])
 
+    def test_restoring_a_backup_from_before_the_year_end_takes_the_year_end_back_completely(self):
+        from app.core import restore
+        made = self.svc.store.make_backup_zip()                                             # a backup made before the year end (the year end makes its own in the same second: keep this one apart)
+        before = made.with_name("DLIS_backup_2026-01-01_000000.zip"); made.rename(before)
+        rid = f"Exports/{before.name}"
+        os.utime(before, (time.time() - 3600, time.time() - 3600))
+        self.svc.yearend_run({"confirm": True, "leaving": {"g4-a": ["منتقل بعيد"]}})
+        self.assertTrue((self.root / "rooms" / "g5-b" / "students.csv").exists())           # Layla is waiting for a class that does not exist here
+        keep = self.root / "rooms" / "g4-a" / "notes_made_after.txt"; keep.write_text("mine", encoding="utf-8")       # something unrelated, made after
+        out = restore.restore(self.svc.store, rid)
+        self.assertTrue(out["year_end_undone"])
+        self.assertFalse((self.root / "rooms" / "g5-b").exists())                           # the folder the year end made is gone: no second copy of her
+        self.assertFalse((self.root / "rooms" / "g6-a").exists())
+        self.assertFalse((self.root / "yearend.json").exists())                             # the panel no longer says the year is done
+        self.assertTrue(keep.exists())                                                      # nothing unrelated was touched
+        self.assertEqual(self.svc.store.load_students("g4-b"), ["ليلى أحمد"])
+        self.svc.build_structure({"kg1": ["A"], "kg2": ["A"], "g4": ["A", "B"], "g5": ["A", "B"], "g12": ["A"]})      # the class is added later
+        self.assertEqual(self.svc.get_students("g5-b")["names"], [])                        # she is in 4B only
+        self.assertEqual(self.svc.yearend_preview()["last"], {"server": {"pending": False, "done": False, "moved": 0, "removed": 0}})     # no record of a finished year end
+
+    def test_restoring_a_backup_made_after_the_year_end_leaves_the_year_end_alone(self):
+        from app.core import restore
+        self.svc.yearend_run({"confirm": True})
+        made = self.svc.store.make_backup_zip()
+        after = made.with_name("DLIS_backup_2027-01-01_000000.zip"); made.rename(after)
+        rid = f"Exports/{after.name}"
+        os.utime(after, (time.time() + 3600, time.time() + 3600))
+        out = restore.restore(self.svc.store, rid)
+        self.assertFalse(out["year_end_undone"])
+        self.assertTrue((self.root / "yearend.json").exists())
+        self.assertTrue((self.root / "rooms" / "g5-b" / "students.csv").exists())
+
+    def test_a_folder_left_by_a_removed_class_keeps_its_names_and_is_not_taken_away(self):
+        self.svc.store.save_students_full("g5-b", [{"name": "قديمة", "english": ""}])        # names left in a folder by a class that was removed earlier
+        self.svc.yearend_run({"confirm": True})
+        self.assertEqual(self.svc.store.load_students("g5-b"), ["قديمة", "ليلى أحمد"])
+        self.assertNotIn("rooms/g5-b/students.csv", json.loads((self.root / "yearend.json").read_text(encoding="utf-8"))["created"])
+
     def test_english_spelling_travels_with_the_student(self):
         self.svc.yearend_run({"confirm": True})
         self.assertEqual(self.svc.get_students("g5-a")["english"][0], "Sarah Aly")
@@ -128,7 +169,7 @@ class TestYearEnd(helpers.AiCase):
         self.assertTrue(rpc[0][2]["p_label"])
         self.assertEqual([c for c in calls if c[0] in ("update", "delete")], [])                                    # nothing is changed table by table from here any more
         self.assertEqual([c[2] for c in calls if c[0] == "remove"], ["g4-a/x.pdf", "g4-a/y.pdf"])                   # the stored files are removed afterwards (an empty path is skipped)
-        self.assertEqual((r["moved"], r["graduated"], r["removed"], r["stayed"], r["stayed_classes"]), (3, 1, 2, 1, ["g4-b"]))
+        self.assertEqual((r["moved"], r["graduated"], r["removed"], r["stayed"], r["stayed_classes"]), (3, 1, 2, 1, [{"id": "g4-b", "name": "Grade 4 B", "name_ar": "الصف الرابع B"}]))
         self.assertEqual((r["publications"], r["files"], r["files_failed"], r["marks_archived"]), (3, 2, 0, 7))
         self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
         with self.assertRaises(AppError) as c:
@@ -155,12 +196,16 @@ class TestYearEnd(helpers.AiCase):
     def test_a_file_that_cannot_be_removed_does_not_undo_the_year(self):
         self.svc.yearend_run({"confirm": True})
         self._admin()
-        def bad(bucket, path):
-            raise AppError("cloud_error", "no", status=500)
-        self.fake.remove_object = bad
+        self.fake.remove_object = lambda bucket, path: False                                                         # what the real helper does: it answers False, it never raises
         r = self.svc.yearend_server_run({"confirm": True})
         self.assertEqual((r["files"], r["files_failed"]), (0, 2))
         self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
+
+    def test_the_classes_that_stayed_come_back_with_names_not_ids(self):
+        self.svc.yearend_run({"confirm": True})
+        self._admin()
+        r = self.svc.yearend_server_run({"confirm": True})
+        self.assertEqual(r["stayed_classes"], [{"id": "g4-b", "name": "Grade 4 B", "name_ar": "الصف الرابع B"}])
 
     def test_only_the_administration_and_only_after_the_local_step(self):
         self._admin("teacher")
