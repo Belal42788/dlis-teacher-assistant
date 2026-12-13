@@ -1,0 +1,207 @@
+{
+ "run": {
+  "id": "49077017202",
+  "url": "https://github.com/Belal42788/dlis-teacher-assistant/actions/runs/49077017202",
+  "shards": 1,
+  "sessions_planned": 102,
+  "sessions_started": 102,
+  "sessions_signed_in": 102,
+  "sessions_finished_journey": 102,
+  "sync_offset_max_s": 0.1,
+  "poll_requests": 2196,
+  "poll_failed": 0,
+  "server_time": "2026-12-13T06:37:10"
+ },
+ "steps": {
+  "boot": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 12710,
+   "p95_ms": 13592,
+   "errors": []
+  },
+  "bootstrap": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 131,
+   "p95_ms": 181,
+   "errors": []
+  },
+  "sign-in": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 828,
+   "p95_ms": 906,
+   "errors": []
+  },
+  "server-check": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 850,
+   "p95_ms": 872,
+   "errors": []
+  },
+  "classes": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 170,
+   "p95_ms": 182,
+   "errors": []
+  },
+  "server-students": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 433,
+   "p95_ms": 463,
+   "errors": []
+  },
+  "news": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 296,
+   "p95_ms": 465,
+   "errors": []
+  },
+  "sheet": {
+   "sessions": 306,
+   "ok": 306,
+   "p50_ms": 96,
+   "p95_ms": 206,
+   "errors": []
+  },
+  "marks-put": {
+   "sessions": 306,
+   "ok": 306,
+   "p50_ms": 138,
+   "p95_ms": 275,
+   "errors": []
+  },
+  "marks-upload": {
+   "sessions": 306,
+   "ok": 306,
+   "p50_ms": 1163,
+   "p95_ms": 1310,
+   "errors": []
+  },
+  "thread": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 3877,
+   "p95_ms": 4905,
+   "errors": []
+  },
+  "message-send": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 450,
+   "p95_ms": 870,
+   "errors": []
+  },
+  "unread": {
+   "sessions": 102,
+   "ok": 102,
+   "p50_ms": 5,
+   "p95_ms": 12,
+   "errors": []
+  }
+ },
+ "backends": [
+  {
+   "shard": 1,
+   "requests": 15169,
+   "failed": 2,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 102,
+    "/rest/v1/profiles 200": 204,
+    "/rest/v1/teacher_classes 200": 408,
+    "/rest/v1/announcements 200": 204,
+    "/rest/v1/students 200": 2910,
+    "/rest/v1/grades 200": 714,
+    "/rest/v1/publications 200": 102,
+    "/rest/v1/week_plans 200": 102,
+    "/rest/v1/threads 200": 5517,
+    "/rest/v1/messages 200": 2502,
+    "/rest/v1/thread_reads 200": 2400,
+    "/rest/v1/threads 500": 2
+   },
+   "p50_ms": 517.9,
+   "p95_ms": 1004.0,
+   "p99_ms": 1296.1,
+   "max_ms": 2473.9,
+   "errors": [
+    {
+     "route": "/rest/v1/threads",
+     "status": 500,
+     "error": "BrokenPipeError: [Errno 32] Broken pipe"
+    },
+    {
+     "route": "/rest/v1/threads",
+     "status": 500,
+     "error": "BrokenPipeError: [Errno 32] Broken pipe"
+    }
+   ],
+   "db_p50_ms": 54.8,
+   "db_p95_ms": 242.0,
+   "db_p99_ms": 287.1,
+   "db_max_ms": 417.3,
+   "db_by_route_p95": {
+    "/auth/v1/token": 0.0,
+    "/rest/v1/announcements": 54.4,
+    "/rest/v1/grades": 78.7,
+    "/rest/v1/messages": 283.0,
+    "/rest/v1/profiles": 25.1,
+    "/rest/v1/publications": 16.7,
+    "/rest/v1/students": 32.7,
+    "/rest/v1/teacher_classes": 18.4,
+    "/rest/v1/thread_reads": 21.5,
+    "/rest/v1/threads": 251.2,
+    "/rest/v1/week_plans": 15.9
+   },
+   "slowest": [
+    {
+     "ms": 1899.4,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 1901.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1903.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1930.4,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1945.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1963.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1963.7,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1970.6,
+     "route": "/rest/v1/students"
+    },
+    {
+     "ms": 2217.3,
+     "route": "/rest/v1/students"
+    },
+    {
+     "ms": 2473.9,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  }
+ ],
+ "failures": []
+}
