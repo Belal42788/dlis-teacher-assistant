@@ -5,7 +5,15 @@
 // this file mounts it and gives it its behaviour. main.js puts it in #app and calls node.lpDispose() when the page
 // is replaced.
 import { LANDING_HTML } from "./landing-page.js";
-import { state } from "./core.js";
+import { state, raw, CFG, fmtDay } from "./core.js";
+
+// The news the school ticked "show on the website" for, from the public_news view (anonymous, read only).
+// One request per visit; if it fails or nothing is ticked, the written-in items in the page stay.
+let newsRequest = null;
+const publicNews = () => newsRequest || (newsRequest = raw("GET", "/rest/v1/public_news?select=id,title,body,title_en,body_en,image_path,image_path_en,starts_on,created_at&order=starts_on.desc,created_at.desc&limit=3")
+  .then((rows) => (Array.isArray(rows) ? rows : [])).catch(() => { newsRequest = null; return []; }));
+const side = (a, f) => { const ar = a[f] || "", en = a[f + "_en"] || ""; return state.lang === "en" ? en || ar : ar || en; };
+const pictureOf = (a) => (state.lang === "en" ? a.image_path_en || a.image_path : a.image_path || a.image_path_en) || "";
 
 const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -131,6 +139,29 @@ export function landing({ switchLang, openFamily }) {
       Promise.all([...strip.querySelectorAll("img")].map((i) => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => { clearTimeout(stripTimer); go(); });
     }
   }
+
+  // ------------------------------------------------------------- the news block
+  const newsList = root.querySelector("#lp_newslist");
+  if (newsList) publicNews().then((rows) => {
+    const shown = rows.filter((a) => side(a, "title"));
+    if (!shown.length || ac.signal.aborted) return;
+    newsList.replaceChildren(...shown.map((a) => {
+      const item = document.createElement("div"); item.className = "lp_nw lp_rv lp_in";
+      const tag = document.createElement("div"); tag.className = "lp_tag"; tag.textContent = fmtDay(a.starts_on) || "";
+      const body = document.createElement("div");
+      const ttl = document.createElement("b"); ttl.textContent = side(a, "title"); body.appendChild(ttl);
+      const txt = side(a, "body");
+      if (txt) { const sp = document.createElement("span"); sp.className = "lp_nwbody"; sp.textContent = txt; body.appendChild(sp); }
+      const pic = pictureOf(a);
+      if (pic) {
+        const img = document.createElement("img"); img.className = "lp_nwimg"; img.alt = ""; img.loading = "lazy";
+        img.src = `${CFG.url}/storage/v1/object/public/announce/${String(pic).split("/").map(encodeURIComponent).join("/")}`;
+        body.appendChild(img);
+      }
+      item.append(tag, body);
+      return item;
+    }));
+  });
 
   root.lpDispose = () => {
     closeChooser();
