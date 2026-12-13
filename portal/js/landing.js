@@ -5,6 +5,7 @@
 // this file mounts it and gives it its behaviour. main.js puts it in #app and calls node.lpDispose() when the page
 // is replaced.
 import { LANDING_HTML } from "./landing-page.js";
+import { EN } from "./landing-en.js";
 import { state, raw, CFG, fmtDay } from "./core.js";
 
 // The news the school ticked "show on the website" for, from the public_news view (anonymous, read only).
@@ -21,6 +22,24 @@ export function landing({ switchLang, openFamily }) {
   const box = document.createElement("div");
   box.innerHTML = LANDING_HTML;
   const root = box.firstElementChild;                       // .lp_root
+
+  // ---------------------------------------------------------------- English
+  // The page is written in Arabic; landing-en.js holds the same words in English (the ChatGPT translation).
+  // A language switch redraws the page, so this runs on every mount and needs no live toggling.
+  // The news items are not in the map: their English comes from the announcements table.
+  if (state.lang === "en") {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const key = n.nodeValue.trim(), en = EN[key];
+      if (en) n.nodeValue = n.nodeValue.replace(key, () => en);
+    }
+    root.querySelectorAll("[alt], [aria-label], [title]").forEach((e) => ["alt", "aria-label", "title"].forEach((a) => {
+      const v = e.getAttribute(a), en = v && EN[v.trim()];
+      if (en) e.setAttribute(a, en);
+    }));
+    const pill = root.querySelector(".lp_lang span");            // the pill offers the other language, as before
+    if (pill) { pill.textContent = "العربية"; pill.setAttribute("lang", "ar"); }
+  }
   const ac = new AbortController(), on = { signal: ac.signal };
   const html = document.documentElement;
   html.classList.add("lp_page");
@@ -47,8 +66,10 @@ export function landing({ switchLang, openFamily }) {
   const focusables = () => [...dlg.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((e) => !e.disabled);
   // the parts of the page that stop answering while the chooser is open
   const behind = [header, mainEl, root.querySelector(".lp_ft")].filter(Boolean);
-  const openChooser = () => {
+  let opener = null;                                        // the button that opened the chooser, to go back to
+  const openChooser = (ev) => {
     if (!dlg) return;
+    opener = (ev && ev.currentTarget) || document.activeElement;
     dlg.hidden = false; html.classList.add("lp_lock");
     behind.forEach((e) => { e.inert = true; });
     const first = dlg.querySelector(".lp_opt"); if (first) first.focus({ preventScroll: true });
@@ -57,6 +78,8 @@ export function landing({ switchLang, openFamily }) {
     if (!dlg) return;
     dlg.hidden = true; html.classList.remove("lp_lock");
     behind.forEach((e) => { e.inert = false; });
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
   };
   root.querySelectorAll('[aria-haspopup="dialog"]').forEach((b) => b.addEventListener("click", openChooser, on));
   if (dlg) {
@@ -115,8 +138,8 @@ export function landing({ switchLang, openFamily }) {
     fade = setInterval(() => {
       const next = (cur + 1) % frames.length;
       const nf = frames[next], cf = frames[cur];
-      nf.style.zIndex = "3"; nf.classList.add("is-on");
-      setTimeout(() => { cf.classList.remove("is-on"); cf.style.zIndex = "1"; nf.style.zIndex = "1"; }, 1100);
+      nf.style.zIndex = "3"; nf.classList.add("is-on"); nf.removeAttribute("aria-hidden");
+      setTimeout(() => { cf.classList.remove("is-on"); cf.style.zIndex = "1"; nf.style.zIndex = "1"; cf.setAttribute("aria-hidden", "true"); }, 1100);
       cur = next;
     }, 5000);
   }
@@ -136,13 +159,30 @@ export function landing({ switchLang, openFamily }) {
       const measure = () => { const prev = half; half = strip.getBoundingClientRect().width / 2; if (!(half > 0)) { half = prev; return; } speed = half / 72000; if (prev > 0) pos = pos / prev * half; if (pos >= half) pos -= half; scroller.scrollLeft = pos; };
       const step = (ts) => { if (!started) return; if (!last) last = ts; let dt = ts - last; last = ts; if (dt > 200) dt = 200; if (!paused && half > 0) { pos += speed * dt; if (pos >= half) pos -= half; scroller.scrollLeft = pos; } stripRaf = requestAnimationFrame(step); };
       const go = () => { if (started) return; measure(); if (!(half > 0)) { stripTimer = setTimeout(go, 400); return; } started = true; last = 0; stripRaf = requestAnimationFrame(step); };
+      let drag = null;
+      scroller.addEventListener("pointerdown", (ev) => {
+        if (ev.pointerType === "mouse") return;                       // a mouse already pauses on hover
+        drag = { x: ev.clientX, at: scroller.scrollLeft }; paused = true;
+      }, on);
+      scroller.addEventListener("pointermove", (ev) => {
+        if (!drag) return;
+        scroller.scrollLeft = drag.at - (ev.clientX - drag.x);
+        if (ev.cancelable) ev.preventDefault();
+      }, on);
+      const letGo = () => {
+        if (!drag) return;
+        drag = null; paused = false;
+        if (half > 0) { pos = scroller.scrollLeft % half; if (pos < 0) pos += half; }   // carry on from where the finger left it
+      };
+      scroller.addEventListener("pointerup", letGo, on);
+      scroller.addEventListener("pointercancel", letGo, on);
       scroller.addEventListener("mouseenter", () => { paused = true; }, on);
       scroller.addEventListener("mouseleave", () => { paused = false; }, on);
       scroller.addEventListener("focusin", () => { paused = true; }, on);
       scroller.addEventListener("focusout", () => { paused = false; }, on);
       window.addEventListener("resize", measure, on);
       stripTimer = setTimeout(go, 2500);
-      Promise.all([...strip.querySelectorAll("img")].map((i) => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => { clearTimeout(stripTimer); go(); });
+      Promise.all([...strip.querySelectorAll("img")].slice(0, 4).map((i) => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => { clearTimeout(stripTimer); go(); });   // wait for the first few, not for all 15
     }
   }
 

@@ -76,7 +76,6 @@ html.lp_lock{overflow:hidden}
 .lp_h1a{display:block}
 .lp_hero h1 em{display:block;width:fit-content;max-width:100%;font-style:normal;color:var(--lp-teal);position:relative;font-size:.84em;line-height:1.28}
 .lp_root .lp_lead{font-size:1.1rem;color:var(--lp-ink2);max-width:34rem;margin-bottom:1.5rem}
-.lp_heroacts{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}
 .lp_mini{display:flex;gap:1.6rem;margin-top:2rem;padding-top:1.2rem;border-top:1px solid var(--lp-rule)}
 .lp_mini b{display:block;font-size:1.5rem;color:var(--lp-indigo);line-height:1.1}
 .lp_mini span{font-size:.9rem;color:var(--lp-muted)}
@@ -211,11 +210,7 @@ html.lp_lock{overflow:hidden}
   .lp_shotcol{display:block;grid-area:shot;align-self:start}
   .lp_root .lp_lead{font-size:1rem;margin-bottom:0}
   .lp_hero h1{font-size:1.34rem;margin-top:.2rem}
-  .lp_heroacts{grid-area:acts;margin-top:1rem;flex-direction:column;align-items:stretch}
-  .lp_heroacts .lp_btn{justify-content:center}
-  .lp_herocontact{grid-area:contact}
   .lp_mini{grid-area:rest}
-  .lp_ph .lp_phhero{display:list-item}
 }
 @media (max-width:520px){
   .lp_hd .lp_wrap{gap:.4rem}
@@ -236,20 +231,12 @@ html.lp_lock{overflow:hidden}
 .lp_photos{background:#fff;border-block:1px solid var(--lp-rule)}
 .lp_photosp{color:var(--lp-ink2);max-width:44rem;margin-top:.6rem}
 .lp_ph{margin-top:2rem;overflow:hidden;direction:ltr}
-.lp_phrow{display:flex;width:max-content;animation:lp_marq 72s linear infinite;will-change:transform}
-.lp_ph:hover .lp_phrow,.lp_ph:focus-within .lp_phrow{animation-play-state:paused}
+.lp_phrow{display:flex;width:max-content}
 .lp_phhero{display:none}
 .lp_ph figure{position:relative;margin:0 1.1rem 0 0;flex:0 0 clamp(210px,24vw,320px);border-radius:16px;overflow:hidden;background:#f3f7fa;border:1px solid var(--lp-rule);box-shadow:0 2px 8px rgba(28,31,77,.06)}
 .lp_ph img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
-@keyframes lp_marq{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 @media (max-width:640px){.lp_ph figure{flex:0 0 62vw;margin-inline-end:.7rem}}
-@media (prefers-reduced-motion:reduce){.lp_ph{overflow-x:auto}.lp_phrow{animation:none;width:auto}.lp_phrow>[aria-hidden="true"]{display:none}}
 
-/* ---- the ways in: the phone, WhatsApp and the mail, right under the two hero buttons ---- */
-.lp_herocontact{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;align-items:center;margin-top:1.1rem;font-size:.95rem}
-.lp_herocontact a{display:inline-flex;align-items:center;gap:.45rem;color:var(--lp-teal);font-weight:700;text-decoration:none}
-.lp_herocontact a:hover{text-decoration:underline}
-.lp_herocontact .lp_i{width:1.05em;height:1.05em;flex:none}
 
 /* ---- the three facts under the hero words: sentences a parent can compare, not numerals ---- */
 .lp_mini{align-items:flex-start;flex-wrap:wrap;gap:1rem 1.6rem}
@@ -262,7 +249,6 @@ html.lp_lock{overflow:hidden}
 .lp_grp ul{list-style:none;margin:0;padding:0}
 .lp_grp li{display:flex;align-items:center;gap:.8rem;padding:.8rem .2rem;border-bottom:1px solid var(--lp-rule)}
 .lp_grp .lp_i{color:var(--lp-teal);width:1.35em;height:1.35em;flex:none}
-.lp_grpnote{margin-top:1.3rem;color:var(--lp-ink2);font-size:1rem;max-width:44rem}
 @media (max-width:900px){.lp_grps{grid-template-columns:1fr;gap:1.4rem}}
 
 /* ---- what we believe: its own short band ---- */
@@ -276,7 +262,6 @@ html.lp_lock{overflow:hidden}
 /* ============ preview additions (this file only) ============ */
 
 /* the hero: three scenes in one frame, cross-faded, the box keeps the picture's own ratio so nothing crops or distorts */
-.lp_shot.lp_shotrot{background:#fff}
 .lp_frames{position:relative;display:block;width:100%;aspect-ratio:900/562;overflow:hidden;border-radius:inherit}
 .lp_frame{position:absolute;inset:0;display:block;margin:0;opacity:0;transition:opacity 1s ease-in-out;will-change:opacity}
 .lp_frame.is-on{opacity:1}
@@ -287,7 +272,7 @@ html.lp_lock{overflow:hidden}
    row with a GPU transform puts all 32 photos in a single layer, and a phone compositor paints the far end of a layer
    that size late or blank, which is the photo that dropped out near the wrap. Scrolling paints only what is on screen,
    and the loop is exact because it wraps at the row's own half width, measured from the DOM. */
-.lp_ph{overflow:hidden;overscroll-behavior:contain}
+.lp_ph{overflow:hidden;overscroll-behavior:contain;touch-action:pan-y}
 .lp_phrow{animation:none;will-change:auto}
 
 /* the map: a tidy card behind the frame, so the block still reads if the map cannot load */
@@ -309,3 +294,11 @@ html.lp_lock{overflow:hidden}
 .lp_news .lp_newslist{max-width:56rem;margin-top:1.2rem}
 .lp_news .lp_nw:last-child{border-bottom:0}
 @media(min-width:900px){.lp_news .lp_newslist{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(19rem,1fr));gap:0 2.2rem;margin-top:1.6rem;align-items:start}.lp_news .lp_nw{border-bottom:1px solid var(--lp-rule)}.lp_news .lp_nw>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.1rem}.lp_news .lp_nw b{grid-column:1;grid-row:1}.lp_news .lp_nw .lp_nwbody{grid-column:1;grid-row:2}.lp_news .lp_nw .lp_nwimg{grid-column:2;grid-row:1/span 2;width:132px;height:88px;max-height:none;object-fit:cover;border-radius:10px;margin:0;align-self:start}}
+
+/* reduced motion: the strip does not move on its own, so it must scroll by hand. These rules come last, so they win
+   over the overflow:hidden and animation:none set above for the moving strip. */
+@media (prefers-reduced-motion:reduce){
+  .lp_ph{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .lp_phrow{width:auto;animation:none;transform:none}
+  .lp_phrow>[aria-hidden="true"]{display:none}
+}
