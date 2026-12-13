@@ -1,0 +1,195 @@
+{
+ "run": {
+  "id": "49074918636",
+  "url": "https://github.com/Belal42788/dlis-teacher-assistant/actions/runs/49074918636",
+  "shards": 1,
+  "sessions_planned": 51,
+  "sessions_started": 51,
+  "sessions_signed_in": 51,
+  "sessions_finished_journey": 51,
+  "sync_offset_max_s": 0.0,
+  "poll_requests": 1020,
+  "poll_failed": 0,
+  "server_time": "2026-12-13T06:16:38"
+ },
+ "steps": {
+  "boot": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 4901,
+   "p95_ms": 5188,
+   "errors": []
+  },
+  "bootstrap": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 21,
+   "p95_ms": 86,
+   "errors": []
+  },
+  "sign-in": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 417,
+   "p95_ms": 457,
+   "errors": []
+  },
+  "server-check": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 426,
+   "p95_ms": 441,
+   "errors": []
+  },
+  "classes": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 80,
+   "p95_ms": 88,
+   "errors": []
+  },
+  "server-students": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 218,
+   "p95_ms": 236,
+   "errors": []
+  },
+  "news": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 111,
+   "p95_ms": 152,
+   "errors": []
+  },
+  "sheet": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 39,
+   "p95_ms": 64,
+   "errors": []
+  },
+  "marks-put": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 48,
+   "p95_ms": 76,
+   "errors": []
+  },
+  "marks-upload": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 455,
+   "p95_ms": 499,
+   "errors": []
+  },
+  "thread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 1227,
+   "p95_ms": 1545,
+   "errors": []
+  },
+  "message-send": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 90,
+   "p95_ms": 241,
+   "errors": []
+  },
+  "unread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 5,
+   "p95_ms": 22,
+   "errors": []
+  }
+ },
+ "backends": [
+  {
+   "shard": 1,
+   "requests": 4667,
+   "failed": 2,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 51,
+    "/rest/v1/profiles 200": 102,
+    "/rest/v1/teacher_classes 200": 204,
+    "/rest/v1/announcements 200": 102,
+    "/rest/v1/students 200": 865,
+    "/rest/v1/grades 200": 357,
+    "/rest/v1/publications 200": 51,
+    "/rest/v1/week_plans 200": 51,
+    "/rest/v1/threads 200": 1609,
+    "/rest/v1/messages 200": 661,
+    "/rest/v1/thread_reads 200": 610,
+    "/rest/v1/threads 400": 1,
+    "/rest/v1/students 400": 1
+   },
+   "p50_ms": 18.3,
+   "p95_ms": 98.4,
+   "p99_ms": 499.9,
+   "max_ms": 924.6,
+   "errors": [
+    {
+     "route": "/rest/v1/threads",
+     "status": 400,
+     "error": " connection failed: connection to server at \"127.0.0.1\", port 5432 failed: FATAL:  sorry, too many clients already"
+    },
+    {
+     "route": "/rest/v1/students",
+     "status": 400,
+     "error": " connection failed: connection to server at \"127.0.0.1\", port 5432 failed: FATAL:  sorry, too many clients already"
+    }
+   ],
+   "db_p50_ms": 12.9,
+   "db_p95_ms": 81.2,
+   "db_p99_ms": 345.9,
+   "db_max_ms": 587.4,
+   "slowest": [
+    {
+     "ms": 854.4,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 868.8,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 869.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 877.8,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 880.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 880.7,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 887.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 905.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 906.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 924.6,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  }
+ ],
+ "failures": []
+}
