@@ -1,0 +1,1250 @@
+{
+ "run": {
+  "id": "49071552843",
+  "url": "https://github.com/Belal42788/dlis-teacher-assistant/actions/runs/49071552843",
+  "shards": 17,
+  "sessions_planned": 51,
+  "sessions_started": 51,
+  "sessions_signed_in": 51,
+  "sessions_finished_journey": 51,
+  "sync_offset_max_s": 0,
+  "poll_requests": 1020,
+  "poll_failed": 0,
+  "server_time": "2026-12-13T05:31:42"
+ },
+ "steps": {
+  "boot": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 619,
+   "p95_ms": 641,
+   "errors": []
+  },
+  "bootstrap": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 4,
+   "p95_ms": 5,
+   "errors": []
+  },
+  "sign-in": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 129,
+   "p95_ms": 129,
+   "errors": []
+  },
+  "server-check": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 38,
+   "p95_ms": 77,
+   "errors": []
+  },
+  "classes": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 8,
+   "p95_ms": 44,
+   "errors": []
+  },
+  "server-students": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 20,
+   "p95_ms": 21,
+   "errors": []
+  },
+  "news": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 9,
+   "p95_ms": 11,
+   "errors": []
+  },
+  "sheet": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 4,
+   "p95_ms": 57,
+   "errors": []
+  },
+  "marks-put": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 6,
+   "p95_ms": 56,
+   "errors": []
+  },
+  "marks-upload": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 52,
+   "p95_ms": 280,
+   "errors": []
+  },
+  "thread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 141,
+   "p95_ms": 261,
+   "errors": []
+  },
+  "message-send": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 63,
+   "p95_ms": 75,
+   "errors": []
+  },
+  "unread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 2,
+   "p95_ms": 3,
+   "errors": []
+  }
+ },
+ "backends": [
+  {
+   "shard": 1,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.6,
+   "p95_ms": 8.8,
+   "p99_ms": 14.7,
+   "max_ms": 17.9,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 13.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 14.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 14.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.9,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 10,
+   "requests": 276,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 94,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 3.3,
+   "p95_ms": 11.8,
+   "p99_ms": 18.6,
+   "max_ms": 23.7,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 15.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.7,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 23.7,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 11,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 3.1,
+   "p95_ms": 8.2,
+   "p99_ms": 15.2,
+   "max_ms": 18.3,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 12.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.6,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 14.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 16.4,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 16.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.3,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 12,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.1,
+   "p95_ms": 9.0,
+   "p99_ms": 15.6,
+   "max_ms": 17.4,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 12.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.4,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 15.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.4,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 13,
+   "requests": 276,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 94,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.7,
+   "p95_ms": 11.4,
+   "p99_ms": 22.7,
+   "max_ms": 100.0,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 16.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 73.0,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 92.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 100.0,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  },
+  {
+   "shard": 14,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.1,
+   "p95_ms": 10.0,
+   "p99_ms": 16.0,
+   "max_ms": 18.7,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 12.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.8,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 16.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.7,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  },
+  {
+   "shard": 15,
+   "requests": 278,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 96,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.7,
+   "p95_ms": 11.4,
+   "p99_ms": 61.7,
+   "max_ms": 97.7,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 18.6,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 18.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.8,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 20.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 21.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 61.0,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 61.7,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 93.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 94.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 97.7,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 16,
+   "requests": 276,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 94,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 3.0,
+   "p95_ms": 10.9,
+   "p99_ms": 18.4,
+   "max_ms": 21.5,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 14.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 15.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 21.5,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 17,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.4,
+   "p95_ms": 9.1,
+   "p99_ms": 15.8,
+   "max_ms": 20.6,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 11.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 13.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.1,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 19.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.6,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 2,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 3.4,
+   "p95_ms": 12.0,
+   "p99_ms": 21.9,
+   "max_ms": 25.8,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 18.0,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 19.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 19.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 21.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 24.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 25.8,
+     "route": "/rest/v1/students"
+    }
+   ]
+  },
+  {
+   "shard": 3,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.8,
+   "p95_ms": 9.8,
+   "p99_ms": 19.4,
+   "max_ms": 25.0,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 16.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.6,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 20.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 25.0,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 4,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 4.7,
+   "p95_ms": 14.0,
+   "p99_ms": 25.7,
+   "max_ms": 29.1,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 17.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 24.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 25.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 26.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 27.0,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 29.1,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 5,
+   "requests": 276,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 94,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 4.2,
+   "p95_ms": 10.4,
+   "p99_ms": 20.3,
+   "max_ms": 27.7,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 17.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 17.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 17.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 20.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 20.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 20.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 24.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 27.7,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 6,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 3.0,
+   "p95_ms": 9.3,
+   "p99_ms": 14.6,
+   "max_ms": 18.5,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 13.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.1,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 14.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.6,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.8,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.5,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  },
+  {
+   "shard": 7,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.9,
+   "p95_ms": 10.7,
+   "p99_ms": 22.5,
+   "max_ms": 24.0,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 18.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 20.0,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 20.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 21.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 22.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 23.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 23.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 24.0,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 8,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.2,
+   "p95_ms": 10.1,
+   "p99_ms": 93.7,
+   "max_ms": 258.6,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 17.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 18.9,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 19.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 26.0,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 32.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 93.7,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 224.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 229.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 258.6,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  },
+  {
+   "shard": 9,
+   "requests": 275,
+   "failed": 0,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 3,
+    "/rest/v1/profiles 200": 6,
+    "/rest/v1/teacher_classes 200": 12,
+    "/rest/v1/announcements 200": 6,
+    "/rest/v1/students 200": 51,
+    "/rest/v1/grades 200": 21,
+    "/rest/v1/publications 200": 3,
+    "/rest/v1/week_plans 200": 3,
+    "/rest/v1/threads 200": 93,
+    "/rest/v1/messages 200": 39,
+    "/rest/v1/thread_reads 200": 36
+   },
+   "p50_ms": 2.8,
+   "p95_ms": 8.5,
+   "p99_ms": 14.7,
+   "max_ms": 16.6,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 12.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 12.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 13.4,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.2,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 14.2,
+     "route": "/rest/v1/messages"
+    },
+    {
+     "ms": 14.7,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 15.1,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.3,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 16.6,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  }
+ ],
+ "failures": []
+}
