@@ -121,6 +121,7 @@ jobs:
             ci-out/
             ci-work/sessions/*/session.json
             ci-work/sessions/*/app.log
+            ci-work/sessions/*/data/cloud.log
           if-no-files-found: ignore
           retention-days: 14
 

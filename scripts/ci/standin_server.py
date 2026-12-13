@@ -272,6 +272,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
 
     def _fail(self, code: int, message: str, pg_code: str = "") -> None:
+        self._error = message
         self._send(code, {"code": pg_code or str(code), "message": message, "details": None, "hint": None})
 
     def _route(self, method: str) -> None:
