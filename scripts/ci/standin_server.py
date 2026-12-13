@@ -207,7 +207,7 @@ STATS_LOCK = threading.Lock()
 STATS = {"started": time.time(), "requests": 0, "failed": 0, "by_route": {}, "latency": [], "errors": [], "slowest": []}
 
 
-def _stat(route: str, status: int, ms: float, error: str = "") -> None:
+def _stat(route: str, status: int, ms: float, error: str = "", db_ms: float = 0.0) -> None:
     with STATS_LOCK:
         STATS["requests"] += 1
         key = f"{route} {status}"
@@ -217,6 +217,7 @@ def _stat(route: str, status: int, ms: float, error: str = "") -> None:
             if error and len(STATS["errors"]) < 40:
                 STATS["errors"].append({"route": route, "status": status, "error": error[:300]})
         STATS["latency"].append(round(ms, 1))
+        STATS.setdefault("db", []).append(round(db_ms, 1))
         if len(STATS["latency"]) > 200000:
             del STATS["latency"][:100000]
         STATS["slowest"].append((round(ms, 1), route))
@@ -319,14 +320,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:          # never let one request kill the server; the run needs the real reason
             self._fail(500, f"{type(e).__name__}: {e}")
         finally:
-            _stat(route, getattr(self, "_status", 200), (time.time() - t0) * 1000.0, getattr(self, "_error", ""))
+            _stat(route, getattr(self, "_status", 200), (time.time() - t0) * 1000.0, getattr(self, "_error", ""), getattr(self, "_db_ms", 0.0))
 
     def _stats(self) -> dict:
         with STATS_LOCK:
             lat = list(STATS["latency"])
+            db = list(STATS.get("db") or [])
             out = {"requests": STATS["requests"], "failed": STATS["failed"], "by_route": dict(STATS["by_route"]),
                    "p50_ms": _percent(lat, 0.5), "p95_ms": _percent(lat, 0.95), "p99_ms": _percent(lat, 0.99),
                    "max_ms": max(lat) if lat else 0, "errors": list(STATS["errors"]),
+                   "db_p50_ms": _percent(db, 0.5), "db_p95_ms": _percent(db, 0.95), "db_p99_ms": _percent(db, 0.99),
+                   "db_max_ms": max(db) if db else 0,
                    "slowest": [{"ms": m, "route": r} for m, r in STATS["slowest"][-10:]]}
         return out
 
@@ -444,11 +448,13 @@ class Handler(BaseHTTPRequestHandler):
     def _run(self, fn):
         uid, _email = self._whoami()
         conn = POOL.get()
+        t0 = time.time()
         try:
             with conn.transaction():
                 self._act_as(conn, uid)
                 return fn(conn)
         finally:
+            self._db_ms = (time.time() - t0) * 1000.0     # how much of the request was PostgreSQL: the rest is this stand-in's own Python
             POOL.put(conn)
 
     @staticmethod

@@ -73,13 +73,14 @@ def main(argv: list[str]) -> int:
              f"- finished the whole journey: {r['sessions_finished_journey']}/{r['sessions_planned']}",
              f"- backends: {r['shards']} (each a PostgreSQL and a stand-in school server on its own runner)",
              f"- the sessions started within {r['sync_offset_max_s']} s of the agreed moment",
+             f"- each teacher asked for new messages every {shards[0].get('poll_interval_s', 3)} s" + (" (every ask went to the server)" if shards[0].get("refresh_every") else ""),
              f"- background polls: {r['poll_requests']} requests, {r['poll_failed']} failed", "",
              "| step | ok | p50 | p95 |", "|---|---|---|---|"]
     for name, s in sorted(out["steps"].items()):
         lines.append(f"| {name} | {s['ok']}/{s['sessions']} | {s['p50_ms']} ms | {s['p95_ms']} ms |")
-    lines += ["", "| backend | requests | refused | p50 | p95 | p99 | slowest |", "|---|---|---|---|---|---|---|"]
+    lines += ["", "| backend | requests | refused | p50 | p95 | p99 | slowest | of which PostgreSQL p95 |", "|---|---|---|---|---|---|---|---|"]
     for b in out["backends"]:
-        lines.append(f"| {b.get('shard')} | {b.get('requests')} | {b.get('failed')} | {b.get('p50_ms')} ms | {b.get('p95_ms')} ms | {b.get('p99_ms')} ms | {b.get('max_ms')} ms |")
+        lines.append(f"| {b.get('shard')} | {b.get('requests')} | {b.get('failed')} | {b.get('p50_ms')} ms | {b.get('p95_ms')} ms | {b.get('p99_ms')} ms | {b.get('max_ms')} ms | {b.get('db_p95_ms')} ms |")
     if out["failures"]:
         lines += ["", "## What broke", ""]
         for f in out["failures"][:20]:

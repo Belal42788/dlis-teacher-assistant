@@ -48,6 +48,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--start-in", type=float, default=25.0, help="seconds from now until every session signs in (they must start together)")
     ap.add_argument("--start-at", type=float, default=0.0, help="the same wall-clock moment for every shard (overrides --start-in)")
     ap.add_argument("--poll-seconds", type=float, default=60.0)
+    ap.add_argument("--poll-interval", type=float, default=3.0)
+    ap.add_argument("--refresh-every", action="store_true")
     a = ap.parse_args(argv)
 
     seeded = json.loads(Path(a.accounts).read_text(encoding="utf-8"))
@@ -71,7 +73,8 @@ def main(argv: list[str]) -> int:
                 "--email", acc["email"], "--password", acc["password"], "--name", acc["name"], "--subject", acc["subject"],
                 "--classes", ",".join(c["id"] for c in acc["classes"]), "--roster", str(roster),
                 "--workdir", str(session_dir), "--out", str(session_dir / "session.json"),
-                "--start-at", f"{start_at:.3f}", "--poll-seconds", str(a.poll_seconds)]
+                "--start-at", f"{start_at:.3f}", "--poll-seconds", str(a.poll_seconds),
+                "--poll-interval", str(a.poll_interval)] + (["--refresh-every"] if a.refresh_every else [])
         procs.append((index, subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=str(ROOT))))
     print(f"shard {a.shard}: started {len(procs)} sessions, first server call at {time.strftime('%H:%M:%S', time.localtime(start_at))}", flush=True)
 
@@ -106,6 +109,8 @@ def main(argv: list[str]) -> int:
     polls = [r.get("polls", {}) for r in results if r.get("polls")]
     summary = {
         "shard": a.shard,
+        "poll_interval_s": a.poll_interval,
+        "refresh_every": bool(a.refresh_every),
         "shards": a.shards,
         "per_shard": a.per_shard,
         "sessions_planned": len(mine),

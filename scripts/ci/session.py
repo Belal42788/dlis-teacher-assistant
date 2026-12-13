@@ -173,6 +173,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--start-at", type=float, default=0.0, help="unix time when every session does its first server call together")
     ap.add_argument("--poll-seconds", type=float, default=60.0)
+    ap.add_argument("--poll-interval", type=float, default=3.0, help="seconds between two asks")
+    ap.add_argument("--refresh-every", action="store_true", help="every ask goes to the school server (the program's own shortcut skipped)")
     ap.add_argument("--week", type=int, default=1)
     a = ap.parse_args(argv)
 
@@ -235,7 +237,10 @@ def main(argv: list[str]) -> int:
         while time.time() < end:
             t0 = time.time()
             status, got = 0, None
-            path, verb = ("/api/messages/unread", "GET") if n % 2 == 0 else ("/api/messages/refresh", "POST")
+            if a.refresh_every:
+                path, verb = "/api/messages/refresh", "POST"
+            else:
+                path, verb = ("/api/messages/unread", "GET") if n % 2 == 0 else ("/api/messages/refresh", "POST")
             try:
                 status, got = s._call(verb, path, {} if verb == "POST" else None, timeout=60)
             except Exception as e:
@@ -247,7 +252,7 @@ def main(argv: list[str]) -> int:
                 if len(samples) < 5:
                     samples.append({"path": path, "status": status, "body": str(got)[:300]})
             lat.append(round((time.time() - t0) * 1000))
-            time.sleep(max(0.0, 3.0 - (time.time() - t0)))
+            time.sleep(max(0.0, a.poll_interval - (time.time() - t0)))
         out["polls"] = {"n": n, "failed": fails, "p50_ms": _percent(lat, 0.5), "p95_ms": _percent(lat, 0.95), "max_ms": max(lat) if lat else 0, "samples": samples}
         out["ok"] = all(x["ok"] for x in out["steps"])
     except Exception as e:

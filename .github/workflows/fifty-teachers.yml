@@ -24,6 +24,12 @@ on:
       poll_seconds:
         description: how long every teacher keeps the program open and asking for new messages
         default: "60"
+      poll_interval:
+        description: seconds between two asks (3 is what the program does by itself)
+        default: "3"
+      refresh_every:
+        description: "true = every ask goes to the school server instead of half of them"
+        default: "false"
 
 permissions:
   contents: write
@@ -103,11 +109,15 @@ jobs:
       - name: The teachers' morning, all at the same moment
         env:
           POLL: ${{ inputs.poll_seconds || '60' }}
+          INTERVAL: ${{ inputs.poll_interval || '3' }}
+          EVERY: ${{ inputs.refresh_every || 'false' }}
         run: |
+          extra=""
+          if [ "$EVERY" = "true" ]; then extra="--refresh-every"; fi
           python scripts/ci/run_matrix.py --accounts ci-work/accounts.json \
             --shard ${{ matrix.shard }} --shards ${{ needs.plan.outputs.count }} --per-shard ${{ needs.plan.outputs.per_shard }} \
             --server http://127.0.0.1:54321 --workdir ci-work --out ci-out \
-            --start-at ${{ needs.plan.outputs.start_at }} --poll-seconds "$POLL"
+            --start-at ${{ needs.plan.outputs.start_at }} --poll-seconds "$POLL" --poll-interval "$INTERVAL" $extra
       - name: The school server's own numbers
         if: always()
         run: |
