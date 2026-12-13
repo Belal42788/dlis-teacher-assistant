@@ -232,6 +232,14 @@ def _percent(values: list, p: float) -> float:
 
 # ---------------------------------------------------------------- the request handler
 
+class Server(ThreadingHTTPServer):
+    """A burst of 51 sign-ins arrives in the same second: the default queue of 5 waiting connections would turn into refusals that
+    look like "could not reach the server" and have nothing to do with the program being tested."""
+    daemon_threads = True
+    request_queue_size = 256
+    allow_reuse_address = True
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "DLIS-standin/1"
@@ -565,8 +573,7 @@ def main(argv: list[str]) -> int:
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
     os.makedirs(STORAGE, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    server.daemon_threads = True
+    server = Server(("127.0.0.1", port), Handler)
     print(f"stand-in school server on http://127.0.0.1:{port}", flush=True)
     try:
         server.serve_forever()
