@@ -285,7 +285,7 @@ html.lp_lock{overflow:hidden}
 /* the three facts on a phone: one per row, label over its line, right-aligned, nothing squeezed (reviewed fix) */
 @media (max-width:640px){
   .lp_mini{display:grid;grid-template-columns:1fr;gap:.85rem;margin-top:1.15rem;padding-top:.95rem}
-  .lp_mini>div{display:block;text-align:right}
+  .lp_mini>div{display:block;text-align:start}
   .lp_mini b{display:block;font-size:1.08rem;line-height:1.25;max-width:none;margin:0}
   .lp_mini span{display:block;margin-top:.12rem;font-size:.92rem;line-height:1.4}
 }

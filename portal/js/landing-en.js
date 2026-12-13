@@ -1,7 +1,7 @@
 // The English words of the public page, from the ChatGPT translation Bilal reviewed.
 // The Arabic is the markup in landing-page.js; this file is the same lines in English, keyed by the Arabic
 // text node they replace. The two written-in news items are deliberately absent: their English comes from
-// the announcements table (title_en, body_en), not from here.
+// the announcements table (title_en, body_en); only the two written-in fallback items live here.
 export const EN = {
     "تخطَّ إلى المحتوى": "Skip to content",
     "عن المدرسة": "About the School",
@@ -92,6 +92,29 @@ export const EN = {
     "تسجيل دخول الطلاب وأولياء الأمور": "Student and Parent Login",
     "الجدول والواجبات والدرجات، ومتابعة ولي الأمر لأبنائه": "Timetable, assignments, and grades, with tools for parents to follow their children's progress",
     "إغلاق": "Close",
+    // the campus photographs: what a screen reader reads in English
+    "الساحة من فوق": "The courtyard from above",
+    "الملعب الأخضر وركن المبنى": "The green playground and a corner of the building",
+    "الساحة والمبنى من فوق": "The courtyard and building from above",
+    "ملعب السطح": "The rooftop playground",
+    "فصل": "Classroom",
+    "الفصل من ناحية الشبابيك": "Classroom viewed from the windows",
+    "فصل واسع بالسبورة": "Spacious classroom with a whiteboard",
+    "غرفة KG بحيطة الأشكال": "KG room with a shapes wall",
+    "غرفة KG بسجادة قوس قزح": "KG room with a rainbow rug",
+    "طرابيزات الأنشطة في KG": "Activity tables in KG",
+    "غرفة KG — زاوية تانية": "KG room — another view",
+    "حمام السباحة": "Swimming pool",
+    "حمام السباحة من على الحافة": "Swimming pool viewed from the edge",
+    "الطرقة ولوجو المدرسة": "School corridor and logo",
+    "طرقة المدرسة": "School corridor",
+    // the two written-in announcements: page copy, so they read in English too. Real announcements come
+    // from the table (title_en, body_en) and never from here.
+    "من صفحة المدرسة": "From the school's page",
+    "يوم تعريفي لاستقبال العام الدراسي": "Orientation Day to Welcome the New School Year",
+    "استقبلت المدرسة الطلاب وأولياء الأمور في يوم تعريفي مع بداية العام الدراسي.": "The school welcomed students and parents to an orientation day at the start of the school year.",
+    "نشاط توعوي: اللمسة الجيدة والسيئة": "Awareness Activity: Good Touch and Bad Touch",
+    "نشاط توعوي للطلاب حول حماية الجسم، ضمن برامج التوعية داخل المدرسة.": "An awareness activity for students about body safety, as part of the school's awareness programmes.",
     // labels that are not visible text
     "التنقل الرئيسي": "Main navigation",
     "القائمة": "Menu",
