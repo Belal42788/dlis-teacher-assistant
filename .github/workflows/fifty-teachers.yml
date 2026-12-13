@@ -123,6 +123,12 @@ jobs:
         run: |
           curl -s http://127.0.0.1:54321/ci/stats > ci-out/standin-stats.json || echo "the stand-in server was already gone"
           head -c 800 ci-out/standin-stats.json || true
+      - name: How much of the machine the programs took
+        if: always()
+        run: |
+          free -m > ci-out/memory.txt || true
+          ps -eo rss,comm --sort=-rss | head -8 >> ci-out/memory.txt || true
+          cat ci-out/memory.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
