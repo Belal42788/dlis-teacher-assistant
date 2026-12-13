@@ -10,7 +10,7 @@
 import csv
 import re
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime
 
 from ..core.errors import AppError
 from ..core.presets import GRADE_PRESETS
@@ -108,7 +108,8 @@ class YearEndMixin:
                 if why == "moves":
                     new_lists[nxt[1]].append(s); report["moved"] += 1
                 else:
-                    report["elsewhere"] += 1                                       # a class this app does not have: the student leaves this teacher's lists
+                    report["elsewhere"] += 1                                       # a class this app does not have yet: the name waits in that class's folder and appears the day the class is added
+                    new_lists.setdefault(nxt[1], []).append(s)
                 if key in new_map:                                                 # the code stays, the class changes
                     entry = new_map.pop(key)
                     new_map[f"{nxt[1]}|{s['name']}"] = entry
@@ -122,15 +123,17 @@ class YearEndMixin:
             store.save_students_full(rid, studs)
         if mapping:                                                                # 4. the parents' codes follow the students
             store.write_json(codes_path, new_map)
-        empty = [by_id[rid].name for rid, studs in new_lists.items() if not studs]
+        empty = [by_id[rid].name for rid, studs in new_lists.items() if rid in by_id and not studs]
+        waiting = {rid: len(studs) for rid, studs in new_lists.items() if rid not in by_id and studs}
         store.write_json(self._yearend_path(), {"label": label, "at": datetime.now().isoformat(timespec="seconds"), "archive": str(arch), "backup": str(backup),
                                                 "server": {"moved": moved, "removed": removed, "done": False}})
-        return {**report, "label": label, "archive": str(arch), "backup": str(backup), "empty": empty, "server_changes": len(moved) + len(removed), "server_moved": len(moved), "server_removed": len(removed)}
+        return {**report, "label": label, "archive": str(arch), "backup": str(backup), "empty": empty, "waiting": waiting, "server_changes": len(moved) + len(removed), "server_moved": len(moved), "server_removed": len(removed)}
 
     def yearend_server_run(self, b: dict) -> dict:
-        """Administration only, after the local end of the year: the school server follows.
-        A backup of the server tables first; students move to their new class (the families stay linked); the students who left are archived
-        (kept, hidden from families, can be brought back); this year's marks and results are archived on the server (they can be restored), week plans and published files are cleared (they stay in the backup). Safe to run again if it stops half way."""
+        """Administration only, after the local end of the year: the school server follows, for the WHOLE school, in ONE step that happens completely or not at all (run_year_end on the server).
+        A backup of the server tables first. Then the server itself moves every student up one grade (the codes and the families' links stay), archives the ones you marked as leaving and the last grade
+        (kept, hidden from families, can be brought back), archives this year's marks and results (restore_school_year brings them back) and clears the week plans and published files (they stay in the backup).
+        A student whose next class does not exist on the server stays where he is and is listed. The server refuses to do the same year twice, from any computer."""
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
         if not b.get("confirm"):
@@ -144,25 +147,27 @@ class YearEndMixin:
             raise AppError("yearend_done", "The school server was already updated.", status=409)
         backup = self.cloud_backup()                                                   # 1. the safety net
         c = self._cloud_client()
-        by_class: dict[tuple[str, str], list[str]] = {}
-        for m in srv.get("moved", []):
-            by_class.setdefault((m["class_id"], m["grade_id"]), []).append(m["code"])
-        for (class_id, grade_id), codes in by_class.items():                           # 2. the students move up; their codes stay
-            for i in range(0, len(codes), 50):
-                c.update("students", "code=in.(" + ",".join(codes[i:i + 50]) + ")", {"class_id": class_id, "grade_id": grade_id})
-        gone = srv.get("removed", [])
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        for i in range(0, len(gone), 50):                                              # 3. who left is archived, not deleted: record, codes, links and chats stay so they can be brought back
-            c.update("students", "code=in.(" + ",".join(gone[i:i + 50]) + ")", {"archived_at": now})
-        pubs = c.select("publications", "select=id,file_path&limit=5000")              # 4. the old year's published files, marks and week plans
-        paths_ = sorted({p["file_path"] for p in pubs if p.get("file_path")})
-        for p in paths_:
-            c.remove_object("files", p)
-        if pubs:
-            c.delete("publications", "created_at=gte.1970-01-01T00:00:00Z")
-        c.delete("week_plans", "trimester=gte.0")
-        moved_marks = c.rpc("archive_school_year", {"p_label": str(info.get("label") or datetime.now().year)}) or {}      # the old year's marks and final results are ARCHIVED on the server (restore_school_year brings them back)
+        label = str(info.get("label") or datetime.now().year)
+        try:
+            r = dict(c.rpc("run_year_end", {"p_label": label, "p_leaving": sorted(set(srv.get("removed", [])))}) or {})      # 2. everything on the server, in one step
+        except AppError as e:
+            d = e.details or {}
+            if d.get("http") == 404 and "run_year_end" in f"{d.get('server_code', '')} {e.message}":
+                raise AppError("server_not_updated", "The school server has not been updated for the end of the year yet. Run schema.sql, then try again.", status=409) from e
+            if "already done on the server" in e.message:
+                raise AppError("yearend_done", "The school server already did the end of this year.", status=409) from e
+            raise
+        paths_ = [p for p in (r.get("paths") or []) if p]
+        failed = 0
+        for p in paths_:                                                               # 3. the old files leave the storage (the records are already gone: a failure here only leaves a stray file)
+            try:
+                c.remove_object("files", p)
+            except AppError:
+                failed += 1
         srv["done"] = True
         info["server"] = srv; info["server_at"] = datetime.now().isoformat(timespec="seconds")
         store.write_json(self._yearend_path(), info)
-        return {"backup": backup["name"], "backup_path": backup["path"], "moved": len(srv.get("moved", [])), "removed": len(gone), "publications": len(pubs), "files": len(paths_), "marks_archived": sum(int(v or 0) for v in dict(moved_marks).values())}
+        marks = dict(r.get("marks") or {})
+        return {"backup": backup["name"], "backup_path": backup["path"], "moved": int(r.get("moved") or 0), "graduated": int(r.get("graduated") or 0),
+                "removed": int(r.get("left_school") or 0) + int(r.get("graduated") or 0), "stayed": int(r.get("stayed") or 0), "stayed_classes": list(r.get("stayed_classes") or []),
+                "publications": int(r.get("publications") or 0), "files": len(paths_) - failed, "files_failed": failed, "marks_archived": sum(int(v or 0) for v in marks.values())}

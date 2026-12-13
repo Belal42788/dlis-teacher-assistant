@@ -808,6 +808,7 @@ $$
 declare r jsonb; o jsonb; c text; k text := ''; d jsonb;
 begin
   if my_role() is distinct from 'admin' then return null; end if;
+  if coalesce(current_setting('dlis.audit_quiet', true), '') = '1' then return null; end if;       -- a bulk step (the end of the year) writes ONE line of its own instead of one per student
   r := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
   o := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
   foreach c in array tg_argv loop k := k || case when k = '' then '' else '/' end || coalesce(r ->> c, ''); end loop;
@@ -864,3 +865,63 @@ revoke all on class_student_counts from public, anon, authenticated;
 grant select on class_student_counts to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ============================================================
+-- THE END OF THE SCHOOL YEAR ON THE SERVER, in one step that happens completely or not at all (a plain function is one transaction).
+-- Only the administration. It moves EVERY student up one grade (kg1 -> kg2 -> g1 ... g12), keeping the class letter and the code, so the families stay linked;
+-- the students you listed as leaving and the last grade are archived (kept, hidden, can be brought back); a student whose next class does not exist (or is archived) stays where he is and is reported;
+-- this year's published files and week plans are cleared (their paths are handed back so the app can remove the stored files); the marks and results are archived (archive_school_year).
+-- year_end_runs makes the same year impossible to run twice, from any computer.
+create table if not exists year_end_runs (
+  label text primary key, run_at timestamptz not null default now(), run_by uuid default auth.uid(),
+  moved int not null default 0, graduated int not null default 0, left_school int not null default 0, stayed int not null default 0
+);
+alter table year_end_runs enable row level security;
+drop policy if exists p_year_end_runs_read on year_end_runs;
+create policy p_year_end_runs_read on year_end_runs for select using ((select my_role()) = 'admin');
+revoke all on year_end_runs from public, anon, authenticated;
+grant select on year_end_runs to authenticated;
+
+create or replace function run_year_end(p_label text, p_leaving text[] default '{}') returns jsonb language plpgsql security definer set search_path = public as
+$$
+declare
+  grades text[] := array['kg1','kg2','g1','g2','g3','g4','g5','g6','g7','g8','g9','g10','g11','g12'];
+  r record; i int; nxt_class text;
+  moved int := 0; grads int := 0; lft int := 0; stuck int := 0; stuck_classes text[] := '{}';
+  pubs int; files jsonb; marks jsonb;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
+  if btrim(coalesce(p_label, '')) = '' then raise exception 'the year needs a name'; end if;
+  if exists (select 1 from year_end_runs where label = p_label) then raise exception 'the end of the year % was already done on the server', p_label; end if;
+  perform set_config('dlis.audit_quiet', '1', true);
+  for r in select code, class_id, grade_id from students where archived_at is null order by code loop
+    if r.code = any(coalesce(p_leaving, '{}')) then
+      update students set archived_at = now() where code = r.code; lft := lft + 1; continue;
+    end if;
+    i := array_position(grades, r.grade_id);
+    if i is null then
+      stuck := stuck + 1; stuck_classes := stuck_classes || r.class_id; continue;                            -- a grade this rule does not know: left alone
+    end if;
+    if i = array_length(grades, 1) then
+      update students set archived_at = now() where code = r.code; grads := grads + 1; continue;
+    end if;
+    nxt_class := grades[i + 1] || '-' || regexp_replace(r.class_id, '^.*-', '');                            -- the letter stays
+    if exists (select 1 from classes where id = nxt_class and archived_at is null) then
+      update students set class_id = nxt_class, grade_id = grades[i + 1] where code = r.code; moved := moved + 1;
+    else
+      stuck := stuck + 1; stuck_classes := stuck_classes || r.class_id;
+    end if;
+  end loop;
+  select coalesce(jsonb_agg(distinct file_path), '[]'::jsonb), count(*) into files, pubs from publications;
+  files := coalesce((select jsonb_agg(f) from jsonb_array_elements(files) f where f <> '""'::jsonb and f <> 'null'::jsonb), '[]'::jsonb);
+  delete from publications where true;
+  delete from week_plans where true;
+  marks := archive_school_year(p_label);
+  insert into year_end_runs (label, moved, graduated, left_school, stayed) values (p_label, moved, grads, lft, stuck);
+  perform set_config('dlis.audit_quiet', '', true);
+  perform audit_event('year_end', 'school_years', p_label, jsonb_build_object('moved', moved, 'graduated', grads, 'left_school', lft, 'stayed', stuck, 'publications', pubs));
+  return jsonb_build_object('moved', moved, 'graduated', grads, 'left_school', lft, 'stayed', stuck,
+    'stayed_classes', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from unnest(stuck_classes) x), 'publications', pubs, 'paths', files, 'marks', marks);
+end $$;
+revoke all on function run_year_end(text, text[]) from public, anon;
+grant execute on function run_year_end(text, text[]) to authenticated;

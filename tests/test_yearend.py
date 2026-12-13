@@ -23,7 +23,8 @@ class FakeCloud:
 
     def rpc(self, name, params=None):
         self.calls.append(("rpc", name, params))
-        return {"grades": 4, "results": 2, "results_release": 1}
+        return {"moved": 3, "graduated": 1, "left_school": 1, "stayed": 1, "stayed_classes": ["g4-b"], "publications": 3, "paths": ["g4-a/x.pdf", "", "g4-a/y.pdf"],
+                "marks": {"grades": 4, "results": 2, "results_release": 1}}
 
     def remove_object(self, bucket, path):
         self.calls.append(("remove", bucket, path))
@@ -89,6 +90,15 @@ class TestYearEnd(helpers.AiCase):
         self.assertEqual(sorted(todo["removed"]), ["s2", "s4"])
         self.assertIn({"code": "s1", "class_id": "g5-a", "grade_id": "g5"}, todo["moved"])
 
+    def test_names_whose_next_class_is_missing_are_kept_for_the_day_it_is_added(self):
+        r = self.svc.yearend_run({"confirm": True, "leaving": {"g4-a": ["منتقل بعيد"]}})
+        self.assertEqual(r["waiting"], {"g5-b": 1, "g6-a": 1})                                    # Layla (4B -> 5B) and Yousef (5A -> 6A): no such class here yet
+        self.assertEqual(self.svc.store.load_students_full("g6-a"), [{"name": "يوسف حسن", "english": ""}])
+        self.assertEqual(self.svc.store.load_students("g5-b"), ["ليلى أحمد"])
+        self.svc.build_structure({"kg2": ["A"], "g4": ["A", "B"], "g5": ["A", "B"], "g6": ["A"], "g12": ["A"]})   # the classes are added later
+        self.assertEqual(self.svc.get_students("g6-a")["names"], ["يوسف حسن"])
+        self.assertEqual(self.svc.get_students("g5-b")["names"], ["ليلى أحمد"])
+
     def test_english_spelling_travels_with_the_student(self):
         self.svc.yearend_run({"confirm": True})
         self.assertEqual(self.svc.get_students("g5-a")["english"][0], "Sarah Aly")
@@ -105,33 +115,52 @@ class TestYearEnd(helpers.AiCase):
         cfg = self.svc._cloud_cfg()
         self.svc._cloud_cfg = lambda: {**cfg, "role": role}
 
-    def test_the_server_follows_the_local_year_end(self):
+    def test_the_server_does_the_whole_school_in_one_step_asked_for_by_the_local_year_end(self):
         self.svc.yearend_run({"confirm": True, "leaving": {"g4-a": ["منتقل بعيد"]}})
         self.assertEqual(self.svc.yearend_preview()["last"]["server"], {"pending": True, "done": False, "moved": 2, "removed": 2})
         self._admin()
         r = self.svc.yearend_server_run({"confirm": True})
         self.assertTrue(Path(r["backup_path"]).exists())
         calls = self.fake.calls
-        self.assertIn(("update", "students", "code=in.(s1)", {"class_id": "g5-a", "grade_id": "g5"}), calls)       # same code, new class
-        self.assertIn(("update", "students", "code=in.(s3)", {"class_id": "g6-a", "grade_id": "g6"}), calls)
-        self.assertFalse([c for c in calls if c[:2] == ("delete", "students")])                                      # nobody who left is deleted
-        gone = [c for c in calls if c[:2] == ("update", "students") and "archived_at" in c[3]]
-        self.assertEqual(len(gone), 1)                                                                               # they are archived instead
-        self.assertEqual(sorted(gone[0][2][len("code=in.("):-1].split(",")), ["s2", "s4"])
-        self.assertIn(("remove", "files", "g4-a/x.pdf"), calls)
-        self.assertEqual(sum(1 for c in calls if c == ("remove", "files", "g4-a/x.pdf")), 1)                         # a shared file is removed once
-        for t in ("week_plans", "publications"):
-            self.assertTrue(any(c[:2] == ("delete", t) for c in calls), t)
-        for t in ("grades", "results", "results_release"):
-            self.assertFalse(any(c[:2] == ("delete", t) for c in calls), t)                                          # the marks are archived, never deleted
-        rpc = [c for c in calls if c[0] == "rpc"]
-        self.assertEqual([(c[1], c[2]["p_label"]) for c in rpc], [("archive_school_year", rpc[0][2]["p_label"])])
-        self.assertTrue(rpc[0][2]["p_label"])                                                                         # the archive carries the year's name
-        self.assertEqual((r["moved"], r["removed"], r["files"], r["marks_archived"]), (2, 2, 1, 7))
+        rpc = [c for c in calls if c[0] == "rpc" and c[1] == "run_year_end"]
+        self.assertEqual(len(rpc), 1)                                                                                # ONE call: the server moves, archives and clears by itself, all or nothing
+        self.assertEqual(sorted(rpc[0][2]["p_leaving"]), ["s2", "s4"])                                               # only who this computer marked as leaving travels
+        self.assertTrue(rpc[0][2]["p_label"])
+        self.assertEqual([c for c in calls if c[0] in ("update", "delete")], [])                                    # nothing is changed table by table from here any more
+        self.assertEqual([c[2] for c in calls if c[0] == "remove"], ["g4-a/x.pdf", "g4-a/y.pdf"])                   # the stored files are removed afterwards (an empty path is skipped)
+        self.assertEqual((r["moved"], r["graduated"], r["removed"], r["stayed"], r["stayed_classes"]), (3, 1, 2, 1, ["g4-b"]))
+        self.assertEqual((r["publications"], r["files"], r["files_failed"], r["marks_archived"]), (3, 2, 0, 7))
         self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
         with self.assertRaises(AppError) as c:
             self.svc.yearend_server_run({"confirm": True})
         self.assertEqual(c.exception.code, "yearend_done")
+
+    def test_the_server_refusing_a_second_run_or_missing_the_function_gets_a_clear_answer(self):
+        self.svc.yearend_run({"confirm": True})
+        self._admin()
+        def boom(name, params=None):
+            raise AppError("cloud_error", "the end of the year 2026-2027 was already done on the server", status=400)
+        self.fake.rpc = boom
+        with self.assertRaises(AppError) as c:
+            self.svc.yearend_server_run({"confirm": True})
+        self.assertEqual((c.exception.code, c.exception.status), ("yearend_done", 409))
+        self.assertFalse(self.svc.yearend_preview()["last"]["server"]["done"])                                      # nothing was recorded as done
+        def old(name, params=None):
+            raise AppError("cloud_error", "Could not find the function public.run_year_end(p_label, p_leaving)", status=404, http=404)
+        self.fake.rpc = old
+        with self.assertRaises(AppError) as c:
+            self.svc.yearend_server_run({"confirm": True})
+        self.assertEqual(c.exception.code, "server_not_updated")
+
+    def test_a_file_that_cannot_be_removed_does_not_undo_the_year(self):
+        self.svc.yearend_run({"confirm": True})
+        self._admin()
+        def bad(bucket, path):
+            raise AppError("cloud_error", "no", status=500)
+        self.fake.remove_object = bad
+        r = self.svc.yearend_server_run({"confirm": True})
+        self.assertEqual((r["files"], r["files_failed"]), (0, 2))
+        self.assertTrue(self.svc.yearend_preview()["last"]["server"]["done"])
 
     def test_only_the_administration_and_only_after_the_local_step(self):
         self._admin("teacher")

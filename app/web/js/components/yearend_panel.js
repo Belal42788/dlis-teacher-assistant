@@ -27,6 +27,7 @@ export function yearEndPanel({ reloadApp }) {
       h("ul", { class: "small" },
         h("li", {}, t("ye_res_moved", { n: r.moved })), r.left ? h("li", {}, t("ye_res_left", { n: r.left })) : null,
         r.graduated ? h("li", {}, t("ye_res_grad", { n: r.graduated })) : null, r.elsewhere ? h("li", {}, t("ye_res_else", { n: r.elsewhere })) : null),
+      Object.keys(r.waiting || {}).length ? h("p", {}, t("ye_res_wait", { n: Object.values(r.waiting).reduce((a, b) => a + b, 0) })) : null,
       r.empty.length ? h("p", {}, t("ye_res_empty", { list: r.empty.join("، ") })) : null,
       h("p", { class: "small dir-ltr" }, `Archive: ${r.archive}`), h("p", { class: "small dir-ltr" }, `Backup: ${r.backup}`),
       r.server_changes ? h("p", { class: "small" }, t("ye_res_server")) : null,
@@ -51,7 +52,8 @@ export function yearEndPanel({ reloadApp }) {
           if (!(await confirmBox(t("ye_srv_sure"), { okLabel: t("ye_srv_start") }))) return;
           const r = await guarded(() => api.post("/api/yearend/server", { confirm: true }));
           if (r) show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
-            h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files })), h("li", {}, t("ye_srv_r_marks", { n: r.marks_archived }))),
+            h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files })), h("li", {}, t("ye_srv_r_marks", { n: r.marks_archived })),
+              r.stayed ? h("li", {}, t("ye_srv_r_stayed", { n: r.stayed, classes: (r.stayed_classes || []).join(", ") })) : null),
             h("p", { class: "small dir-ltr" }, `Backup: ${r.backup_path}`))));
         } }, icon("check"), t("ye_srv_start"))));
     }).catch(() => {});

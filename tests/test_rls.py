@@ -753,6 +753,46 @@ class TestServerRules(unittest.TestCase):
         self.no(ADMIN, "update class_student_counts set students = 0;")                                          # and nobody writes through it
         self.assertEqual(self.count(P1, "class_student_counts") <= self.count(ADMIN, "class_student_counts"), True)
 
+    def test_27_the_end_of_the_year_is_one_step_for_the_whole_school_and_cannot_run_twice(self):
+        self.run_sql("""insert into classes (id, grade_id) values ('g4-a', 'g4'), ('g5-a', 'g5') on conflict do nothing;
+                        insert into students (code, class_id, grade_id) values ('ye-up', 'g4-a', 'g4'), ('ye-gone', 'g4-a', 'g4'), ('ye-lost', 'g4-b', 'g4'),
+                          ('ye-last', 'g12-a', 'g12'), ('ye-odd', 'x-a', 'zz') on conflict do nothing;""")
+        for who in (T1, P1, S1, "anon"):
+            self.no(who, "select run_year_end('2033-2034');")                                                   # only the administration
+        self.no(ADMIN, "select run_year_end('  ');")                                                           # the year needs a name
+        log = lambda: int(self.run_sql("select count(*) from audit_log;"))
+        before = log()
+        got = json.loads(self.ok(ADMIN, "select run_year_end('2033-2034', array['ye-gone']);").splitlines()[-1])
+        self.assertEqual(self.run_sql("select class_id || '|' || grade_id from students where code = 'ye-up';"), "g5-a|g5")      # moved up, same code
+        self.assertTrue(self.run_sql("select archived_at is not null from students where code = 'ye-gone';") == "t")           # who was listed as leaving is archived
+        self.assertTrue(self.run_sql("select archived_at is not null from students where code = 'ye-last';") == "t")           # the last grade graduates
+        self.assertEqual(self.run_sql("select class_id || '|' || (archived_at is null)::text from students where code = 'ye-lost';"), "g4-b|true")   # no g5-b on the server: stays where he is
+        self.assertEqual(self.run_sql("select class_id from students where code = 'ye-odd';"), "x-a")                           # a grade the rule does not know is left alone
+        self.assertEqual((got["graduated"], got["left_school"]), (1, 1))
+        self.assertIn("g4-b", got["stayed_classes"]); self.assertGreaterEqual(got["stayed"], 2)
+        self.assertEqual(self.run_sql("select count(*) from year_end_runs where label = '2033-2034';"), "1")
+        self.assertEqual(log() - before, 1 + 1)                                                                     # one line for the step (plus the archive's own), not one per student
+        self.assertEqual(self.run_sql("select count(*) from publications;"), "0")                                  # the old year's files and plans are cleared
+        self.assertEqual(self.run_sql("select count(*) from week_plans;"), "0")
+        # the same year cannot be done twice, and a refused run changes nothing
+        again = self.psql("select run_year_end('2033-2034');", ADMIN)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("already done on the server", again.stderr)                                                   # and the answer says why
+        self.assertEqual(self.run_sql("select class_id from students where code = 'ye-up';"), "g5-a")
+        # a run that fails half way (the year was already archived and new marks were written since) rolls everything back: nobody moved, nothing recorded
+        self.run_sql("""insert into year_archive (year_label, source, row) values ('2034-2035', 'grades', '{}'::jsonb);
+                        insert into students (code, class_id, grade_id) values ('ye-roll', 'g4-a', 'g4') on conflict do nothing;
+                        insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('ye-roll', 1, 1, 'ICT', 'quiz', 5, 10);""")
+        self.no(ADMIN, "select run_year_end('2034-2035');")
+        self.assertEqual(self.run_sql("select class_id from students where code = 'ye-roll';"), "g4-a")
+        self.assertEqual(self.run_sql("select count(*) from year_end_runs where label = '2034-2035';"), "0")
+        self.assertEqual(self.run_sql("select count(*) from audit_log where action = 'year_end' and key = '2034-2035';"), "0")
+        # nobody reads or writes the record of runs except the administration reading it
+        self.assertEqual(self.count(ADMIN, "year_end_runs"), 1)
+        for who in (T1, P1, "anon"):
+            self.assertEqual(self.count(who, "year_end_runs") if who != "anon" else 0, 0)
+        self.no(ADMIN, "delete from year_end_runs;")
+
 
 if __name__ == "__main__":
     unittest.main()
