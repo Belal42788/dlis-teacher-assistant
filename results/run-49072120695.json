@@ -1,0 +1,227 @@
+{
+ "run": {
+  "id": "49072120695",
+  "url": "https://github.com/Belal42788/dlis-teacher-assistant/actions/runs/49072120695",
+  "shards": 1,
+  "sessions_planned": 51,
+  "sessions_started": 51,
+  "sessions_signed_in": 47,
+  "sessions_finished_journey": 46,
+  "sync_offset_max_s": 0.0,
+  "poll_requests": 940,
+  "poll_failed": 0,
+  "server_time": "2026-12-13T05:44:52"
+ },
+ "steps": {
+  "boot": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 7619,
+   "p95_ms": 8065,
+   "errors": []
+  },
+  "bootstrap": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 50,
+   "p95_ms": 86,
+   "errors": []
+  },
+  "sign-in": {
+   "sessions": 51,
+   "ok": 47,
+   "p50_ms": 1422,
+   "p95_ms": 2630,
+   "errors": [
+    "HTTP 502 {'error': 'cloud_offline', 'message': 'Could not reach the server. Check the internet and the server address.', 'details': {}}",
+    "HTTP 502 {'error': 'cloud_offline', 'message': 'Could not reach the server. Check the internet and the server address.', 'details': {}}",
+    "HTTP 502 {'error': 'cloud_offline', 'message': 'Could not reach the server. Check the internet and the server address.', 'details': {}}",
+    "HTTP 502 {'error': 'cloud_offline', 'message': 'Could not reach the server. Check the internet and the server address.', 'details': {}}"
+   ]
+  },
+  "server-check": {
+   "sessions": 47,
+   "ok": 47,
+   "p50_ms": 169,
+   "p95_ms": 2323,
+   "errors": []
+  },
+  "classes": {
+   "sessions": 47,
+   "ok": 47,
+   "p50_ms": 25,
+   "p95_ms": 1050,
+   "errors": []
+  },
+  "server-students": {
+   "sessions": 47,
+   "ok": 47,
+   "p50_ms": 76,
+   "p95_ms": 154,
+   "errors": []
+  },
+  "news": {
+   "sessions": 47,
+   "ok": 47,
+   "p50_ms": 32,
+   "p95_ms": 58,
+   "errors": []
+  },
+  "sheet": {
+   "sessions": 141,
+   "ok": 141,
+   "p50_ms": 10,
+   "p95_ms": 24,
+   "errors": []
+  },
+  "marks-put": {
+   "sessions": 141,
+   "ok": 141,
+   "p50_ms": 12,
+   "p95_ms": 30,
+   "errors": []
+  },
+  "marks-upload": {
+   "sessions": 141,
+   "ok": 141,
+   "p50_ms": 171,
+   "p95_ms": 1216,
+   "errors": []
+  },
+  "thread": {
+   "sessions": 47,
+   "ok": 46,
+   "p50_ms": 1073,
+   "p95_ms": 2395,
+   "errors": [
+    "HTTP 502 {'error': 'cloud_offline', 'message': 'Could not reach the server. Check the internet and the server address.', 'details': {}}"
+   ]
+  },
+  "message-send": {
+   "sessions": 46,
+   "ok": 46,
+   "p50_ms": 29,
+   "p95_ms": 1078,
+   "errors": []
+  },
+  "unread": {
+   "sessions": 47,
+   "ok": 47,
+   "p50_ms": 3,
+   "p95_ms": 10,
+   "errors": []
+  }
+ },
+ "backends": [
+  {
+   "shard": 1,
+   "requests": 4255,
+   "failed": 2,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 47,
+    "/rest/v1/profiles 200": 94,
+    "/rest/v1/teacher_classes 200": 188,
+    "/rest/v1/announcements 200": 94,
+    "/rest/v1/students 200": 787,
+    "/rest/v1/grades 200": 329,
+    "/rest/v1/publications 200": 47,
+    "/rest/v1/week_plans 200": 47,
+    "/rest/v1/threads 200": 1468,
+    "/rest/v1/messages 200": 598,
+    "/rest/v1/thread_reads 200": 552,
+    "/rest/v1/threads 500": 2
+   },
+   "p50_ms": 12.0,
+   "p95_ms": 43.9,
+   "p99_ms": 75.7,
+   "max_ms": 132.0,
+   "errors": [],
+   "slowest": [
+    {
+     "ms": 105.2,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 106.1,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 107.5,
+     "route": "/rest/v1/grades"
+    },
+    {
+     "ms": 110.9,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 112.2,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 114.7,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 115.1,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 122.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 124.0,
+     "route": "/auth/v1/token"
+    },
+    {
+     "ms": 132.0,
+     "route": "/rest/v1/grades"
+    }
+   ]
+  }
+ ],
+ "failures": [
+  {
+   "shard": 1,
+   "index": 13,
+   "failed_steps": [
+    "thread"
+   ],
+   "error": null
+  },
+  {
+   "shard": 1,
+   "index": 32,
+   "failed_steps": [
+    "sign-in"
+   ],
+   "error": "sign-in failed"
+  },
+  {
+   "shard": 1,
+   "index": 43,
+   "failed_steps": [
+    "sign-in"
+   ],
+   "error": "sign-in failed"
+  },
+  {
+   "shard": 1,
+   "index": 44,
+   "failed_steps": [
+    "sign-in"
+   ],
+   "error": "sign-in failed"
+  },
+  {
+   "shard": 1,
+   "index": 47,
+   "failed_steps": [
+    "sign-in"
+   ],
+   "error": "sign-in failed"
+  }
+ ]
+}
