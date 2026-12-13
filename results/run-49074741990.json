@@ -1,0 +1,189 @@
+{
+ "run": {
+  "id": "49074741990",
+  "url": "https://github.com/Belal42788/dlis-teacher-assistant/actions/runs/49074741990",
+  "shards": 1,
+  "sessions_planned": 51,
+  "sessions_started": 51,
+  "sessions_signed_in": 51,
+  "sessions_finished_journey": 51,
+  "sync_offset_max_s": 0.0,
+  "poll_requests": 2435,
+  "poll_failed": 0,
+  "server_time": "2026-12-13T06:10:12"
+ },
+ "steps": {
+  "boot": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 8878,
+   "p95_ms": 9149,
+   "errors": []
+  },
+  "bootstrap": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 79,
+   "p95_ms": 99,
+   "errors": []
+  },
+  "sign-in": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 616,
+   "p95_ms": 707,
+   "errors": []
+  },
+  "server-check": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 802,
+   "p95_ms": 831,
+   "errors": []
+  },
+  "classes": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 124,
+   "p95_ms": 140,
+   "errors": []
+  },
+  "server-students": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 379,
+   "p95_ms": 440,
+   "errors": []
+  },
+  "news": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 190,
+   "p95_ms": 225,
+   "errors": []
+  },
+  "sheet": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 69,
+   "p95_ms": 116,
+   "errors": []
+  },
+  "marks-put": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 101,
+   "p95_ms": 158,
+   "errors": []
+  },
+  "marks-upload": {
+   "sessions": 153,
+   "ok": 153,
+   "p50_ms": 833,
+   "p95_ms": 957,
+   "errors": []
+  },
+  "thread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 2313,
+   "p95_ms": 3489,
+   "errors": []
+  },
+  "message-send": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 167,
+   "p95_ms": 1264,
+   "errors": []
+  },
+  "unread": {
+   "sessions": 51,
+   "ok": 51,
+   "p50_ms": 4,
+   "p95_ms": 16,
+   "errors": []
+  }
+ },
+ "backends": [
+  {
+   "shard": 1,
+   "requests": 14271,
+   "failed": 1,
+   "by_route": {
+    "/ci/health 200": 1,
+    "/ci/stats 200": 1,
+    "/auth/v1/token 200": 51,
+    "/rest/v1/profiles 200": 102,
+    "/rest/v1/teacher_classes 200": 204,
+    "/rest/v1/announcements 200": 102,
+    "/rest/v1/students 200": 2792,
+    "/rest/v1/grades 200": 357,
+    "/rest/v1/publications 200": 51,
+    "/rest/v1/week_plans 200": 51,
+    "/rest/v1/threads 200": 5433,
+    "/rest/v1/messages 200": 2588,
+    "/rest/v1/thread_reads 200": 2537,
+    "/rest/v1/threads 500": 1
+   },
+   "p50_ms": 171.3,
+   "p95_ms": 598.2,
+   "p99_ms": 731.5,
+   "max_ms": 2231.5,
+   "errors": [
+    {
+     "route": "/rest/v1/threads",
+     "status": 500,
+     "error": "BrokenPipeError: [Errno 32] Broken pipe"
+    }
+   ],
+   "db_p50_ms": 162.1,
+   "db_p95_ms": 582.4,
+   "db_p99_ms": 698.8,
+   "db_max_ms": 1141.1,
+   "slowest": [
+    {
+     "ms": 1858.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1875.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 1926.4,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2003.9,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2011.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2107.5,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2157.6,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2166.2,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2210.3,
+     "route": "/rest/v1/threads"
+    },
+    {
+     "ms": 2231.5,
+     "route": "/rest/v1/threads"
+    }
+   ]
+  }
+ ],
+ "failures": []
+}
