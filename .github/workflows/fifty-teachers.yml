@@ -1,0 +1,148 @@
+# Does a whole school of teachers work at the same time on free infrastructure?
+# One run = 51 teachers signing in together, sending their week's marks, reading the school's news and opening a conversation, each on
+# a made-up school that lives only inside the run (a real PostgreSQL with the school's own schema.sql and its own rules, plus a
+# stand-in for the Supabase endpoints). Nothing here touches the real school server, the staging project, or anyone's data.
+#
+# How it is laid out: each job in the matrix is one runner, with its own PostgreSQL and its own stand-in school server, and it runs
+# as many teachers at once as "per_shard" says. The plan job fixes one wall-clock moment, and every teacher on every runner signs in
+# at that same moment, so the load is one real burst instead of 51 separate tests.
+#
+# The numbers are written back to results/run-<id>.md on this branch, because a run's own log is hard to read and easy to lose.
+name: Fifty teachers
+on:
+  push:
+    branches: [ci/fifty-teachers]
+    paths-ignore: ["results/**"]
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: how many runners (each one is its own school server)
+        default: "17"
+      per_shard:
+        description: how many teachers on each runner
+        default: "3"
+      poll_seconds:
+        description: how long every teacher keeps the program open and asking for new messages
+        default: "60"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: fifty-teachers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      count: ${{ steps.p.outputs.count }}
+      per_shard: ${{ steps.p.outputs.per_shard }}
+      total: ${{ steps.p.outputs.total }}
+      start_at: ${{ steps.p.outputs.start_at }}
+    steps:
+      - id: p
+        name: How many runners, how many teachers, and the moment they all sign in
+        env:
+          SHARDS: ${{ inputs.shards || '17' }}
+          PER: ${{ inputs.per_shard || '3' }}
+        run: |
+          list=$(python3 -c "import json,os;print(json.dumps(list(range(1,int(os.environ['SHARDS'])+1))))")
+          {
+            echo "shards=$list"
+            echo "count=$SHARDS"
+            echo "per_shard=$PER"
+            echo "total=$((SHARDS * PER))"
+            echo "start_at=$(( $(date +%s) + 300 ))"
+          } >> "$GITHUB_OUTPUT"
+          echo "one burst of $((SHARDS * PER)) teachers in 5 minutes"
+
+  run:
+    needs: plan
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      DLIS_CI_PG: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      DLIS_CI_SALT: ci-${{ github.run_id }}
+      DLIS_CI_STORAGE: ${{ github.workspace }}/ci-work/storage
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: The program's own libraries, and a PostgreSQL driver for the stand-in server
+        run: python -m pip install --quiet -r requirements.txt "psycopg[binary]"
+      - name: A made-up school (accounts, classes, children, a few announcements)
+        run: |
+          mkdir -p ci-out ci-work
+          python scripts/ci/seed_school.py --teachers ${{ needs.plan.outputs.total }} > ci-work/accounts.json
+          python -c "import json;d=json.load(open('ci-work/accounts.json'));print('school:',d['classes'],'classes',d['students'],'students',d['teachers'],'teachers')"
+      - name: The stand-in school server
+        run: |
+          nohup python scripts/ci/standin_server.py --port 54321 > ci-out/standin.log 2>&1 &
+          for i in $(seq 1 60); do if curl -sf http://127.0.0.1:54321/ci/health > /dev/null; then echo "up after $i s"; exit 0; fi; sleep 1; done
+          echo "the stand-in server did not answer"; cat ci-out/standin.log; exit 1
+      - name: The teachers' morning, all at the same moment
+        env:
+          POLL: ${{ inputs.poll_seconds || '60' }}
+        run: |
+          python scripts/ci/run_matrix.py --accounts ci-work/accounts.json \
+            --shard ${{ matrix.shard }} --shards ${{ needs.plan.outputs.count }} --per-shard ${{ needs.plan.outputs.per_shard }} \
+            --server http://127.0.0.1:54321 --workdir ci-work --out ci-out \
+            --start-at ${{ needs.plan.outputs.start_at }} --poll-seconds "$POLL"
+      - name: The school server's own numbers
+        if: always()
+        run: |
+          curl -s http://127.0.0.1:54321/ci/stats > ci-out/standin-stats.json || echo "the stand-in server was already gone"
+          head -c 800 ci-out/standin-stats.json || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            ci-out/
+            ci-work/sessions/*/session.json
+            ci-work/sessions/*/app.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  collect:
+    needs: [plan, run]
+    if: always() && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/download-artifact@v8
+        with:
+          path: ci-out
+          pattern: "shard-*"
+      - name: Add the shards up
+        run: |
+          python3 scripts/ci/collect.py --dir ci-out --run-id "${{ github.run_id }}" --out results \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: Keep the numbers on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          if git diff --cached --quiet; then echo "nothing new to save"; else git commit -m "Test run ${{ github.run_id }}: the numbers"; git push; fi
