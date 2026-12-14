@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: portal
   deploy:
@@ -35,18 +35,18 @@ jobs:
       - name: Wait for the uploaded site to be listed
         run: sleep 25
       - id: first
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       - name: Wait and try again
         if: steps.first.outcome == 'failure'
         run: sleep 40
       - id: second
         if: steps.first.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       - name: Wait and try the last time
         if: steps.first.outcome == 'failure' && steps.second.outcome == 'failure'
         run: sleep 60
       - id: final
         if: steps.first.outcome == 'failure' && steps.second.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
