@@ -333,11 +333,81 @@ class CloudMixin:
         store.save_calendar(new)
         return {"label": new.academic_year, "terms": len(new.trimesters), "holidays": len(new.holidays)}
 
+    # ------------------------------------------------------------------ "the administration changed something" notices
+    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end")
+
+    def _changes_path(self):
+        return self._need_store().root / "school_changes_seen.json"
+
+    def _changes_seen(self, cfg: dict):
+        """The last change number this teacher has dealt with, or None when this computer never looked (then the first look only sets the starting point, no notice)."""
+        d = self._need_store().read_json(self._changes_path(), {}, check=lambda x: isinstance(x, dict) or (_ for _ in ()).throw(ValueError("bad"))) or {}
+        mine = d.get(f"{cfg['url']}|{cfg['uid']}")
+        return int(mine) if isinstance(mine, int) and not isinstance(mine, bool) else None
+
+    def _changes_mark(self, cfg: dict, upto: int) -> None:
+        store = self._need_store()
+        d = store.read_json(self._changes_path(), {}, check=lambda x: isinstance(x, dict) or (_ for _ in ()).throw(ValueError("bad"))) or {}
+        k = f"{cfg['url']}|{cfg['uid']}"
+        d[k] = max(int(upto), int(d.get(k) or 0))
+        store.write_json(self._changes_path(), d)
+
+    def school_changes(self) -> dict:
+        """What the administration changed since this teacher last looked: {"active", "kinds", "changes", "upto", "first"}. Only for a teacher who works WITH a school (signed in, online):
+        anyone else gets active=false and nothing else. A server that is down, or not updated yet, is not an error here: the notice just is not there."""
+        cfg = self._cloud_cfg()
+        quiet = {"active": False, "kinds": [], "changes": 0, "upto": 0, "first": False}
+        if not (self.school_managed() and cfg["role"] == "teacher" and cfg.get("uid")):
+            return quiet
+        seen = self._changes_seen(cfg)
+        first = seen is None            # this computer never looked: it cannot know whether its copy is the school's current one, so it is offered the school's data once (a closed year or a new timetable)
+        try:
+            rows = self._cloud_client().select("school_changes", f"select=id,kind&id=gt.{seen or 0}&order=id&limit=1000")
+        except AppError:
+            return quiet
+        if first:
+            rows = [r for r in rows if r.get("kind") != "students"]      # a list of names changing is only information: not worth a notice on a new computer
+        kinds = sorted({r["kind"] for r in rows if r.get("kind") in self._CHANGE_KINDS}, key=self._CHANGE_KINDS.index)
+        return {"active": True, "kinds": kinds, "changes": len(rows), "upto": max((int(r["id"]) for r in rows), default=seen or 0), "first": first}
+
+    def school_changes_seen(self, upto) -> dict:
+        """The teacher dismissed the notice ("later" does NOT call this; "not now, I have seen it" does)."""
+        cfg = self._cloud_cfg()
+        if not isinstance(upto, int) or isinstance(upto, bool) or upto < 0:
+            raise AppError("bad_request", "upto must be a number.", status=400)
+        self._changes_mark(cfg, upto)
+        return {"ok": True}
+
+    def school_changes_apply(self, upto) -> dict:
+        """"Update now": take the school's timetable and calendar if they changed; the other kinds (students, year end) are only information. The notice is cleared only when it worked."""
+        cfg = self._cloud_cfg()
+        now = self.school_changes()
+        if not now["active"]:
+            raise AppError("cloud_not_set", "This computer is not working with a school.", status=409)
+        if not isinstance(upto, int) or isinstance(upto, bool) or upto < 0:
+            upto = now["upto"]
+        out: dict = {"timetable": None, "calendar": None}
+        if "timetable" in now["kinds"] or "year_end" in now["kinds"]:      # a closed year makes the old local timetable last year's: the school's one replaces it
+            out["timetable"] = self.timetable_from_school(True)
+        if "calendar" in now["kinds"]:
+            try:
+                out["calendar"] = self.calendar_from_school()
+            except AppError as e:
+                if e.code != "calendar_not_published":
+                    raise
+        self._changes_mark(cfg, min(upto, now["upto"]) if now["upto"] else upto)
+        return out
+
     def cloud_sync_classes(self) -> dict:
         """Tell the school server which classes this teacher teaches (class and subject only, no student names), so the families can write to the right teacher."""
         cfg = self._cloud_cfg()
         if cfg["role"] not in ("teacher", "admin") or not cfg.get("uid"):
             raise AppError("cloud_staff_only", "Sign in with a teacher account first.", status=403)
+        if cfg["role"] == "teacher" and cfg.get("url") and cfg.get("key") and cfg.get("mode") == "online":
+            # The administration changed the timetable (or closed the year) and this computer has not taken it yet: its own copy is LAST year's. Pushing it would link the teacher
+            # to classes that are no longer theirs, so nothing is pushed until the teacher has taken the school's timetable (the notice offers it).
+            if {"timetable", "year_end"} & set(self.school_changes()["kinds"]):
+                return {"classes": 0, "added": 0, "skipped": [], "held": True}
         store = self._need_store()
         tt = store.load_timetable()
         rooms = {r for day in tt.grid.values() for r in day.values() if r}

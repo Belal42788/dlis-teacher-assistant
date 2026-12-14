@@ -889,6 +889,33 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)             # and when it comes back the family sees its published result again
         self.assertEqual(self.run_sql("select released_class from results where student_code = 'rs1';"), "c1")
 
+    def test_31_the_administration_changes_leave_a_notice_only_staff_can_read(self):
+        self.run_sql("delete from school_changes;")
+        self.ok(ADMIN, "insert into class_timetable (class_id, day, period, subject) values ('c1','mon','1','ICT') on conflict (class_id, day, period) do update set subject = excluded.subject;")
+        self.ok(ADMIN, "update class_timetable set teacher = 'x' where true;")
+        self.assertIn("timetable", self.ok(T1, "select kind from school_changes;"))
+        self.assertIn("timetable", self.ok(ADMIN, "select kind from school_changes;"))
+        self.assertEqual(self.count(P1, "school_changes"), 0)                                 # a family reads nothing
+        self.no("anon", "select * from school_changes;")
+        # a teacher and a family cannot write a notice, nor change or erase one
+        self.no(T1, "insert into school_changes (kind) values ('timetable');")
+        self.no(P1, "insert into school_changes (kind) values ('timetable');")
+        self.no(T1, "delete from school_changes where true;")
+        self.no(T1, "update school_changes set kind = 'calendar' where true;")
+        # a change by a teacher (not the administration) writes nothing, because the table refuses it first
+        before = self.count(ADMIN, "school_changes")
+        self.untouched(T1, "update class_timetable set subject = 'zzz' where true;")
+        self.assertEqual(self.count(ADMIN, "school_changes"), before)
+        # a bulk change in one go is ONE notice
+        self.run_sql("delete from school_changes;")
+        self.ok(ADMIN, "insert into students (code, class_id, grade_id) values ('bn1','c1','g4'),('bn2','c1','g4'),('bn3','c1','g4') on conflict (code) do nothing;")
+        self.assertEqual(self.count(ADMIN, "school_changes", "kind = 'students'"), 1)
+        # the calendar and the year end each leave their own
+        self.ok(ADMIN, "insert into school_years (label) values ('2031-2032') on conflict (label) do update set updated_at = now();")
+        self.assertEqual(self.count(ADMIN, "school_changes", "kind = 'calendar'"), 1)
+        self.run_sql("insert into year_end_runs (label) values ('2031-2032');")                # only the year-end function writes here, so the test plays that part
+        self.assertEqual(self.count(ADMIN, "school_changes", "kind = 'year_end'"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

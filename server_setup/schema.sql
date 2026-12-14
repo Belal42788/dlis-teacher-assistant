@@ -1003,3 +1003,35 @@ begin
 end $$;
 revoke all on function run_year_end(text, text[]) from public, anon;
 grant execute on function run_year_end(text, text[]) to authenticated;
+
+-- ============================================================ what the administration changed (for the teachers' "update now" notice)
+-- One line each time the administration changes the timetable, the calendar, the student lists or closes a year. It holds no names or details, only WHAT kind of thing changed and WHEN,
+-- so a connected teacher's app can say "the administration changed the timetable" and offer to take it. Only the triggers write here; staff read; families and anonymous nobody.
+create table if not exists school_changes (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  kind text not null check (kind in ('timetable','calendar','students','year_end')),
+  txid bigint not null default txid_current()
+);
+create index if not exists i_school_changes_tx on school_changes (txid, kind);
+alter table school_changes enable row level security;
+drop policy if exists p_school_changes_read on school_changes;
+create policy p_school_changes_read on school_changes for select using ((select my_role()) in ('admin','teacher'));
+revoke all on school_changes from public, anon, authenticated;
+revoke all on sequence school_changes_id_seq from public, anon, authenticated;
+grant select on school_changes to authenticated;
+create or replace function note_school_change() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  -- fires for each row that REALLY changed (a refused or empty write leaves no notice); one line per kind per transaction, so 300 students changed at once is one notice, not 300
+  insert into school_changes (kind) select tg_argv[0] where not exists (select 1 from school_changes where kind = tg_argv[0] and txid = txid_current());
+  return null;
+end $$;
+revoke all on function note_school_change() from public, anon, authenticated;
+drop trigger if exists tg_note_timetable on class_timetable;
+create trigger tg_note_timetable after insert or update or delete on class_timetable for each row execute function note_school_change('timetable');
+drop trigger if exists tg_note_calendar on school_years;
+create trigger tg_note_calendar after insert or update or delete on school_years for each row execute function note_school_change('calendar');
+drop trigger if exists tg_note_students on students;
+create trigger tg_note_students after insert or update or delete on students for each row execute function note_school_change('students');
+drop trigger if exists tg_note_year_end on year_end_runs;
+create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');

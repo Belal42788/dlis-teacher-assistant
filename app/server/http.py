@@ -38,7 +38,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/school-changes|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -341,6 +341,9 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/school-calendar", lambda m, b: svc.school_calendar()),
             ("POST", r"/api/school-calendar/publish", lambda m, b: svc.calendar_publish()),
             ("POST", r"/api/school-calendar/pull", lambda m, b: svc.calendar_from_school()),
+            ("GET", r"/api/school-changes", lambda m, b: svc.school_changes()),
+            ("POST", r"/api/school-changes/seen", lambda m, b: svc.school_changes_seen((b or {}).get("upto"))),
+            ("POST", r"/api/school-changes/apply", lambda m, b: svc.school_changes_apply((b or {}).get("upto"))),
             ("POST", r"/api/fs/native", lambda m, b: svc.pick_folder_native(b.get("start", ""))),
             ("GET", r"/api/fs/list", lambda m, b: svc.fs_list(q.get("path", ""))),
             ("POST", r"/api/fs/mkdir", lambda m, b: svc.fs_mkdir(b.get("parent", ""), b.get("name", ""))),

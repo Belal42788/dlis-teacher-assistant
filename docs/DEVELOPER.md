@@ -62,7 +62,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 595 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 922 |
+| `CloudMixin` | `app/server/cloud_service.py` | 992 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 193 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
@@ -90,7 +90,7 @@ Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), 
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
-`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
+`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
 <!-- /AUTO:datafiles -->
 
 ## Keeping the code healthy
@@ -261,6 +261,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/school-calendar` | `school_calendar` |
 | POST | `/api/school-calendar/publish` | `calendar_publish` |
 | POST | `/api/school-calendar/pull` | `calendar_from_school` |
+| GET | `/api/school-changes` | `school_changes` |
+| POST | `/api/school-changes/seen` | `school_changes_seen` |
+| POST | `/api/school-changes/apply` | `school_changes_apply` |
 | POST | `/api/fs/native` | `pick_folder_native` |
 | GET | `/api/fs/list` | `fs_list` |
 | POST | `/api/fs/mkdir` | `fs_mkdir` |

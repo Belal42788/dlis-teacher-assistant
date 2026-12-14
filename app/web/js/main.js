@@ -11,6 +11,7 @@ import { openQuick } from "./components/quick.js";
 import { showWhatsNew } from "./components/whatsnew.js";
 import { drawAiBall, showAiBall } from "./components/ai_ball.js";
 import { mailDeveloper } from "./components/dev_mail.js";
+import { hostEl as noticeHost, watchSchoolChanges, checkNow as checkSchoolChanges } from "./components/school_notice.js";
 import { startReminders } from "./reminders.js";
 
 installValidation();   // every action button first checks the fields around it
@@ -222,7 +223,8 @@ window.addEventListener("dlis-net", (e) => paintNet(e.detail));
 // Paints the "connected to school server" chip and the admin-only nav links; re-run after every shell redraw.
 function paintNet(c) {
   if (c) lastNet = c;
-  if (c && c.signed_in && c.role && !c.it) watchUnread();      // signing in after the program opened must start the message watcher too
+  if (c && c.signed_in && c.role && !c.it) watchUnread();
+  if (c && c.signed_in && c.role === "teacher" && !c.it) watchSchoolChanges(() => reloadApp());      // the administration's changes reach a connected teacher as a notice, never by themselves      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
   document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
   document.querySelectorAll('.nav a[data-page="messages"]').forEach((a) => { a.hidden = !!n.it; });      // IT never sees the families' conversations   // only the teachers' follow-up hides; the other school-server pages say "not connected"
@@ -245,11 +247,13 @@ function drawShell() {
         h("div", { class: "nav" }, PAGES.filter((p) => p.group === "end").map(link)),
         h("div", { class: "who" }, h("b", {}, s.teacher_name || "—"), s.subject || ""))),
     h("nav", { class: "nav sub", "aria-label": t("main_menu") }, PAGES.filter((p) => p.icon && GROUPS.includes(p.group)).map(link)),
+    noticeHost(),
     h("main", { class: "main", id: "main", tabindex: "-1" }),
     h("button", { class: "fb-btn", "aria-label": t("fb_title"), onClick: feedbackDialog }, t("fb_btn"))));
   drawAiBall(root.firstChild, (id) => { location.hash = `#/${id}`; });
   showAiBall((location.hash.replace(/^#\//, "") || "today").split("?")[0]);
   setGroup(openGroup);
+  if (lastNet && lastNet.signed_in && lastNet.role === "teacher" && !lastNet.it) checkSchoolChanges();      // the shell was drawn again: the notice is drawn again too
 }
 
 // What was typed on a page is kept while the teacher visits another tab, and comes back when they return.

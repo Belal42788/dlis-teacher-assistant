@@ -805,7 +805,7 @@ html[dir="ltr"] .btn { white-space: normal; }
 .src-pick-box { margin-bottom: .7rem; }
 
 /* ---------- the shell: one bar on top (groups), the pages of the open group under it ---------- */
-.shell { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.shell { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); }
 .top { display: flex; align-items: center; gap: 1rem; padding: .4rem 1.2rem; color: var(--indigo); background: linear-gradient(100deg, rgba(222,240,249,.78) 0%, rgba(238,247,232,.78) 100%); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 -1px 0 rgba(42,42,114,.08); position: relative; z-index: 5; }
 .brand { display: flex; align-items: center; gap: .6rem; }
 .mark { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,.8); box-shadow: 0 1px 4px rgba(42,42,114,.14); }
@@ -1366,3 +1366,10 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 .ms-today { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; }
 .ms-today-go { color: var(--blue-dark); font-weight: 600; }
 .chip .linklike { background: none; border: 0; padding: 0 .2rem; color: inherit; font: inherit; cursor: pointer; }
+
+/* the notice «the administration changed X»: one bar under the top menu, only for a teacher connected to a school */
+.school-notice { padding: .5rem 1rem 0; }
+.school-notice:empty { padding: 0; }
+.school-notice .banner { margin-bottom: 0; align-items: center; flex-wrap: wrap; }
+.school-notice .banner > .grow { flex: 1 1 14rem; }
+.school-notice .banner > .row { display: flex; gap: .4rem; }
