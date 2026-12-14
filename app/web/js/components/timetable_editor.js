@@ -34,7 +34,7 @@ export function timetableEditor({ timetable, structure, workingDays, onChange })
     : h("th", { class: `p ${isDuty(c) ? "duty-h" : "info-h"} ${c.kind}`, scope: "col" },
       h("div", { class: "pn" }, t(isDuty(c) ? `duty_${c.kind}` : `slot_${c.kind}`)), timeText(c.span.start, c.span.end)));
 
-  // KG and primary have their break earlier, so the same lesson number is at another time for them: a lesson of such a class shows its own time under the box.
+  // KG and primary have their break earlier, so the same lesson number is at another time for them: a lesson of such a class shows its own time INSIDE the lesson's box (a small band at the bottom, with a clock), never outside it.
   const ownTime = (roomId, p) => {
     const room = rooms.find((x) => x.id === roomId), grade = room && (structure.grades || []).find((g) => g.id === room.grade_id);
     const own = ((timetable.stages || {})[grade && grade.stage_id] || {}).periods?.find((x) => x.name === p.name);
@@ -46,11 +46,18 @@ export function timetableEditor({ timetable, structure, workingDays, onChange })
         "aria-label": `${dayName(day)} - ${t("period_n", { n: c.p.name })}`,
         onChange: (e) => { (grid[day] ||= {})[c.p.name] = e.target.value; sel.classList.toggle("filled", !!e.target.value); tint(); changed(); },
       }, options());
-      const alt = h("div", { class: "times alt dir-ltr" });
-      const tint = () => { const r = rooms.find((x) => x.id === sel.value); sel.style.setProperty("--tone", r ? stageTone(r.grade_id) : ""); const o = ownTime(sel.value, c.p); alt.textContent = o ? `${fmt12(o.start)} – ${fmt12(o.end)}` : ""; alt.hidden = !o; };
+      const own = h("div", { class: "own-time", title: t("tt_own_time") }, icon("clock"), h("span", { class: "ot-a dir-ltr" }), h("span", { class: "ot-b dir-ltr" }));
+      const box = h("div", { class: "lbox" }, sel, own);
+      const tint = () => {
+        const r = rooms.find((x) => x.id === sel.value); box.style.setProperty("--tone", r ? stageTone(r.grade_id) : "");
+        const o = ownTime(sel.value, c.p);
+        own.querySelector(".ot-a").textContent = o ? fmt12(o.start) : ""; own.querySelector(".ot-b").textContent = o ? fmt12(o.end) : ""; own.hidden = !o;
+        box.classList.toggle("has-own", !!o); box.classList.toggle("filled", !!sel.value);
+        sel.title = o ? t("tt_own_time") : "";
+      };
       sel.value = (grid[day] || {})[c.p.name] || ""; tint();
       sel.classList.toggle("filled", !!sel.value);
-      return h("td", {}, sel, alt);
+      return h("td", {}, box);
     }
     if (!isDuty(c)) return h("td", { class: "info-cell" });
     const on = (duties[day] || []).includes(c.kind);

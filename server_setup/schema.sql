@@ -336,8 +336,15 @@ $$ select exists (select 1 from threads t where t.id = p_thread and (
 create or replace function message_visible(p_message uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from messages m where m.id = p_message and thread_visible(m.thread_id)) $$;
 
+-- The read rules for threads and messages are written as plain expressions, not as a function call per row: a function that runs once for every row of a big
+-- table made the lists slow (it cannot be planned as one query). Here the planner evaluates the caller's id and role once, and looks the family links up
+-- as a set. The rule is the same as thread_can_see above (which stays for inserts and for thread_writable).
 drop policy if exists p_thr_read on threads;
-create policy p_thr_read on threads for select using (thread_can_see(teacher_id, student_code, kind));
+create policy p_thr_read on threads for select using (
+  teacher_id = (select auth.uid())
+  or (select my_real_role()) = 'admin'
+  or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
+  or (kind = 'student_teacher' and student_code in (select student_code from student_accounts where user_id = (select auth.uid()))));
 drop function if exists thread_can_see(uuid, text);               -- the first version did not look at the kind of talk
 drop policy if exists p_thr_new on threads;
 create policy p_thr_new on threads for insert with check (
@@ -347,7 +354,9 @@ create policy p_thr_new on threads for insert with check (
     or (kind = 'student_teacher' and (select my_real_role()) = 'student' and is_student_account(student_code))));
 
 drop policy if exists p_msg_read on messages;
-create policy p_msg_read on messages for select using (thread_visible(thread_id) and (not hidden or (select my_real_role()) = 'admin'));
+create policy p_msg_read on messages for select using (
+  ((select my_real_role()) = 'admin' or thread_id in (select t.id from threads t))       -- threads: only the conversations the caller may read (p_thr_read)
+  and (not hidden or (select my_real_role()) = 'admin'));
 drop policy if exists p_msg_send on messages;
 create policy p_msg_send on messages for insert with check (sender_id = (select auth.uid()) and not hidden and thread_writable(thread_id));
 drop policy if exists p_msg_hide on messages;
@@ -623,13 +632,22 @@ grant execute on function restore_school_year(text) to authenticated;
 -- Nothing reaches it unless the administration ticked "show on the website" AND the announcement is for everyone ('all') AND it is current.
 -- Two separate locks, so a mistake in one is not enough:
 --   1. the table refuses on_website = true on an announcement that is not for everyone (a check), and
---   2. the view repeats both tests in its own where clause. The view runs with its owner's rights (anyone may read it, nobody can write through it),
---      so its where clause is the whole protection: it shows only the columns below, never who wrote the announcement.
+--   2. the view repeats both tests in its own where clause. The view runs with the CALLER's rights (security_invoker, as Supabase's advisor asks), and
+--      the public may read only announcements that pass the same two tests (policy p_ann_public_read) and only the columns the view shows, never who wrote it.
 alter table announcements add column if not exists on_website boolean not null default false;
 alter table announcements drop constraint if exists announcements_site_needs_all;
 alter table announcements add constraint announcements_site_needs_all check (not on_website or audience = 'all');
 
-create or replace view public_news with (security_invoker = false) as
+-- the public (not signed in, or signed in without a role) may read an announcement only when it is ticked for the website, for everyone, and current
+drop policy if exists p_ann_public_read on announcements;
+create policy p_ann_public_read on announcements for select to anon, authenticated using (
+  on_website is true and audience = 'all'
+  and starts_on <= current_date and (ends_on is null or ends_on >= current_date));
+-- the anonymous visitor gets only the columns the view shows plus the four the tests above need (never created_by)
+revoke all on announcements from anon;
+grant select (id, title, body, title_en, body_en, image_path, image_path_en, starts_on, ends_on, created_at, on_website, audience) on announcements to anon;
+
+create or replace view public_news with (security_invoker = true) as
 select id, title, body, title_en, body_en, image_path, image_path_en, starts_on, created_at
 from announcements
 where on_website is true
@@ -637,8 +655,10 @@ where on_website is true
   and starts_on <= current_date
   and (ends_on is null or ends_on >= current_date);
 
--- Supabase gives every new object in this schema full rights to the public roles. A plain view like this one can be written through, and it runs with the
--- owner's rights: leaving those rights would let anyone on the internet change or delete announcements. Only reading is given back.
+-- (create or replace keeps the view's setting only when it is stated, so it is stated again here for a server that already has the older view)
+alter view public_news set (security_invoker = true);
+-- Supabase gives every new object in this schema full rights to the public roles. A plain view like this one can be written through:
+-- leaving those rights would let anyone on the internet change or delete announcements. Only reading is given back.
 revoke all on public_news from public, anon, authenticated;
 grant select on public_news to anon, authenticated;
 notify pgrst, 'reload schema';

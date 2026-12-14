@@ -548,7 +548,14 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, f"update announcements set audience = 'parents', on_website = false where id = '{n % 1}';")
         self.assertEqual({x for x in self.ok("anon", "select title from public_news;").splitlines()}, {"n2"})
         # the public page can read, and nothing else
-        self.assertEqual(self.count("anon", "announcements"), 0)
+        # (the view runs with the caller's rights, so the public may read the ticked rows of the table itself, and nothing else)
+        self.assertEqual(self.count("anon", "announcements"), self.count("anon", "public_news"))
+        self.assertEqual(self.count("anon", "announcements", "title not in ('n2')"), 0)
+        self.no("anon", "select created_by from announcements;")                                                       # never who wrote it
+        self.no("anon", "select count(*) from announcements where audience = 'x' and created_by is not null;")
+        self.assertEqual(self.run_sql("select reloptions::text from pg_class where relname = 'public_news';"), "{security_invoker=true}")
+        self.no("anon", "insert into announcements (title) values ('x');")
+        self.no("anon", "update announcements set title = 'x';")
         for sql in (f"update public_news set title = 'hacked' where id = '{n % 2}';", f"delete from public_news where id = '{n % 2}';",
                     "insert into public_news (title, starts_on) values ('x', current_date);"):
             self.no("anon", sql)
@@ -799,6 +806,27 @@ class TestServerRules(unittest.TestCase):
         for who in (ADMIN, T1, "anon"):
             self.no(who, "insert into audit_quiet (txid) values (txid_current());")
             self.no(who, "select * from audit_quiet;")
+
+    def test_28_the_fast_read_rules_show_exactly_what_the_function_rules_showed(self):
+        # a teacher who is also a parent of a child (two roles in one account) reads both talks of that child (parents watch the child's talks too),
+        # and nothing of other children; a hidden message stays hidden from everybody except the administration
+        DUAL = "00000000-0000-0000-0000-0000000002a1"
+        self.run_sql(f"""insert into auth.users (id, email) values ('{DUAL}', 'dualparent');
+            update profiles set role = 'teacher', full_name = 'Dina Teacher-Parent' where id = '{DUAL}';
+            insert into parent_students (parent_id, student_code) values ('{DUAL}', 'st1');""")
+        self.assertEqual(self.count(DUAL, "threads"), 2)
+        self.assertEqual(self.count(DUAL, "threads", "student_code <> 'st1'"), 0)
+        for t in (THREAD_P, THREAD_S):                                           # the same as the family's own account sees
+            self.assertEqual(self.count(DUAL, "messages", f"thread_id = '{t}'"), self.count(P1, "messages", f"thread_id = '{t}'"))
+            self.assertGreater(self.count(DUAL, "messages", f"thread_id = '{t}'"), 0)
+        self.run_sql(f"update messages set hidden = true where thread_id = '{THREAD_P}' and body = 'Hello teacher';")
+        self.assertEqual(self.count(DUAL, "messages", f"thread_id = '{THREAD_P}'"), 1)
+        self.assertEqual(self.count(P1, "messages", f"thread_id = '{THREAD_P}'"), 1)
+        self.assertEqual(self.count(ADMIN, "messages", f"thread_id = '{THREAD_P}'"), 2)
+        self.run_sql(f"update messages set hidden = false where thread_id = '{THREAD_P}';")
+        self.run_sql(f"delete from parent_students where parent_id = '{DUAL}';")
+        self.assertEqual(self.count(DUAL, "threads"), 0)                         # the link is gone: so is the access
+        self.assertEqual(self.count(DUAL, "messages"), 0)
 
 
 if __name__ == "__main__":
