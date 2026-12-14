@@ -32,16 +32,17 @@ export function yearEndPanel({ reloadApp }) {
       r.empty.length ? h("p", {}, t("ye_res_empty", { list: r.empty.join("، ") })) : null,
       h("p", { class: "small dir-ltr" }, `Archive: ${r.archive}`), h("p", { class: "small dir-ltr" }, `Backup: ${r.backup}`),
       r.server_changes ? h("p", { class: "small" }, t("ye_res_server")) : null,
-      r.server_changes ? serverCard({ pending: true, moved: r.server_moved, removed: r.server_removed }) : null,
+      serverCard({ pending: true, moved: r.server_moved, removed: r.server_removed }, !r.server_changes),      // (an administration computer that has no codes still gets the server step: the server moves everyone itself)
       h("div", { class: "row" }, h("a", { class: "btn", href: "#/classes" }, icon("classes"), t("ye_go_classes")), h("button", { class: "btn", onClick: () => reloadApp(false) }, icon("check"), t("ye_reload"))))));
   }
 
   // Step 2, the administration only: the school server follows (students move up there, those who left are removed, old marks and files are cleared).
-  function serverCard(srv) {
+  function serverCard(srv, quiet = false) {
     const card = h("div", { class: "panel ye-server", hidden: true });      // it shows only when it has something to say: never an empty white box
     if (!srv || (!srv.pending && !srv.done)) return card;
     const show = (...kids) => { card.hidden = false; card.replaceChildren(...kids); };
     api.get("/api/cloud").then((c) => {
+      if (quiet && (!c.signed_in || c.role !== "admin")) return;                   // a teacher who works alone is told nothing about a school server
       if (!c.signed_in) return show(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ye_srv_offline"))));
       if (c.role !== "admin") return show(h("div", { class: "banner info" }, icon("info"), h("div", {}, t("ye_srv_admin_only"))));
       if (srv.done) return show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, t("ye_srv_done"))));
@@ -72,6 +73,7 @@ export function yearEndPanel({ reloadApp }) {
       const r = await guarded(() => api.post("/api/yearend", { confirm: true, again: again.checked, leaving: Object.fromEntries(Object.entries(leaving).map(([k, v]) => [k, [...v]]).filter(([, v]) => v.length)) }));
       if (r) done(r);
     } }, icon("check"), t("ye_start"));
+    const elsewhere = p.rooms.filter((r) => r.fate === "elsewhere").reduce((n, r) => n + r.students.length, 0);
     box.replaceChildren(
       h("p", { class: "muted" }, t("ye_lead")),
       h("ol", { class: "ye-steps" }, h("li", {}, t("ye_step1")), h("li", {}, t("ye_step2")), h("li", {}, t("ye_step3")), h("li", {}, t("ye_step4"))),
@@ -79,6 +81,7 @@ export function yearEndPanel({ reloadApp }) {
       serverCard(p.last.server),
       h("h3", {}, t("ye_rooms")), h("p", { class: "muted small" }, t("ye_leaving_hint")),
       p.rooms.length ? h("div", { class: "ye-rooms" }, p.rooms.map(roomCard)) : h("p", { class: "muted" }, t("ye_no_rooms")),
+      elsewhere ? h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ye_elsewhere_warn", { n: elsewhere }))) : null,      // these names leave the class lists: say it before the button, not after
       h("label", { class: "row ye-ok" }, ok, h("span", {}, t("ye_confirm", { label: p.label }))), h("div", { class: "row" }, run));
   }
   guarded(load);

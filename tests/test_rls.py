@@ -727,6 +727,9 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('st90', 1, 3, 'ICT', 'quiz', 5, 10);")
         self.assertEqual(self.run_sql("select absent::text from grades where student_code = 'st90';"), "false")
         self.run_sql("insert into year_archive (year_label, source, row) values ('2020-2021', 'grades', '{\"student_code\": \"st91\", \"trimester\": 1, \"week\": 1, \"subject\": \"ICT\", \"item\": \"old\", \"score\": 3, \"max_score\": 10, \"updated_at\": \"2021-01-01T00:00:00Z\"}'::jsonb);")
+        # a restore never lands on top of the current year's marks (it would mix the two years and drop the rows that collide): it refuses, and says why
+        self.assertIn("would mix the two years", self.psql("select restore_school_year('2020-2021');", ADMIN).stderr)
+        self.run_sql("delete from grades; delete from results; delete from results_release;")                     # (the test's own live rows go: the current year is empty again)
         self.ok(ADMIN, "select restore_school_year('2020-2021');")
         self.assertEqual(self.run_sql("select absent::text from grades where student_code = 'st91' and item = 'old';"), "false")
         # the owner of a subject in a class: the administration writes it, the class's families and the staff read it
@@ -844,7 +847,7 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, "update students set class_id = 'c2', grade_id = 'g5' where code = 'mv1';")
         self.assertEqual(self.count(P3, "results", "student_code = 'mv1'"), 1)      # the published result did not disappear from the family
         self.assertEqual(self.count(T2, "grades", "student_code = 'mv1'"), 1)       # the new teacher reads the history the previous teacher wrote
-        self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 1)       # (the previous teacher still reads his own rows: reading is not changed here)
+        self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 0)       # the previous teacher no longer reads the marks of a child he does not teach any more
         self.ok(T2, up_grade(9))                                                   # her weekly send lands on the old row and takes it over
         self.assertEqual(self.run_sql("select teacher_id::text || ':' || score::text from grades where student_code = 'mv1';"), f"{T2}:9")
         self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 0)       # now it is hers alone
@@ -864,6 +867,19 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.run_sql("select teacher_id::text || ':' || final_score::text from results where student_code = 'mv1';"), f"{T2}:5")
         # a mark can never be written for a child of a class the teacher does not teach
         self.no(T1, up_grade(3))
+
+    def test_30_a_restored_year_brings_its_published_results_back_visible_to_the_family(self):
+        self.run_sql(f"""delete from results; delete from results_release; delete from grades;
+            insert into students (code, class_id, grade_id, display_name) values ('rs1','c1','g4','Restored Child') on conflict (code) do nothing;
+            insert into parent_students (parent_id, student_code) values ('{P3}','rs1') on conflict do nothing;
+            insert into results (student_code, trimester, subject, final_score, teacher_id) values ('rs1',1,'ICT',9,'{T1}');""")
+        self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1', 1);")
+        self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)
+        self.ok(ADMIN, "select archive_school_year('2030-2031');")
+        self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 0)             # the year is closed: nothing of it is live
+        self.ok(ADMIN, "select restore_school_year('2030-2031');")
+        self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)             # and when it comes back the family sees its published result again
+        self.assertEqual(self.run_sql("select released_class from results where student_code = 'rs1';"), "c1")
 
 
 if __name__ == "__main__":

@@ -461,7 +461,7 @@ drop trigger if exists t_own_grades on grades;
 create trigger t_own_grades before insert or update on grades for each row execute function own_the_row();
 
 drop policy if exists p_grades_read on grades;
-create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or grade_row_mine(student_code, teacher_id))) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
+create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
   or student_code in (select student_code from student_accounts where user_id = (select auth.uid())));
 
 drop policy if exists p_grades_write on grades;
@@ -552,7 +552,7 @@ create policy p_release_write on results_release for all using ((select my_role(
 drop policy if exists p_results_read on results;
 create policy p_results_read on results for select using (
   (select my_role()) = 'admin'
-  or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or grade_row_mine(student_code, teacher_id)))
+  or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id))
   or ((released_class is not null
        or exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code))
       and (student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
@@ -647,6 +647,10 @@ $$
 declare g int; r int; rr int;
 begin
   if my_role() is distinct from 'admin' then raise exception 'administration only'; end if;
+  -- the archive goes back into the live tables, which hold the CURRENT year: with this year's marks already there it would mix the two years (and drop the rows that collide). It refuses instead.
+  if exists (select 1 from grades) or exists (select 1 from results) or exists (select 1 from results_release) then
+    raise exception 'the current year already has marks or results: restoring % now would mix the two years', p_label;
+  end if;
   insert into grades select x.* from jsonb_populate_recordset(null::grades, (select coalesce(jsonb_agg(row || jsonb_build_object('absent', coalesce((row ->> 'absent')::boolean, false))), '[]'::jsonb) from year_archive where year_label = p_label and source = 'grades')) x on conflict do nothing;
   get diagnostics g = row_count;
   insert into results select x.* from jsonb_populate_recordset(null::results, (select coalesce(jsonb_agg(row), '[]'::jsonb) from year_archive where year_label = p_label and source = 'results')) x on conflict do nothing;
