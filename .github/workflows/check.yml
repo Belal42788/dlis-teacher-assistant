@@ -22,12 +22,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
-      - run: python -m pip install -r requirements.txt playwright pyyaml
+      - run: python -m pip install -r requirements-test.txt
       - name: Browser for the screen tests
         run: python -m playwright install --with-deps chromium
       - name: Code checker (unused names, hidden errors)
         if: runner.os == 'Linux'
-        run: python -m pip install ruff && ruff check app scripts tests
+        run: ruff check app scripts tests
       - name: Workflow files (GitHub's own rules)
         if: runner.os == 'Linux'
         run: |
@@ -38,6 +38,8 @@ jobs:
         run: sh scripts/check_i18n.sh
       - name: Unit tests (also the code-health rules)
         run: python -m unittest discover -s tests
+        env:
+          DLIS_REQUIRE_DB: ${{ runner.os == 'Linux' && '1' || '' }}      # the server-rule tests must RUN on Linux, not be skipped
       - name: A school year of data, many requests at once, a folder name in Arabic, a damaged file
         run: python scripts/stress.py
       - name: Screen tests (the whole app, Arabic and English)
@@ -62,6 +64,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - run: python -m pip install -r requirements.txt pyyaml
+      - run: python -m pip install -r requirements-test.txt
       - name: Unit tests on Python 3.11
         run: python -m unittest discover -s tests
+        env:
+          DLIS_REQUIRE_DB: "1"

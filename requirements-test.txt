@@ -1,0 +1,5 @@
+# Everything the tests and checks need, on top of the program's own libraries (the installer does not carry these)
+-r requirements.txt
+pyyaml>=6.0
+playwright>=1.40
+ruff>=0.5

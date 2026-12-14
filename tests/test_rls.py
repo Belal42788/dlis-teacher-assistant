@@ -4,7 +4,7 @@ Supabase is PostgreSQL with a few extras (the `auth` and `storage` schemas, the 
 run the real schema.sql (twice, because the school may run it again), and then act as each kind of person to check what the rules allow and refuse:
 who can read whose grades, who can start a conversation, who can read it, and what the administration can do.
 
-It needs the PostgreSQL programs (they are on the GitHub Linux machine). Where they are not installed the test is skipped, it does not fail.
+It needs the PostgreSQL programs (they are on the GitHub Linux machine). Where they are not installed the test is skipped, it does not fail, unless DLIS_REQUIRE_DB=1 is set (CI sets it on Linux).
 The tests run in order and share one database, so each one builds on the one before it (the names start with a number)."""
 import glob
 import json
@@ -59,10 +59,15 @@ THREAD_P, THREAD_S = "00000000-0000-0000-0000-00000000f001", "00000000-0000-0000
 MSG1 = "00000000-0000-0000-0000-00000000e001"
 
 
-@unittest.skipUnless(PG, "PostgreSQL is not installed here")
+REQUIRED = os.environ.get("DLIS_REQUIRE_DB") == "1"      # CI sets it on Linux: no PostgreSQL there is a failure, not a skip
+
+
+@unittest.skipUnless(PG or REQUIRED, "PostgreSQL is not installed here")
 class TestServerRules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not PG:
+            raise RuntimeError("DLIS_REQUIRE_DB=1 but the PostgreSQL programs are not installed: the server rules were NOT tested")
         cls.dir = tempfile.mkdtemp(prefix="dlis_pg_")
         cls.as_postgres = []
         if os.geteuid() == 0:                      # PostgreSQL refuses to start as root

@@ -134,6 +134,18 @@ Other robots: **Dependabot** (`.github/dependabot.yml`) opens a weekly pull requ
 * Student names are never sent to an AI service.
 * Fixed DLIS Word templates; the app only fills them.
 
+## Known limits of the school notices
+The notice «the administration changed X» (`school_changes`, `school_notice.js`) and the hold on `cloud_sync_classes` are best-effort. Two cases get NO notice and NO hold, on purpose, and nothing is shown to the teacher:
+* The school server is down, or `schema.sql` has not been run there (no `school_changes` table): `school_changes()` answers "no notice" instead of an error, so the old local classes can still be pushed. A down server refuses the push anyway; a server without the table does not, but the server still refuses any class the school's class timetable does not give that teacher by name.
+* The mode is not "online" (the teacher works alone, not connected to a school): no notice is asked for, because such a teacher edits his own timetable and nothing comes from a school.
+A computer that never looked before (no saved mark) is offered the school's data once. The server stays the authority: a push can only link a teacher to a class the school's class timetable names under his name.
+
+## Known limits of the published results
+A published result is stamped `released_class` with the class the child sits in WHEN the administration publishes that class. A child who moved class and whose old class is published after the move gets nothing stamped until the class he sits in now is published.
+
+## How a batch is checked
+`DLIS_REQUIRE_DB=1` makes the server-rule tests (`tests/test_rls.py`) fail instead of skip when PostgreSQL is missing; CI sets it on Linux. A plain local run on a machine without PostgreSQL skips them, so a green local run alone proves nothing about the security rules. Test-only libraries are in `requirements-test.txt`.
+
 ## HTTP routes
 The server listens on 127.0.0.1 only and every request carries the secret token (`X-DLIS-Token`, set when the page is served). Errors come back with the status of the `AppError` (see `core/errors.py`); the front end shows a translated message when `err_<code>` exists.
 
