@@ -231,7 +231,7 @@ table.weeks tr.now { background: var(--pencil-wash); }
 .folders button { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 34px; padding: 0 .75rem; background: #fff; border: 0; border-bottom: 1px solid var(--rule); text-align: start; color: var(--ink); }
 .folders button:hover { background: var(--blue-wash); }
 .crumb { direction: ltr; text-align: start; background: var(--paper); padding: .4rem .7rem; border-radius: 7px; word-break: break-all; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; margin-bottom: .6rem; }
-#toasts { position: fixed; inset-block-end: 1rem; inset-inline-start: 50%; transform: translateX(-50%); display: grid; gap: .4rem; z-index: 80; }
+#toasts { position: fixed; inset-block-end: 1rem; inset-inline: 0; margin-inline: auto; width: max-content; max-width: min(92vw, 44rem); display: grid; gap: .4rem; z-index: 80; }   /* centred the same in Arabic and English (a 50% + translate pair centred it wrongly in the right-to-left layout and cut long messages) */
 .toast { padding: .55rem 1rem; border-radius: 8px; font-weight: 600; max-width: 90vw; }
 
 .list-row { display: grid; gap: .5rem; align-items: center; margin-bottom: .45rem; }

@@ -12,6 +12,7 @@ export class ApiError extends Error {
   }
   // Message in the user's language when we have one; otherwise the server's English text.
   get friendly() {
+    if (this.code === "cloud_error" && this.details.http === 403 && hasKey("err_cloud_403")) return t("err_cloud_403");   // the server's own English sentence means nothing to the teacher
     const key = `err_${this.code}`;
     return hasKey(key) ? (this.code === "internal" && this.message ? `${t(key)} (${this.message})` : t(key)) : this.message;
   }

@@ -759,15 +759,28 @@ class CloudMixin:
         taken = {v["activation"] for v in mapping.values()} | {v["student_activation"] for v in mapping.values() if v.get("student_activation")}
         on_server: dict = {}
         structure = store.load_structure()
-        new_students, new_codes, sheet, everyone, filled, reused = [], [], [], [], set(), 0
+        new_students, new_codes, sheet, everyone, filled, reused, moved = [], [], [], [], set(), 0, []
+        lists = {room.id: self.get_students(room.id) for room in structure.rooms}
+        # A student who changed class: the name is in a class list now that this computer has no code for, and the code this computer made for the same name in ANOTHER class is
+        # no longer in any list. That is the same child: the record, the code, the family's link and the marks move with them (nothing new is made). Only when it is clear (exactly one).
+        now_in = {f"{rid}|{n}" for rid, g in lists.items() for n in g["names"]}
+        left: dict = {}
+        for k in mapping:
+            if k not in now_in and "|" in k:
+                left.setdefault(norm_name(k.split("|", 1)[1]), []).append(k)
         for room in structure.rooms:
-            got = self.get_students(room.id)
+            got = lists[room.id]
             names = got["names"]
             has_login = not room.grade_id.startswith("kg")             # KG children are too young: their parents' account is enough
             rows = []
             for i, name in enumerate(names):
                 key = f"{room.id}|{name}"
                 english = (got["english"][i] if i < len(got["english"]) else "") or (got["auto"][i] if i < len(got["auto"]) else "")
+                if key not in mapping:
+                    gone_from = [k for k in left.get(norm_name(name), []) if k in mapping and k.split("|", 1)[0] != room.id]
+                    if len(gone_from) == 1 and sum(1 for k in now_in if k not in mapping and norm_name(k.split("|", 1)[1]) == norm_name(name)) == 1:
+                        mapping[key] = mapping.pop(gone_from[0])                      # the same record: the upsert of "everyone" below writes the new class on it
+                        moved.append({"name": name, "from": gone_from[0].split("|", 1)[0], "to": room.id})
                 if key not in mapping:
                     if room.id not in on_server:
                         on_server[room.id] = self._server_students(c, room.id)
@@ -803,7 +816,7 @@ class CloudMixin:
         self._stamp_codes(c, [code for _room, rows in sheet for _name, *codes in rows for code in codes if code])      # every code on the printed sheet works for a month from now
         store.write_json(self._codes_path(), mapping)
         out = self._codes_sheet(sheet)
-        return {**self._result(out), "new": len(new_students), "reused": reused, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
+        return {**self._result(out), "new": len(new_students), "reused": reused, "moved": moved, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
 
     @classmethod
     def _stamp_codes(cls, c, codes: list) -> None:

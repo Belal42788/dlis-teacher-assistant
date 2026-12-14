@@ -9,6 +9,7 @@ import urllib.parse
 from datetime import date
 
 from ..core import results as R
+from ..core.cloud import upsert_by_student
 from ..core.errors import AppError
 from .grades_service import pick_person
 
@@ -129,7 +130,7 @@ class ResultsMixin:
             raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous, no_average = [], [], [], [], []
+        rows, gone, missing, ambiguous, no_average, names_by_code = [], [], [], [], [], {}
         for i, s in enumerate(res["students"]):
             code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
             if many:
@@ -140,6 +141,7 @@ class ResultsMixin:
                 gone.append(code); continue
             if s["term"] is None:
                 no_average.append(s["name"])             # a final mark but no weekly marks at all: the total can never be worked out, say so
+            names_by_code[code] = s["name"]
             rows.append({"student_code": code, "trimester": tri, "subject": subject, "avg_score": s["term"], "final_score": s["final"],
                          "avg_max": s["term_max"] or res["term_of"] or 1, "final_max": s["final_max"], "parts": self._part_breakdown(res["parts"], s)})
         # what THIS account already sent for the class and term: a copy under another name, and students who are no longer in the list
@@ -153,14 +155,19 @@ class ResultsMixin:
         also = sorted({m["subject"] for m in mine if m["subject"] != subject})
         orphans = [{"code": m["student_code"], "name": names.get(m["student_code"], m["student_code"])} for m in mine if m["subject"] == subject and m["student_code"] not in known]
         q = urllib.parse.quote
+        refused: list = []
         try:
             if rows:
                 try:
-                    c.upsert("results", rows, "student_code,trimester,subject")
+                    refused_codes = set(upsert_by_student(c, "results", rows, "student_code,trimester,subject"))      # a refused child is named, the rest of the class still goes
                 except AppError as e:
                     if e.details.get("http") == 400 and e.details.get("server_code") in ("PGRST204", "42703"):
                         raise AppError("server_not_updated", "The school server is not updated for the new marks yet. Ask the administration.", status=409) from e
                     raise
+                if len(refused_codes) == len({r["student_code"] for r in rows}):          # nothing went in at all: the whole subject belongs to somebody else
+                    raise AppError("results_not_yours", "The server refused these results. Another teacher may already have sent this subject for this class: ask the administration.", status=409)
+                refused = [names_by_code.get(x, x) for x in sorted(refused_codes)]
+                rows = [r for r in rows if r["student_code"] not in refused_codes]
             for code in gone:                      # nothing to show for this student any more
                 c.delete("results", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&subject=eq.{q(subject, safe='')}")
         except AppError as e:
@@ -172,7 +179,7 @@ class ResultsMixin:
         if rows or gone:
             data[key] = {**data.get(key, {}), "uploaded": date.today().isoformat()}
             self._need_store().write_json(self._results_path(), data)
-        return {"sent": len(rows), "missing": missing, "ambiguous": ambiguous, "subject": subject, "also_sent_as": also, "orphans": orphans[:50], "no_average": no_average}
+        return {"sent": len(rows), "missing": missing, "ambiguous": ambiguous, "subject": subject, "also_sent_as": also, "orphans": orphans[:50], "no_average": no_average, "refused": refused}
 
     def results_remove(self, b: dict) -> dict:
         """Takes results off the school server on purpose: an old copy of the subject under another name, or students who left the class.

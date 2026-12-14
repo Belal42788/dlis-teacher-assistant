@@ -12,6 +12,7 @@ import urllib.parse
 from datetime import date
 
 from ..core import gradeparts as GP
+from ..core.cloud import upsert_by_student
 from ..core.errors import AppError
 from ..core.upload_check import check_document
 
@@ -245,7 +246,7 @@ class GradesMixin:
             raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous, kept = [], [], [], [], {}
+        rows, gone, missing, ambiguous, kept, name_of = [], [], [], [], {}, {}
         for i, s in enumerate(sheet["students"]):
             code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
             if many:
@@ -263,10 +264,14 @@ class GradesMixin:
             if not mine:                                          # the only marks left belong to a part that was deleted: nothing to show, and an empty "item not in ()" filter would be refused by the server
                 gone.append(code); continue
             rows += mine
+            name_of[code] = s["name"]
             kept.setdefault(tuple(sorted(r["item"] for r in mine)), []).append(code)
         q = urllib.parse.quote
+        refused_codes: set = set()
         if rows:                                                  # first what is added (it can be sent again safely), then what must disappear
-            c.upsert("grades", rows, "student_code,trimester,week,subject,item")
+            refused_codes = set(upsert_by_student(c, "grades", rows, "student_code,trimester,week,subject,item"))    # a refused child is named, the rest of the class still goes
+            rows = [r for r in rows if r["student_code"] not in refused_codes]
+            kept = {k: [x for x in v if x not in refused_codes] for k, v in kept.items()}
         for code in gone:        # an absent student shows nothing for that week
             c.delete("grades", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}")
         for items, codes in kept.items():       # a mark the teacher cleared must disappear from the portal too: students with the same items share one delete
@@ -278,7 +283,7 @@ class GradesMixin:
         if key in data and (rows or gone):        # a sheet nobody received is not "uploaded"
             data[key]["uploaded"] = date.today().isoformat()
             self._need_store().write_json(self._grades_path(), data)
-        return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing, "ambiguous": ambiguous}
+        return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing, "ambiguous": ambiguous, "refused": [name_of.get(x, x) for x in sorted(refused_codes)]}
 
 
 # ---------------------------------------------------------------- class overview (marks + lesson log)

@@ -255,3 +255,26 @@ class Cloud:
     def rpc(self, name: str, params: dict | None = None):
         """Calls a function that lives on the school server (the server decides who may)."""
         return self._call("POST", f"/rest/v1/rpc/{name}", params or {}, token=self._token())
+
+
+def upsert_by_student(c, table: str, rows: list, on_conflict: str = "") -> list:
+    """Sends the rows with `c.upsert`; when the server refuses them (403: a mark of that student belongs to somebody else) the rows are sent again one student at a time,
+    so one refused child never loses the rest of the class. Returns the student codes the server refused (empty when everything went in)."""
+    try:
+        c.upsert(table, rows, on_conflict)
+        return []
+    except AppError as e:
+        if e.details.get("http") != 403:
+            raise
+    by: dict = {}
+    for r in rows:
+        by.setdefault(r.get("student_code"), []).append(r)
+    refused = []
+    for code, part in by.items():
+        try:
+            c.upsert(table, part, on_conflict)
+        except AppError as e:
+            if e.details.get("http") != 403:
+                raise
+            refused.append(code)
+    return refused

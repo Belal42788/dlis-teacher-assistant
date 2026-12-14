@@ -11,7 +11,7 @@ function codesBox() {
     h("button", { class: "btn primary", onClick: () => guarded(async () => {
       res.textContent = t("cl_testing");
       let r; try { r = await api.post("/api/codes/prepare", {}); } catch (e) { res.textContent = ""; throw e; }
-      res.replaceChildren(`${t("cd_done", { n: r.new, total: r.total })}${r.removed_old ? " " + t("cd_removed_old", { n: r.removed_old }) : ""}${r.old_in_use ? " " + t("cd_old_in_use", { n: r.old_in_use }) : ""} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("cd_open")));
+      res.replaceChildren(`${t("cd_done", { n: r.new, total: r.total })}${r.moved?.length ? " " + t("cd_moved", { n: r.moved.length }) + " (" + r.moved.map((x) => x.name).slice(0, 8).join("، ") + ")" : ""}${r.removed_old ? " " + t("cd_removed_old", { n: r.removed_old }) : ""}${r.old_in_use ? " " + t("cd_old_in_use", { n: r.old_in_use }) : ""} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path })) }, icon("file"), t("cd_open")));
     }) }, icon("file"), t("cd_make")), res, reissueBox());
 }
 

@@ -81,6 +81,7 @@ export async function renderResults(root) {
               if (!(await confirmBox(ask, { danger: true }))) return;
               await api.post("/api/results/remove", { room_id: memo.room, trimester: memo.tri, ...body }); toast(t("rs_removed")); banner().remove();
             }) }, label);
+            if (o.refused?.length) note(t("gr_refused", { n: o.refused.length }), ": ", o.refused.slice(0, 8).join("، "));
             if (o.missing.length) note(t("gr_missing", { n: o.missing.length }), ": ", o.missing.slice(0, 8).join("، "));
             if (o.ambiguous.length) note(t("gr_ambiguous", { n: o.ambiguous.length }), ": ", o.ambiguous.slice(0, 8).join("، "));
             if (o.no_average.length) note(t("rs_no_average", { n: o.no_average.length }), ": ", o.no_average.slice(0, 8).join("، "));

@@ -150,10 +150,6 @@ drop policy if exists p_sa_read on student_accounts;  create policy p_sa_read on
 drop policy if exists p_sa_write on student_accounts; create policy p_sa_write on student_accounts for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 drop policy if exists p_ps_write on parent_students; create policy p_ps_write on parent_students for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
-drop policy if exists p_grades_read on grades;
-create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
-  or student_code in (select student_code from student_accounts where user_id = (select auth.uid())));
-
 drop policy if exists p_pub_read on publications;
 create policy p_pub_read on publications for select using (
   (select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))
@@ -449,9 +445,28 @@ create policy p_students_read on students for select using ((select my_role()) =
 drop policy if exists p_ps_read on parent_students;
 create policy p_ps_read on parent_students for select using (parent_id = (select auth.uid()) or (select my_role()) = 'admin');
 
+-- A child who changes class keeps the marks the previous teacher wrote. Those rows belong to a teacher who no longer teaches the child; the teacher who teaches the child now
+-- may read them and take them over (the next send of that week or term writes over them and they become his). A row is "mine to work with" when I teach the child's class
+-- and its owner is me, nobody, or a teacher who no longer teaches that class. Another teacher who still teaches the class keeps his own rows apart.
+create or replace function grade_row_mine(p_student text, p_owner uuid) returns boolean language sql stable security definer set search_path = public as
+$$ select exists (select 1 from students s join teacher_classes me on me.class_id = s.class_id and me.teacher_id = auth.uid() where s.code = p_student)
+   and (p_owner is null or p_owner = auth.uid()
+        or not exists (select 1 from students s join teacher_classes o on o.class_id = s.class_id and o.teacher_id = p_owner where s.code = p_student)) $$;
+revoke all on function grade_row_mine(text, uuid) from public, anon;  grant execute on function grade_row_mine(text, uuid) to authenticated;
+-- a teacher's write always leaves the row owned by that teacher (also when the send lands on a row of the previous teacher: the "take over")
+create or replace function own_the_row() returns trigger language plpgsql security definer set search_path = public as
+$$ begin if auth.uid() is not null and my_role() = 'teacher' then new.teacher_id := auth.uid(); end if; return new; end $$;
+revoke all on function own_the_row() from public, anon, authenticated;
+drop trigger if exists t_own_grades on grades;
+create trigger t_own_grades before insert or update on grades for each row execute function own_the_row();
+
+drop policy if exists p_grades_read on grades;
+create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or grade_row_mine(student_code, teacher_id))) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
+  or student_code in (select student_code from student_accounts where user_id = (select auth.uid())));
+
 drop policy if exists p_grades_write on grades;
 create policy p_grades_write on grades for all
-  using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()) and student_code in (select code from students where class_id in (select my_taught_classes()))))
+  using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)))
   with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()) and student_code in (select code from students where class_id in (select my_taught_classes()))));
 drop policy if exists p_pub_write on publications;
 create policy p_pub_write on publications for all
@@ -489,6 +504,8 @@ create table if not exists results (
 alter table results add column if not exists avg_max numeric not null default 85;
 alter table results add column if not exists final_max numeric not null default 15;
 alter table results add column if not exists parts jsonb;
+-- the class the result was published under: the family keeps seeing its child's published result when the child later moves to another class (release is decided per class, visibility follows the result)
+alter table results add column if not exists released_class text;
 alter table results drop constraint if exists results_avg_score_check;
 alter table results drop constraint if exists results_final_score_check;
 alter table results drop constraint if exists results_marks_fit;
@@ -507,6 +524,23 @@ create table if not exists school_settings (key text primary key, value jsonb no
 create index if not exists i_results_teacher on results (teacher_id);
 alter table results enable row level security;  alter table results_release enable row level security;  alter table school_settings enable row level security;
 
+create or replace function mark_results_released() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if tg_op = 'INSERT' then
+    update results set released_class = new.class_id where trimester = new.trimester and released_class is null and student_code in (select code from students where class_id = new.class_id);
+  else
+    update results set released_class = null where released_class = old.class_id and trimester = old.trimester;
+  end if;
+  return null;
+end $$;
+revoke all on function mark_results_released() from public, anon, authenticated;
+drop trigger if exists t_mark_released on results_release;
+create trigger t_mark_released after insert or delete on results_release for each row execute function mark_results_released();
+-- results that were published before this column existed
+update results r set released_class = rr.class_id from students s join results_release rr on rr.class_id = s.class_id where s.code = r.student_code and rr.trimester = r.trimester and r.released_class is null;
+drop trigger if exists t_own_results on results;
+create trigger t_own_results before insert or update on results for each row execute function own_the_row();
+
 drop policy if exists p_release_read on results_release;
 create policy p_release_read on results_release for select using (
   (select my_role()) = 'admin'
@@ -518,17 +552,19 @@ create policy p_release_write on results_release for all using ((select my_role(
 drop policy if exists p_results_read on results;
 create policy p_results_read on results for select using (
   (select my_role()) = 'admin'
-  or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()))
-  or (exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)
+  or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or grade_row_mine(student_code, teacher_id)))
+  or ((released_class is not null
+       or exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code))
       and (student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
            or student_code in (select student_code from student_accounts where user_id = (select auth.uid())))));
 drop policy if exists p_results_write on results;
 create policy p_results_write on results for all
-  using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())
-    and student_code in (select code from students where class_id in (select my_taught_classes()))
+  using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)
+    and released_class is null
     and not exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)))
   with check ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())
     and student_code in (select code from students where class_id in (select my_taught_classes()))
+    and released_class is null
     and not exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)));
 
 drop policy if exists p_settings_read on school_settings;

@@ -125,7 +125,7 @@ export async function renderGrades(root) {
               h("button", { class: "btn primary", onClick: () => guarded(async () => {
                 if (!(await save())) { toast(t("gr_fix_first"), "error"); return; }      // never send older marks than the ones on the screen
                 const r = await api.post("/api/grades/upload", { room_id: memo.room, trimester: memo.tri, week: memo.week });
-                toast(t("gr_sent", { n: r.sent })); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، "))));
+                toast(t("gr_sent", { n: r.sent })); if (r.refused?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_refused", { n: r.refused.length }), ": ", r.refused.slice(0, 8).join("، ")))); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، "))));
               }) }, icon("send"), t("gr_upload")),
               data.uploaded ? h("span", { class: "muted small", style: { marginInlineStart: ".6rem" } }, t("gr_uploaded_on", { d: data.uploaded })) : null)
           : h("p", { class: "muted small" }, t("gr_need_login"), " ", h("a", { href: "#/settings" }, t("nav_settings")))));

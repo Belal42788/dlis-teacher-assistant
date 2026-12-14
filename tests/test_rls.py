@@ -828,6 +828,43 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(DUAL, "threads"), 0)                         # the link is gone: so is the access
         self.assertEqual(self.count(DUAL, "messages"), 0)
 
+    def test_29_a_child_who_changes_class_keeps_marks_and_published_results(self):
+        up_grade = lambda score: (f"insert into grades (student_code, trimester, week, subject, item, score, max_score) values ('mv1',1,1,'ICT','quiz',{score},10) "
+                                  f"on conflict (student_code, trimester, week, subject, item) do update set score = excluded.score;")
+        self.run_sql(f"""insert into students (code, class_id, grade_id, display_name) values ('mv1','c1','g4','Moved Child');
+            insert into grades (student_code, trimester, week, subject, item, score, max_score, teacher_id) values ('mv1',1,1,'ICT','quiz',6,10,'{T1}');
+            insert into results (student_code, trimester, subject, avg_score, final_score, teacher_id) values ('mv1',1,'ICT',60,12,'{T1}');
+            update profiles set role = 'parent' where id = '{P3}';
+            insert into parent_students (parent_id, student_code) values ('{P3}','mv1');""")
+        self.no(T2, up_grade(9))                                                   # not T2's child yet
+        self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1', 1);")
+        self.assertEqual(self.count(P3, "results", "student_code = 'mv1'"), 1)      # published: the family reads it
+        self.assertEqual(self.run_sql("select released_class from results where student_code = 'mv1';"), "c1")
+        # the child moves to c2 (Ms T2's class)
+        self.ok(ADMIN, "update students set class_id = 'c2', grade_id = 'g5' where code = 'mv1';")
+        self.assertEqual(self.count(P3, "results", "student_code = 'mv1'"), 1)      # the published result did not disappear from the family
+        self.assertEqual(self.count(T2, "grades", "student_code = 'mv1'"), 1)       # the new teacher reads the history the previous teacher wrote
+        self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 1)       # (the previous teacher still reads his own rows: reading is not changed here)
+        self.ok(T2, up_grade(9))                                                   # her weekly send lands on the old row and takes it over
+        self.assertEqual(self.run_sql("select teacher_id::text || ':' || score::text from grades where student_code = 'mv1';"), f"{T2}:9")
+        self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 0)       # now it is hers alone
+        self.untouched(T1, "update grades set score = 1 where student_code = 'mv1';")
+        # a teacher who still teaches the class does not take over another teacher's rows
+        self.run_sql(f"insert into teacher_classes (teacher_id, class_id, subject, teacher_name) values ('{T1}','c2','Art','Mr T1');")
+        self.untouched(T1, "update grades set score = 2 where student_code = 'mv1';")
+        self.assertEqual(self.count(T1, "grades", "student_code = 'mv1'"), 0)
+        self.run_sql(f"delete from teacher_classes where teacher_id = '{T1}' and class_id = 'c2';")
+        # the published result stays locked for teachers wherever the child sits
+        self.no(T2, "insert into results (student_code, trimester, subject, final_score) values ('mv1',1,'ICT',5) on conflict (student_code, trimester, subject) do update set final_score = 5;")
+        self.untouched(T2, "update results set final_score = 1 where student_code = 'mv1';")
+        # the administration takes the publication back: the family no longer sees it, the new teacher may now write and the result becomes hers
+        self.ok(ADMIN, "delete from results_release where class_id = 'c1' and trimester = 1;")
+        self.assertEqual(self.count(P3, "results", "student_code = 'mv1'"), 0)
+        self.ok(T2, "insert into results (student_code, trimester, subject, final_score) values ('mv1',1,'ICT',5) on conflict (student_code, trimester, subject) do update set final_score = 5;")
+        self.assertEqual(self.run_sql("select teacher_id::text || ':' || final_score::text from results where student_code = 'mv1';"), f"{T2}:5")
+        # a mark can never be written for a child of a class the teacher does not teach
+        self.no(T1, up_grade(3))
+
 
 if __name__ == "__main__":
     unittest.main()
