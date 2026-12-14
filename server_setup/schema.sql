@@ -642,6 +642,20 @@ begin
   return jsonb_build_object('grades', g, 'results', r, 'results_release', rr);
 end $$;
 
+-- The family keeps its own child's published results of the years that were closed (the live results table holds only the current year). Only the parent or the student of THAT child,
+-- only results that were published (released_class is set when the administration publishes), and nothing else of the archive.
+create or replace function my_past_results(p_student text)
+returns table (year_label text, trimester int, subject text, avg_score numeric, final_score numeric, avg_max numeric, final_max numeric)
+language sql stable security definer set search_path = public as
+$$ select a.year_label, (a.row ->> 'trimester')::int, a.row ->> 'subject', (a.row ->> 'avg_score')::numeric, (a.row ->> 'final_score')::numeric,
+          coalesce((a.row ->> 'avg_max')::numeric, 85), coalesce((a.row ->> 'final_max')::numeric, 15)
+   from year_archive a
+   where a.source = 'results' and a.row ->> 'student_code' = p_student and a.row ->> 'released_class' is not null
+     and (is_parent_of(p_student) or is_student_account(p_student))
+   order by a.year_label desc, 2, 3 $$;
+revoke all on function my_past_results(text) from public, anon;
+grant execute on function my_past_results(text) to authenticated;
+
 create or replace function restore_school_year(p_label text) returns jsonb language plpgsql security definer set search_path = public as
 $$
 declare g int; r int; rr int;

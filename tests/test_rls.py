@@ -875,8 +875,16 @@ class TestServerRules(unittest.TestCase):
             insert into results (student_code, trimester, subject, final_score, teacher_id) values ('rs1',1,'ICT',9,'{T1}');""")
         self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1', 1);")
         self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)
+        self.run_sql(f"insert into results (student_code, trimester, subject, final_score, teacher_id) values ('rs1',2,'ICT',4,'{T1}');")      # term 2 was never published
         self.ok(ADMIN, "select archive_school_year('2030-2031');")
         self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 0)             # the year is closed: nothing of it is live
+        # ...but the family still reads its own child's PUBLISHED results of the closed year, and nobody else reads them
+        past = lambda who, code="rs1": self.ok(who, f"select year_label || ':' || trimester || ':' || final_score from my_past_results('{code}');").strip()
+        self.assertEqual(past(P3), "2030-2031:1:9")                                         # term 1 (published) yes, term 2 (never published) no
+        self.assertEqual(past(P1), "")                                                      # another family: nothing
+        self.assertEqual(past(T1), "")                                                      # a teacher: nothing
+        self.assertEqual(past(P3, "st1"), "")                                               # a child that is not hers: nothing
+        self.no("anon", "select * from my_past_results('rs1');")                               # not signed in: refused
         self.ok(ADMIN, "select restore_school_year('2030-2031');")
         self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)             # and when it comes back the family sees its published result again
         self.assertEqual(self.run_sql("select released_class from results where student_code = 'rs1';"), "c1")

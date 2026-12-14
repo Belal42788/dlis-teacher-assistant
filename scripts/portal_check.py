@@ -69,6 +69,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
             return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": f"RT{ROT['n']}", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/auth/v1/signup" in self.path or "grant_type" in self.path: return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": "RT", "expires_in": 3600, "user": {"email": "p@x.com"}})
+        if "/rpc/my_past_results" in self.path: return self._send([{"year_label": "2025-2026", "trimester": 2, "subject": "ICT", "avg_score": 80, "final_score": 10, "avg_max": 85, "final_max": 15}] if body.get("p_student") == "s1" else [])
         if "/rpc/claim_student" in self.path: return self._send("!expired" if body.get("p_code") == "OLD-00000" else "!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
         if "/storage/v1/object/sign/" in self.path: return self._send({"signedURL": "/object/sign/files/x?token=1"})
         if "/rest/v1/threads" in self.path:
@@ -123,6 +124,9 @@ with sync_playwright() as p:
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); pg.wait_for_selector("h2:has-text('Math')"); shot(pg, "05-grades")
     sub(pg, "النتيجة"); pg.wait_for_selector("td:has-text('82.5')"); assert pg.is_visible("td:has-text('جيد جدًا')"), "the label must come from the school's scale"
     assert pg.locator("tr:has-text('Math') td").nth(3).inner_text() == "—", "a subject without a final mark has no total yet"; shot(pg, "05-results")
+    pg.click(".seg button:has-text('2025-2026')"); pg.wait_for_selector("h2:has-text('2025-2026')"); assert pg.is_visible("td:has-text('90')"), "a closed year shows the child's published results of that year (80 + 10)"
+    assert not pg.is_visible("td:has-text('Math')"), "the closed year shows only its own rows"
+    pg.click(".seg button:has-text('السنة دي')"); pg.wait_for_selector("td:has-text('82.5')")
     art = pg.locator("tr:has-text('Art') td")                           # a subject with its own maximum shows it, and its grade follows the percentage (47 / 60 = 78 %)
     assert art.nth(1).inner_text().replace(" ", "") == "27/30" and art.nth(3).inner_text().replace(" ", "") == "47/60", art.all_inner_texts()
     assert art.nth(4).inner_text() == "جيد جدًا", art.all_inner_texts()

@@ -50,6 +50,11 @@ export const results = (k) => cached("res" + k.code, async () => {
     catch (e2) { if (e2.status === 404 || e2.status === 400) return []; throw e2; }
   }
 });
+// The published results of the years that were closed (the school server keeps them in its archive and gives each family only its own child's).
+export const pastResults = (k) => cached("past" + k.code, async () => {
+  try { const r = await api("POST", "/rest/v1/rpc/my_past_results", { p_student: k.code }); return Array.isArray(r) ? r : []; }
+  catch (e) { if (e.status === 404 || e.status === 400) return []; throw e; }          // a server that has not been updated yet: nothing to show
+});
 const SCALE = [{ min: 85, ar: "ممتاز", en: "Excellent" }, { min: 75, ar: "جيد جدًا", en: "Very good" }, { min: 65, ar: "جيد", en: "Good" }, { min: 50, ar: "مقبول", en: "Pass" }, { min: 0, ar: "ضعيف", en: "Needs work" }];
 export const gradeScale = () => cached("scale", async () => {
   try {

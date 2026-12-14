@@ -1,7 +1,7 @@
 "use strict";
 // Home, this week, files (term -> week), grades and announcements.
 import { h, clear, icon, t, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
-import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage, results, gradeScale, labelFor } from "./data.js";
+import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage, results, pastResults, gradeScale, labelFor } from "./data.js";
 import { enter, lastSeen, isNew } from "./fresh.js";
 import { upcoming, upcomingRow, todayLine } from "./calendar.js";
 
@@ -115,19 +115,22 @@ export async function viewGrades(box) {
 // ---------------------------------------------------------------- final results (shown only after the administration publishes the class)
 const num = (v) => (v === null || v === undefined ? "—" : String(Math.round(v * 100) / 100));
 export async function viewResults(box) {
-  const [rows, scale] = await Promise.all([results(kid()), gradeScale()]);
-  if (!rows.length) return clear(box, empty("grades", t("noResults"), t("noResultsHint")));
-  const terms = [...new Set(rows.map((r) => r.trimester))].sort((a, b) => b - a);
-  let tri = terms[0];
+  const [now, past, scale] = await Promise.all([results(kid()), pastResults(kid()), gradeScale()]);
+  if (!now.length && !past.length) return clear(box, empty("grades", t("noResults"), t("noResultsHint")));
+  const years = [...(now.length ? [{ label: "", rows: now }] : []), ...[...new Set(past.map((r) => r.year_label))].map((y) => ({ label: y, rows: past.filter((r) => r.year_label === y) }))];   // this year first, then the closed years
+  let yr = years[0], tri = 0;
   const draw = () => {
+    const rows = yr.rows, terms = [...new Set(rows.map((r) => r.trimester))].sort((a, b) => b - a);
+    if (!terms.includes(tri)) tri = terms[0];
     const mine = rows.filter((r) => r.trimester === tri);
     const total = (r) => (r.avg_score === null || r.final_score === null ? null : Math.round((+r.avg_score + +r.final_score) * 100) / 100);
     const top = (r) => (+r.avg_max || 85) + (+r.final_max || 15);                     // the subject's own maximum (old rows: 85 + 15)
     const pct = (r) => (total(r) === null ? null : (total(r) / top(r)) * 100);       // grades are percentages, so a subject out of 60 and one out of 100 weigh the same
     const done = mine.map(pct).filter((x) => x !== null), mean = done.length ? Math.round((done.reduce((a, b) => a + b, 0) / done.length) * 10) / 10 : null;
     const of = (v, mx) => (v === null || v === undefined ? null : h("span", { class: "of" }, ` / ${num(mx)}`));
-    clear(box, terms.length > 1 ? h("div", { class: "seg no-print" }, terms.map((x) => h("button", { "aria-pressed": x === tri ? "true" : "false", onclick: () => { tri = x; draw(); } }, termName(x)))) : null,
-      h("div", { class: "card" }, h("h2", {}, icon("grades"), `${t("resultOf")} ${termName(tri)}${kidShort(kid()) ? " · " + kidShort(kid()) : ""}`),
+    clear(box, years.length > 1 ? h("div", { class: "seg no-print" }, years.map((y) => h("button", { "aria-pressed": y === yr ? "true" : "false", onclick: () => { yr = y; draw(); } }, y.label || t("thisYear")))) : null,
+      terms.length > 1 ? h("div", { class: "seg no-print" }, terms.map((x) => h("button", { "aria-pressed": x === tri ? "true" : "false", onclick: () => { tri = x; draw(); } }, termName(x)))) : null,
+      h("div", { class: "card" }, h("h2", {}, icon("grades"), `${t("resultOf")} ${termName(tri)}${yr.label ? " · " + yr.label : ""}${kidShort(kid()) ? " · " + kidShort(kid()) : ""}`),
         h("div", { class: "tbl" }, h("table", { class: "res" }, h("thead", {}, h("tr", {}, h("th", {}, t("resSubject")), h("th", {}, t("termWork")), h("th", {}, t("finalMark")), h("th", {}, t("totalMark")), h("th", {}, t("gradeWord")))),
           h("tbody", {}, mine.map((r) => h("tr", {}, h("td", {}, r.subject), h("td", { dir: "ltr" }, num(r.avg_score), of(r.avg_score, r.avg_max || 85)), h("td", { dir: "ltr" }, num(r.final_score), of(r.final_score, r.final_max || 15)), h("td", { class: "tot", dir: "ltr" }, num(total(r)), of(total(r), top(r))), h("td", {}, labelFor(pct(r), scale)))),
             mean !== null ? h("tr", { class: "tot" }, h("td", { colspan: "3" }, t("overallAvg")), h("td", { class: "tot", dir: "ltr" }, num(mean), of(mean, 100)), h("td", {}, labelFor(mean, scale))) : null))),
