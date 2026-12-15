@@ -1035,3 +1035,16 @@ drop trigger if exists tg_note_students on students;
 create trigger tg_note_students after insert or update or delete on students for each row execute function note_school_change('students');
 drop trigger if exists tg_note_year_end on year_end_runs;
 create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');
+
+-- ============================================================ «get my classes and students from the school»
+-- A teacher who works with the school does not type classes or students: the app takes them from here. The classes are the ones the administration's class timetable gives the teacher
+-- (by name), or that are already linked to him. Works before the first link exists (a new computer), and a teacher gets no other class. Archived students are not given.
+create or replace function school_class_lists(p_classes text[]) returns table(code text, class_id text, display_name text, display_name_en text)
+language sql stable security definer set search_path = public as
+$$ select s.code, s.class_id, s.display_name, s.display_name_en from students s
+   where s.archived_at is null and s.class_id = any (p_classes)
+     and ((select my_real_role()) in ('admin','it')
+          or ((select my_real_role()) = 'teacher' and (s.class_id in (select my_timetable_classes()) or s.class_id in (select my_taught_classes()))))
+   order by s.class_id, s.display_name, s.code $$;
+revoke all on function school_class_lists(text[]) from public, anon, authenticated;
+grant execute on function school_class_lists(text[]) to authenticated;

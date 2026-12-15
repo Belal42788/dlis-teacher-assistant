@@ -1373,3 +1373,4 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 .school-notice .banner { margin-bottom: 0; align-items: center; flex-wrap: wrap; }
 .school-notice .banner > .grow { flex: 1 1 14rem; }
 .school-notice .banner > .row { display: flex; gap: .4rem; }
+.sc-list { margin: .6rem 0; padding-inline-start: 1.2rem; line-height: 1.9; }

@@ -65,6 +65,7 @@ Feature files (each is a mixin of `Service`):
 | `CloudMixin` | `app/server/cloud_service.py` | 1040 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 193 |
+| `SchoolClassesMixin` | `app/server/school_classes_service.py` | 50 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 418 |
 | `AiMixin` | `app/server/ai_service.py` | 424 |
@@ -139,6 +140,9 @@ The notice «the administration changed X» (`school_changes`, `school_notice.js
 * The school server is down, or `schema.sql` has not been run there (no `school_changes` table): `school_changes()` answers "no notice" instead of an error, so the old local classes can still be pushed. A down server refuses the push anyway; a server without the table does not, but the server still refuses any class the school's class timetable does not give that teacher by name.
 * The mode is not "online" (the teacher works alone, not connected to a school): no notice is asked for, because such a teacher edits his own timetable and nothing comes from a school.
 A computer that never looked before (no saved mark) is offered the school's data once. The server stays the authority: a push can only link a teacher to a class the school's class timetable names under his name.
+
+## Classes and students of a connected teacher
+A teacher connected to a school (`school_managed()`) cannot add classes, delete one or type students: `build_structure` and `put_students` call `need_free_hand()`, and `put_structure` refuses a change in the SET of classes or grades (names, subject and grade settings stay editable). The way in is `school_classes_pull` (`POST /api/structure/from-school`, button «Get my classes and students from the school», also in the setup wizard): the classes come from the class timetable by his name (`timetable_from_school`), the lists from the RPC `school_class_lists` (non-archived students; a teacher gets only classes of his timetable or linked to him). Without `apply` it only previews (adds / removes per class); a class the school has no students for is left as it is here. Needs `schema.sql` run on the server (the RPC).
 
 ## Known limits of the published results
 A published result is stamped `released_class` with the class the child sits in WHEN the administration publishes that class. A child who moved class and whose old class is published after the move gets nothing stamped until the class he sits in now is published.
@@ -285,6 +289,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/structure` | `get_structure` |
 | PUT | `/api/structure` | `put_structure` |
 | POST | `/api/structure/build` | `build_structure` |
+| POST | `/api/structure/from-school` | `school_classes_pull` |
 | GET | `/api/rooms/([a-z0-9_-]+)/students` | `get_students` |
 | PUT | `/api/rooms/([a-z0-9_-]+)/students` | `put_students` |
 | GET | `/api/yearend` | `yearend_preview` |

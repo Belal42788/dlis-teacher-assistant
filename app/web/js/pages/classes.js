@@ -9,6 +9,7 @@ import { classPicker } from "../components/class_picker.js";
 import { showProblems } from "../components/validate.js";
 import { play, leave } from "../motion.js";
 import { norm } from "../components/quick.js";
+import { pullButton } from "../components/school_classes.js";
 
 const exportNames = (room) => guarded(async () => { const r = await api.post("/api/students/export", room ? { room_id: room } : {}); await api.post("/api/open", { path: r.path }); toast(t("exported_n", { n: r.count })); });
 
@@ -17,6 +18,7 @@ let selectedId = "";
 export async function renderClasses(root) {
   let structure = await api.get("/api/structure");
   state.structure = structure;
+  const managed = !!((await api.get("/api/cloud").catch(() => ({}))) || {}).managed;     // connected to a school: classes and student lists come from the administration
   const settings = await api.get("/api/settings");
   const params = new URLSearchParams((location.hash.split("?")[1]) || "");
   const asked = params.get("room");
@@ -51,8 +53,8 @@ export async function renderClasses(root) {
   async function drawDetail() {
     const room = structure.rooms.find((r) => r.id === selectedId);
     if (!room) {
-      detail.replaceChildren(h("div", { class: "panel" }, h("h3", {}, t("no_classes_yet")), h("p", { class: "muted" }, t("add_classes_hint")),
-        h("button", { class: "btn primary", onClick: addClasses }, icon("plus"), t("add_classes"))));
+      detail.replaceChildren(h("div", { class: "panel" }, h("h3", {}, t("no_classes_yet")), h("p", { class: "muted" }, managed ? t("sc_none_yet") : t("add_classes_hint")),
+        managed ? pullButton(() => reload(false), structure) : h("button", { class: "btn primary", onClick: addClasses }, icon("plus"), t("add_classes"))));
       return;
     }
     const grade = structure.grades.find((g) => g.id === room.grade_id);
@@ -132,10 +134,10 @@ export async function renderClasses(root) {
     return h("div", { class: "panel" },
       h("div", { class: "row between", style: { marginBottom: ".9rem" } },
         h("div", {}, h("h2", {}, roomLabel(room, structure)), h("div", { class: "muted" }, gradeName(grade), " · ", countEl, " ", t("students"))),
-        h("div", { class: "row" }, status, names.length ? h("button", { class: "btn", onClick: () => exportNames(room.id) }, icon("file"), t("export_class")) : null, h("button", { class: "btn", onClick: () => importDialog(room, names, (merged, given) => { const keep = new Map(names.map((n, i) => [n, english[i]])); names = merged; english = merged.map((n) => given.get(n) || keep.get(n) || ""); auto = merged.map(() => ""); drawList(); touch(); }) }, icon("upload"), t("paste_or_import")))),
-      names.length ? null : h("div", { class: "banner info" }, icon("info"), h("div", {}, t("no_students_yet"))),
-      list,
-      h("div", { class: "row", "data-form": "", style: { marginTop: ".8rem" } }, add, h("button", { class: "btn", "data-check": "", onClick: addOne }, icon("plus"), t("add"))));
+        h("div", { class: "row" }, status, names.length ? h("button", { class: "btn", onClick: () => exportNames(room.id) }, icon("file"), t("export_class")) : null, managed ? null : h("button", { class: "btn", onClick: () => importDialog(room, names, (merged, given) => { const keep = new Map(names.map((n, i) => [n, english[i]])); names = merged; english = merged.map((n) => given.get(n) || keep.get(n) || ""); auto = merged.map(() => ""); drawList(); touch(); }) }, icon("upload"), t("paste_or_import")))),
+      names.length ? null : h("div", { class: "banner info" }, icon("info"), h("div", {}, managed ? t("sc_no_list") : t("no_students_yet"))),
+      managed ? h("fieldset", { disabled: true, style: "border:0;padding:0;margin:0;min-width:0" }, list) : list,
+      managed ? null : h("div", { class: "row", "data-form": "", style: { marginTop: ".8rem" } }, add, h("button", { class: "btn", "data-check": "", onClick: addOne }, icon("plus"), t("add"))));
   }
 
   function importDialog(room, current, apply) {
@@ -192,7 +194,7 @@ export async function renderClasses(root) {
           r.name = name.value.trim() || r.name; r.subject = subj.value;
           if (await guarded(() => api.put("/api/structure", stripExtra(s)))) { toast(t("saved")); reload(); }
         } }, t("save")),
-        h("button", { class: "btn danger", onClick: async () => {
+        managed ? null : h("button", { class: "btn danger", onClick: async () => {
           if (!await confirmBox(t("delete_class_confirm", { name: roomLabel(room, structure), n: room.student_count }))) return;
           const s = JSON.parse(JSON.stringify(structure)); s.rooms = s.rooms.filter((x) => x.id !== room.id);
           if (await guarded(() => api.put("/api/structure", stripExtra(s)))) { toast(t("class_deleted")); reload(false); }
@@ -238,7 +240,10 @@ export async function renderClasses(root) {
 
   root.replaceChildren(h("div", { class: "page" }, hubTabs("classes", "classes"),
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classes")), h("p", {}, t("classes_page_lead"))),
-      h("div", { class: "row" }, h("button", { class: "btn", onClick: () => exportNames("") }, icon("file"), t("export_all")), h("button", { class: "btn", onClick: () => schoolImportDialog(() => reload(false)) }, icon("upload"), t("import_school")), h("button", { class: "btn primary", onClick: addClasses }, icon("plus"), t("add_classes")))),
+      h("div", { class: "row" }, h("button", { class: "btn", onClick: () => exportNames("") }, icon("file"), t("export_all")),
+        ...(managed ? [pullButton(() => reload(false), structure)]
+          : [h("button", { class: "btn", onClick: () => schoolImportDialog(() => reload(false)) }, icon("upload"), t("import_school")), h("button", { class: "btn primary", onClick: addClasses }, icon("plus"), t("add_classes"))]))),
+    managed ? h("div", { class: "banner info" }, icon("info"), h("div", {}, h("b", {}, t("sm_note")), " · ", t("sc_page_note"))) : null,
     findWrap,
     h("div", { class: "split" }, treeBox, detail)));
   drawTree(); await drawDetail();

@@ -5,6 +5,7 @@ import { state } from "./state.js";
 import { DAYS, dayName, subjectLabel } from "./labels.js";
 import { pickFolder } from "./components/folder_picker.js";
 import { classPicker } from "./components/class_picker.js";
+import { pullButton } from "./components/school_classes.js";
 import { timetableEditor } from "./components/timetable_editor.js";
 import { calendarEditor } from "./components/calendar_editor.js";
 import { choiceRow } from "./components/choice_row.js";
@@ -152,6 +153,11 @@ export function startWizard(root, onFinished, startAt) {
 
     async classes(v) {
       state.structure = await api.get("/api/structure");
+      if ((await api.get("/api/cloud")).managed) {        // connected to a school: the classes come from the school, nothing is picked by hand
+        v.skippable = true;
+        return h("div", {}, h("h1", {}, t("classes_title")), h("p", { class: "lead" }, t("sc_wiz_lead")),
+          h("div", { class: "panel" }, state.structure.rooms.length ? h("p", {}, t("sc_have", { n: state.structure.rooms.length })) : null, pullButton(async () => { state.structure = await api.get("/api/structure"); show("classes"); }, state.structure)));
+      }
       const picker = classPicker({ presets: state.structure.presets, existing: state.structure.rooms });
       v.next = async () => {
         if (!picker.count()) throw new ApiError({ error: "need_class" }, 400);

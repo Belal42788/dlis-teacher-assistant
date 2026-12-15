@@ -38,7 +38,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/school-changes|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/school-changes|/api/structure/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -353,6 +353,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", r"/api/structure", lambda m, b: svc.get_structure()),
             ("PUT", r"/api/structure", lambda m, b: svc.put_structure(b)),
             ("POST", r"/api/structure/build", lambda m, b: svc.build_structure(b.get("selection", {}))),
+            ("POST", r"/api/structure/from-school", lambda m, b: svc.school_classes_pull(b)),
             ("GET", r"/api/rooms/([a-z0-9_-]+)/students", lambda m, b: svc.get_students(m.group(1))),
             ("PUT", r"/api/rooms/([a-z0-9_-]+)/students", lambda m, b: svc.put_students(m.group(1), b.get("names", []), b.get("english"))),
             ("GET", r"/api/yearend", lambda m, b: svc.yearend_preview()),

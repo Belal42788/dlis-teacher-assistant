@@ -6,6 +6,7 @@ import unittest
 import helpers  # noqa: F401  (sets the import path and blocks the real internet)
 from app.core.errors import AppError
 from app.core.store import DataStore
+from app.core.structure_service import build_from_selection
 from app.server.service import Service
 
 CONNECTED = dict(url="https://x.supabase.co", key="k", mode="online", role="teacher", uid="u1")
@@ -131,7 +132,7 @@ class TestSchoolChanges(unittest.TestCase):
         srv.upsert = lambda *a, **k: pushed.append(a)
         svc = _svc(srv, **CONNECTED); svc.school_changes_seen(len(srv.rows))     # this computer has looked before
         svc.store.save_timetable(svc.store.load_timetable().model_copy(update={"grid": {"Sunday": {"1": "g4-a"}}}))
-        svc.build_structure({"g4": ["A"]})
+        svc.store.save_structure(build_from_selection({"g4": ["A"]}, svc.store.load_structure()))      # a connected teacher cannot build classes by hand
         srv.add("year_end")
         held = svc.cloud_sync_classes()                                                        # last year's local copy must not go up
         self.assertTrue(held["held"])

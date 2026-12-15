@@ -941,6 +941,29 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, ann % (aid, "teacher"))
         self.no(P1, ann % (aid, "family"))
 
+    def test_33_a_teacher_gets_the_student_lists_of_his_own_classes_only(self):
+        """«Get my classes and students from the school»: the classes are the ones the class timetable gives the teacher by name (works before any link exists) or that are linked to him.
+        Archived students are never given; a family and a visitor get nothing."""
+        name = self.run_sql(f"select coalesce(full_name,'') from profiles where id = '{T2}';")
+        self.run_sql(f"""update profiles set full_name = 'Ms Lists' where id = '{T2}';
+            insert into class_timetable (class_id, day, period, subject, teacher) values ('cl-a','Sunday','1','ICT','Ms Lists / Mr Other') on conflict (class_id, day, period) do nothing;
+            insert into students (code, class_id, grade_id, display_name, display_name_en) values ('ln1','cl-a','g4','Zaid','Zaid'),('ln2','cl-a','g4','Amal','Amal'),('ln4','cl-b','g4','Other','Other') on conflict (code) do nothing;
+            insert into students (code, class_id, grade_id, display_name, archived_at) values ('ln3','cl-a','g4','Gone', now()) on conflict (code) do nothing;""")
+        ask = "select code from school_class_lists(array['cl-a','cl-b','c1','c2']) order by code;"
+        try:
+            mine = self.ok(T2, ask).split()
+            self.assertTrue({"ln1", "ln2", "st2"} <= set(mine))                                     # his timetable class and his linked class
+            self.assertFalse({"ln3", "ln4", "st1", "st3"} & set(mine))                              # not the archived one, not cl-b (not his), not c1 (another teacher's)
+            self.assertEqual(self.ok(T2, "select display_name from school_class_lists(array['cl-a']);").split(), ["Amal", "Zaid"])     # in name order
+            self.assertEqual(self.ok(T1, "select code from school_class_lists(array['cl-a','cl-b','c2']);"), "")                      # another teacher gets none of these
+            everyone = self.ok(ADMIN, ask).split()
+            self.assertTrue({"ln1", "ln2", "ln4", "st1", "st2", "st3"} <= set(everyone))
+            self.assertNotIn("ln3", everyone)
+            self.assertEqual(self.ok(P1, ask), "")                                                # a family or a student gets an empty answer, a visitor is refused
+            self.assertEqual(self.ok(S1, ask), "")
+            self.no("anon", ask)
+        finally:
+            self.run_sql(f"update profiles set full_name = '{name}' where id = '{T2}';")
 
 if __name__ == "__main__":
     unittest.main()

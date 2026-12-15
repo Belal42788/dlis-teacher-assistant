@@ -55,6 +55,7 @@ from .results_admin_service import ResultsAdminMixin
 from .results_service import ResultsMixin
 from .slides_service import SlidesMixin
 from .source_service import SourceMixin
+from .school_classes_service import SchoolClassesMixin
 from .school_students_service import SchoolStudentsMixin
 from .yearend_service import YearEndMixin
 from .week_service import WeekMixin
@@ -72,7 +73,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")
@@ -364,12 +365,18 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
     def put_structure(self, data: dict) -> dict:
         store = self._need_store()
         s = normalize(_validate(Structure, data))
+        if self.school_managed():
+            # a connected teacher keeps his own names, subject and grade settings, but adding or deleting a class or a grade belongs to the school
+            now = store.load_structure()
+            if {r.id for r in s.rooms} != {r.id for r in now.rooms} or {g.id for g in s.grades} != {g.id for g in now.grades}:
+                self.need_free_hand()
         store.save_structure(s)
         tt = scrub_timetable(store.load_timetable(), s)
         store.save_timetable(tt)
         return self.get_structure()
 
     def build_structure(self, selection: dict) -> dict:
+        self.need_free_hand()          # connected to a school: the classes come from the administration's class timetable
         store = self._need_store()
         if not isinstance(selection, dict):
             raise AppError("invalid_data", "selection must be an object")
@@ -435,6 +442,10 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
         return {"path": str(path), "name": path.name, "folder": str(path.parent)}
 
     def put_students(self, room_id: str, names: list, english: Optional[list] = None) -> dict:
+        self.need_free_hand()          # connected to a school: the lists come from the administration (Classes → «Get my classes and students from the school»)
+        return self._set_students(room_id, names, english)
+
+    def _set_students(self, room_id: str, names: list, english: Optional[list] = None) -> dict:
         from ..core.translit import to_english, to_arabic, _AR
         store = self._need_store()
         self._room(room_id)
@@ -526,7 +537,7 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
         """True when this person works WITH a school: signed in to the school's server and not its administration. Then the timetable, the bell times and the school's calendar are set by the administration only,
         even while the internet is down (the computer keeps the last copy and uses it). A teacher who works on their own, with no school connection, sets them themselves."""
         cfg = self._cloud_cfg()
-        return bool(cfg["url"] and cfg["key"] and cfg["mode"] == "online" and cfg["role"] != "admin")
+        return bool(cfg.get("url") and cfg.get("key") and cfg.get("mode") == "online" and cfg.get("role") != "admin")
 
     def need_free_hand(self) -> None:
         if self.school_managed():
