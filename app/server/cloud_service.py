@@ -179,7 +179,7 @@ class CloudMixin:
         # the school can ship its own address and public key inside the app (resources/school_server.json), so teachers type nothing
         base = {}
         f = paths.school_file("school_server.json")
-        if f.is_file():
+        if f.is_file() and not d.get("detached"):      # «change school» (detached) must stay changed: the address shipped inside the app is not supplied again
             try:
                 base = json.loads(f.read_text(encoding="utf-8"))
             except ValueError:
@@ -193,7 +193,7 @@ class CloudMixin:
         # IT has every power of the administration except the families' conversations: everywhere in the program it is "admin", and `it` marks the one place where that is not enough
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
                 "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": "admin" if role == "it" else role, "it": role == "it",
-                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else ""}
+                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else "", "detached": bool(d.get("detached"))}
 
     def _cloud_save(self, cfg: dict) -> None:
         """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
@@ -271,6 +271,8 @@ class CloudMixin:
                 cfg.update(refresh="", role="")
                 self._cloud_live = None
             cfg.update(url=url, key=key)
+            if url and key:
+                cfg["detached"] = False                     # a school was chosen again (a code, or the administration's own address)
             if "school" in b:
                 cfg["school"] = " ".join(str(b["school"]).split())[:60]
             if b.get("mode") in ("online", "offline"):
@@ -301,7 +303,7 @@ class CloudMixin:
     def cloud_forget_school(self) -> dict:
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
-            cfg.update(url="", key="", school="", refresh="", role="", email="", mode="")
+            cfg.update(url="", key="", school="", refresh="", role="", email="", mode="", detached=True)
             self._cloud_live = None
             self._cloud_save(cfg)
         self._hub().forget()

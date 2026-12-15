@@ -73,7 +73,10 @@ class Cloud:
                 if e.code in (400, 401, 403):
                     raise AppError("cloud_bad_login", "The email or password is not right.", status=401) from None
             raise AppError("cloud_error", f"The server said no ({e.code}). {msg}".strip(), status=502, http=e.code, server_code=code or why) from None
-        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):    # HTTPException: the answer was cut off half way (IncompleteRead, RemoteDisconnected)
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:    # HTTPException: the answer was cut off half way (IncompleteRead, RemoteDisconnected)
+            wait = timeout or self.timeout
+            if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):      # it connected or tried to, and nothing came back in time: say so, it is not "no internet"
+                raise AppError("cloud_offline", f"The server did not answer within {wait} seconds. Try again in a moment.", status=502, timeout=wait) from None
             raise AppError("cloud_offline", "Could not reach the server. Check the internet and the server address.", status=502) from None
         try:
             return json.loads(raw) if raw else None

@@ -418,4 +418,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   sn_later: "Later",
   sn_done: "Updated from the administration.",
   sn_none_for_me: "Updated, but the school timetable has no lessons under your name.",
+  wiz_connecting: "Connecting to the school server… this can take up to 12 seconds on a weak connection.",
+  err_cloud_slow: "The school server did not answer within {n} seconds. The connection may be weak: try again in a moment.",
+  sm_cal_missing: "The school calendar has not reached you yet: either the administration has not published it, or the app could not reach the server. Press «Get the school calendar»; if it says it is not published, ask the administration to publish it.",
 };

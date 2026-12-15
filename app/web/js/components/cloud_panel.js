@@ -113,6 +113,7 @@ export function cloudPanel() {
     window.dispatchEvent(new CustomEvent("dlis-net", { detail: c }));   // keeps the top chip in step
     const email = h("input", { type: "email", dir: "ltr", value: c.email, required: true, "data-label": t("cl_email") });
     const pass = h("input", { type: "password", dir: "ltr", required: true, "data-label": t("cl_pass") });
+    for (const inp of [email, pass]) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector("button.btn.primary")?.click(); } });      // Enter signs in, like the button
     const code = h("input", { type: "text", dir: "ltr", placeholder: "DLIS-…", required: true, "data-label": t("cl_code") });
     const admin = c.role === "admin";
     if (!c.configured) {

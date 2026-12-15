@@ -88,10 +88,23 @@ export function startWizard(root, onFinished, startAt) {
       const email = h("input", { type: "email", dir: "ltr", value: c.email, autocomplete: "username", required: true, "data-label": t("cl_email") }), pass = h("input", { type: "password", dir: "ltr", autocomplete: "current-password", required: true, "data-label": t("cl_pass") });
       const code = h("input", { type: "text", dir: "ltr", placeholder: "DLIS-…", required: true, "data-label": t("cl_code") });
       const known = c.configured;
+      const status = h("p", { class: "muted small", role: "status" }), signBtn = h("button", { class: "btn primary", type: "button" }, t("cl_login"));
       form.append(...(known ? [c.school ? h("p", {}, h("b", {}, c.school)) : null] : [h("label", { class: "field" }, h("span", { class: "label" }, t("cl_code")), code), h("p", { class: "muted small" }, t("cl_code_ask"))]),
         h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass),
-        h("button", { class: "btn primary", onClick: (e) => { const b = e.currentTarget; b.disabled = true;
-          guarded(async () => { if (!known) await api.post("/api/cloud/join", { code: code.value }); await api.post("/api/cloud/login", { email: email.value, password: pass.value }); show("about"); }).then((r) => { if (r === undefined) b.disabled = false; }); } }, t("cl_login")));
+        status, signBtn);
+      // Enter works like the button (it is not a <form>), and the teacher SEES that something is happening: a bad connection takes up to 12 seconds to answer
+      async function signIn() {
+        if (signBtn.disabled) return;
+        signBtn.disabled = true; signBtn.textContent = t("cl_testing"); status.textContent = t("wiz_connecting");
+        const r = await guarded(async () => {
+          if (!known) await api.post("/api/cloud/join", { code: code.value });
+          await api.post("/api/cloud/login", { email: email.value, password: pass.value });
+          show("about"); return true;
+        });
+        if (!r) { signBtn.disabled = false; signBtn.textContent = t("cl_login"); status.textContent = ""; }
+      }
+      signBtn.addEventListener("click", signIn);
+      for (const inp of [email, pass, code]) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signIn(); } });
       return h("div", {},
         h("h1", {}, t("ac_title")), h("p", { class: "lead" }, t("ac_lead")),
         h("div", { class: "row" },

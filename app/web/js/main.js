@@ -82,7 +82,11 @@ async function boot(forceWizardStep) {
   if (state.boot.folder_missing && !forceWizardStep) return folderMissingScreen(state.boot.folder_missing);
   if (!state.boot.data_folder) return startWizard(root, () => boot(), "folder");
   if (state.boot.data_locked && !forceWizardStep) return dataLockedScreen(state.boot.data_locked, state.boot.data_folder);
-  if (!state.boot.setup_done || forceWizardStep) return startWizard(root, () => boot(), forceWizardStep || "about");
+  if (!state.boot.setup_done || forceWizardStep) {
+    // «work with a school or alone» is asked once; if setup was cut off before it was answered, it is asked again (otherwise the teacher could finish with no school at all)
+    const asked = forceWizardStep || ((await api.get("/api/cloud").catch(() => ({ mode: "x" }))).mode ? "about" : "account");
+    return startWizard(root, () => boot(), asked);
+  }
   state.settings = state.boot.settings;
   mode = "app";
   drawShell();
