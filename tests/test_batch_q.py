@@ -49,6 +49,8 @@ class WFake:
             raise AppError("cloud_error", "The server said no (500).", status=502, http=500)
         self._old(row)
 
+    def upsert(self, table, rows, on_conflict=""): [self.insert(table, r) for r in rows]; return rows
+
     def update(self, table, q, row): self.calls.append(("update", row)); self._old(row)
     def delete(self, table, q): self.calls.append(("delete", q))
     def upload(self, bucket, path, data, ctype): self.calls.append(("upload", path))

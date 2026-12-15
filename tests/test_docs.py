@@ -1,3 +1,4 @@
+import uuid
 import os
 import tempfile
 import unittest
@@ -35,6 +36,15 @@ class TestQuizVersionsAndParentWeek(unittest.TestCase):
             self.assertEqual((again["homework"], again["material"]), (["Page 13"], out["material"]))
             with self.assertRaises(AppError):
                 svc.save_parent_week({"room_id": "kg1-a", "trimester": 0, "week": 8}, True)
+
+
+def _adder(pubs):
+    """A stand-in for add_publication that keeps the items in a list and answers like the real one: the ids it made."""
+    def add(b):
+        rid = f"{len(pubs) + 1:036d}"
+        pubs.append({"id": rid, **{k: v for k, v in b.items() if k != "client_id"}})
+        return {"ids": {b["class_id"]: rid}}
+    return add
 
 
 class TestDocsAndTasks(unittest.TestCase):
@@ -150,7 +160,7 @@ class TestDocsAndTasks(unittest.TestCase):
         r1 = {**r1, "rel": r1["rel"].replace("\\", "/")}
         pubs = []
         self.svc.list_publications = lambda: {"items": list(pubs)}
-        self.svc.add_publication = lambda b: pubs.append({"id": f"{len(pubs) + 1:036d}", **b})
+        self.svc.add_publication = _adder(pubs)
         self.svc.set_publication = lambda pid, b: next(x for x in pubs if x["id"] == pid).update(b)
         self.svc.delete_publication = lambda pid: pubs.remove(next(x for x in pubs if x["id"] == pid))
 
@@ -189,8 +199,13 @@ class TestDocsAndTasks(unittest.TestCase):
         pubs = []
 
         def add(b):
+            ids = {}
             for cid in (b.get("class_ids") or [b["class_id"]]):
-                pubs.append({"id": f"{len(pubs) + 1:036d}", "class_id": cid, **{k: v for k, v in b.items() if k not in ("class_id", "class_ids")}})
+                rid = str(uuid.uuid5(uuid.UUID(b["client_id"]), cid)) if b.get("client_id") else f"{len(pubs) + 1:036d}"
+                pubs[:] = [x for x in pubs if x["id"] != rid]          # the same id is the same item, as on the real server
+                pubs.append({"id": rid, "class_id": cid, **{k: v for k, v in b.items() if k not in ("class_id", "class_ids", "client_id")}})
+                ids[cid] = rid
+            return {"ids": ids}
         self.svc.list_publications = lambda: {"items": list(pubs)}
         self.svc.add_publication = add
         self.svc.set_publication = lambda pid, b: next(x for x in pubs if x["id"] == pid).update(b)
@@ -293,7 +308,7 @@ class TestDocsAndTasks(unittest.TestCase):
     def test_links_are_files_too(self):
         pubs, asked = [], []
         self.svc.list_publications = lambda: {"items": list(pubs)}
-        self.svc.add_publication = lambda b: pubs.append({"id": f"{len(pubs) + 1:036d}", **b})
+        self.svc.add_publication = _adder(pubs)
         self.svc.set_publication = lambda pid, b: next(x for x in pubs if x["id"] == pid).update(b)
         self.svc.delete_publication = lambda pid: pubs.remove(next(x for x in pubs if x["id"] == pid))
 

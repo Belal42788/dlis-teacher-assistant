@@ -23,6 +23,7 @@ class Fake:
         return [dict(r) for r in self.rows]
 
     def insert(self, table, row): self.calls.append(("insert", row))
+    def upsert(self, table, rows, on_conflict=""): [self.insert(table, r) for r in rows]; return rows
     def update(self, table, q, row): self.calls.append(("update", row))
     def delete(self, table, q): self.calls.append(("delete", q))
     def upload(self, bucket, path, data, ctype): self.calls.append(("upload", path))

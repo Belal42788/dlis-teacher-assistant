@@ -458,19 +458,13 @@ class LibraryMixin:
             kind = b.get("kind") if b.get("kind") in self.KINDS else _kind_of(f.name)
             title = " ".join(str(b.get("title") or f.stem.replace("_", " ")).split())[:120]
             what = {"file": {"filename": f.name, "data_b64": base64.b64encode(f.read_bytes()).decode()}}
-        before = {x["id"] for x in self.list_publications()["items"]}
         who = {"class_id": class_ids[0]} if len(class_ids) == 1 else {"class_ids": class_ids}
-        self.add_publication({**who, "kind": kind, "title": title, "visible_from": b.get("visible_from"), "visible_until": b.get("visible_until"),
-                              "approved": bool(b.get("public")), **self._week_fields(place), **what})
-        new = [x for x in self.list_publications()["items"] if x["id"] not in before]
-        ids = {x["class_id"]: x["id"] for x in new if x.get("class_id") in class_ids}
-        if len(ids) != len(class_ids):
-            for x in new:   # do not leave half of it on the server
-                try:
-                    self.delete_publication(x["id"])
-                except AppError:
-                    pass
-            raise AppError("cloud_error", "Could not share the file. Try again.", status=502)
+        # The same placement of the same file for the same classes always has the same id, so pressing «share» again after a lost answer
+        # finds the items that already landed instead of making a second set (the parent would see the file twice).
+        mine = str(uuid.uuid5(uuid.NAMESPACE_URL, f"dlis-share|{rel}|{place.get('t')}|{place.get('w')}|{'|'.join(sorted(class_ids))}|{title}"))
+        made = self.add_publication({**who, "client_id": mine, "kind": kind, "title": title, "visible_from": b.get("visible_from"), "visible_until": b.get("visible_until"),
+                                     "approved": bool(b.get("public")), **self._week_fields(place), **what})["ids"]
+        ids = {cid: made[cid] for cid in class_ids}
         place["shared"] = {"id": ids[class_ids[0]], "class_id": class_ids[0], "ids": ids, "public": bool(b.get("public")), "at": int(time.time())}
         self._save_lib(lib)
 

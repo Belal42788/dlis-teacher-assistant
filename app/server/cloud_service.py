@@ -139,6 +139,37 @@ def _typed_name(name: str, english: str) -> str:
     return english if english and to_arabic(english) == name else name
 
 
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _client_id(v) -> str:
+    """The id the window gives a form once, when it opens; every try of the same save carries it. Anything else is ignored and the save gets a fresh one."""
+    v = str(v or "").lower()
+    return v if _UUID.fullmatch(v) else str(uuid.uuid4())
+
+
+def _outcome_unknown(e: AppError) -> bool:
+    """True when the server may have done the work although we got an error: the answer never came back, or a gateway in front of it gave up half way (408, 502, 503, 504). A plain 500 is the database refusing: nothing was saved."""
+    return e.code == "cloud_offline" or (e.code == "cloud_error" and int((e.details or {}).get("http") or 0) in (408, 502, 503, 504))
+
+
+def save_once(c, table: str, row: dict) -> bool:
+    """Saves a row that carries its own id. The same id again changes nothing new, so «try again» after a lost answer never makes a second row.
+    If the answer is lost, one look says whether the row is there (then it IS saved: no error is shown for work that was done). False = could not tell."""
+    try:
+        c.upsert(table, [row], "id")
+        return True
+    except AppError as e:
+        if not _outcome_unknown(e):
+            raise
+        try:
+            if c.select(table, f"select=id&id=eq.{row['id']}&limit=1"):
+                return True
+        except AppError:
+            pass
+        raise
+
+
 class CloudMixin:
     def _cloud_path(self):
         return self._need_store().root / "cloud.json"
@@ -609,19 +640,30 @@ class CloudMixin:
                     raise
         raise AppError("cloud_error", "The school server did not accept the announcement.", status=502)
 
+    @staticmethod
+    def _after_save(read) -> dict:
+        """The fresh list that goes back after a save. The save already worked, so a list that cannot be read now (no internet again, a hiccup) is NOT an error:
+        the caller gets an empty list and the page reads it again by itself."""
+        try:
+            return read()
+        except AppError:
+            return {"connected": True, "items": [], "problem": "list_unreadable"}
+
     def post_announcement(self, b: dict) -> dict:
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can post announcements.", status=403)
         row = self._announcement_row(b, False)
+        row["id"] = _client_id(b.get("client_id"))      # the form's own id: posting again after a lost answer finds the same announcement, it does not add another
         c = self._cloud_client()
         uploaded: list = []
         try:
             self._announcement_pictures(c, b, row, {}, uploaded)
-            self._write_announcement(c, row, lambda r: c.insert("announcements", r))
-        except AppError:
-            self._take_back(c, uploaded)               # a picture must not stay in a public bucket for an announcement that was never saved
-            raise
-        return self.list_announcements()
+            self._write_announcement(c, row, lambda r: save_once(c, "announcements", r))
+        except AppError as e:
+            if not _outcome_unknown(e):
+                self._take_back(c, uploaded)           # a picture must not stay in a public bucket for an announcement that was never saved
+            raise                                      # (when we cannot tell whether it landed, the pictures stay: a saved announcement must not lose its picture)
+        return {**self._after_save(self.list_announcements), "saved": row["id"]}
 
     def _old_announcement(self, c, aid: str) -> dict:
         cols = "image_path,image_path_en,title,title_en"
@@ -766,9 +808,13 @@ class CloudMixin:
             if not re.fullmatch(r"https?://\S{3,500}", link):
                 raise AppError("bad_value", "Add a file or a link that starts with https://", status=400)
             base["url"] = link
-        for cid in ids:
-            c.insert("publications", {"class_id": cid, **base})
-        return self.list_publications()
+        mine = _client_id(b.get("client_id"))
+        made = {}
+        for cid in ids:     # one id per class, worked out from the form's id: a second try meets the rows it already made instead of adding more
+            rid = str(uuid.uuid5(uuid.UUID(mine), cid))
+            save_once(c, "publications", {"id": rid, "class_id": cid, **base})
+            made[cid] = rid
+        return {**self._after_save(self.list_publications), "ids": made}      # what was made is told here, not found again by reading the whole list (that read can fail after the save worked)
 
     def set_publication(self, pid: str, b: dict) -> dict:
         self._need_staff()

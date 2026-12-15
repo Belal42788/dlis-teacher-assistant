@@ -921,6 +921,26 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("insert into year_end_runs (label) values ('2031-2032');")                # only the year-end function writes here, so the test plays that part
         self.assertEqual(self.count(ADMIN, "school_changes", "kind = 'year_end'"), 1)
 
+    def test_32_saving_again_with_the_same_id_is_allowed_to_the_owner_only(self):
+        """The app saves announcements and shared files with their own id (insert ... on conflict (id) do update), so a second try never makes a second row.
+        The owner may do it again; nobody can use the same id to take over or change somebody else's row."""
+        rid = "00000000-0000-0000-0000-00000000aa01"
+        up = "insert into publications (id, class_id, kind, title) values ('%s','c1','link','%s') on conflict (id) do update set title = excluded.title;"
+        self.ok(T1, up % (rid, "first"))
+        self.ok(T1, up % (rid, "second"))                                                       # the same try again: still one row, the new text
+        self.assertEqual(self.count(ADMIN, "publications", f"id = '{rid}'"), 1)
+        self.assertIn("second", self.ok(ADMIN, f"select title from publications where id = '{rid}';"))
+        self.no(T2, up % (rid, "stolen"))                                                       # another teacher cannot take the id over
+        self.assertIn("second", self.ok(ADMIN, f"select title from publications where id = '{rid}';"))
+        self.no(P1, up % (rid, "family"))
+        aid = "00000000-0000-0000-0000-00000000aa02"
+        ann = "insert into announcements (id, title, audience) values ('%s','%s','all') on conflict (id) do update set title = excluded.title;"
+        self.ok(ADMIN, ann % (aid, "one"))
+        self.ok(ADMIN, ann % (aid, "two"))
+        self.assertEqual(self.count(ADMIN, "announcements", f"id = '{aid}'"), 1)
+        self.no(T1, ann % (aid, "teacher"))
+        self.no(P1, ann % (aid, "family"))
+
 
 if __name__ == "__main__":
     unittest.main()

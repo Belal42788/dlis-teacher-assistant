@@ -1,4 +1,4 @@
-import { h, icon, confirmBox, readFileB64 } from "../dom.js";
+import { h, icon, confirmBox, readFileB64, newId } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { announceCard, announceFull } from "../components/announce_list.js";
@@ -49,6 +49,7 @@ export async function renderAnnouncements(root) {
     };
     const ar = side("ar", editing?.title, editing?.body), en = side("en", editing?.title_en, editing?.body_en);
     const aud = h("select", {}, ["staff", "parents", "all"].map((a) => h("option", { value: a }, t(`an_aud_${a}`))));
+    const clientId = newId();      // one id for this form: pressing «post» again after a bad connection finds the same announcement, never a second one
     const from = dateField({ value: editing ? editing.starts_on || "" : todayIso(), label: t("an_from") }), to = dateField({ value: editing?.ends_on || "", label: t("an_to") });
     if (editing) aud.value = editing.audience;
     // the website tick belongs only to announcements for everyone: any other audience unticks it and locks it
@@ -70,7 +71,7 @@ export async function renderAnnouncements(root) {
             const pic = async (s) => (s.pic.files[0] ? { data_b64: await readFileB64(s.pic.files[0]) } : undefined);
             const data = { title: ar.ti.value, body: ar.bo.value, title_en: en.ti.value, body_en: en.bo.value, audience: aud.value, on_website: aud.value === "all" && site.checked, starts_on: from.value, ends_on: to.value, image: await pic(ar), image_en: await pic(en) };
             if (editing) await api.post(`/api/announcements/${editing.id}/update`, { ...data, remove_image: ar.drop.checked, remove_image_en: en.drop.checked });
-            else await api.post("/api/announcements", data);
+            else await api.post("/api/announcements", { ...data, client_id: clientId });
             go("");
           }) }, icon(editing ? "check" : "send"), editing ? t("an_save") : t("an_post")),
           h("a", { class: "btn ghost", href: "#/announcements" }, t("cancel")))));
