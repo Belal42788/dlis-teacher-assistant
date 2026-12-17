@@ -193,7 +193,7 @@ class CloudMixin:
         # IT has every power of the administration except the families' conversations: everywhere in the program it is "admin", and `it` marks the one place where that is not enough
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
                 "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": "admin" if role == "it" else role, "it": role == "it",
-                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else "", "detached": bool(d.get("detached"))}
+                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else "", "detached": bool(d.get("detached")), "identity": str(d.get("identity", ""))[:120]}
 
     def _cloud_save(self, cfg: dict) -> None:
         """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
@@ -321,9 +321,10 @@ class CloudMixin:
             raise AppError("cloud_parent_blocked", "This is the teachers' program. Parents and students use the portal.", status=403)
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
-            cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")))
+            cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")), identity="")
             self._cloud_save(cfg)
         _cloud_log("signed-in", role)
+        self._sync_identity()                  # first: the classes below are linked under this name
         try:
             self.cloud_sync_classes()          # so parents and students can pick this teacher; a failure here never blocks the sign-in
         except Exception:
@@ -391,6 +392,31 @@ class CloudMixin:
         d[k] = max(int(upto), int(d.get(k) or 0))
         store.write_json(self._changes_path(), d)
 
+    def identity_locked(self) -> bool:
+        """A teacher connected to a school has the name the administration gave the account (it is also what the class timetables and the school server match on): it is not typed and has no Ms/Mr."""
+        cfg = self._cloud_cfg()
+        return bool(cfg.get("identity") and self.school_managed())
+
+    def _sync_identity(self) -> None:
+        """Takes the account's name from the school server into the settings (name = the account's full name, no title). Never raises: a server that is down keeps what is here."""
+        cfg = self._cloud_cfg()
+        if not (self.school_managed() and cfg.get("role") == "teacher" and cfg.get("uid")):
+            return
+        try:
+            rows = self._cloud_client().select("profiles", f"select=full_name&id=eq.{urllib.parse.quote(cfg['uid'], safe='')}")
+        except AppError:
+            return
+        name = " ".join(str((rows or [{}])[0].get("full_name") or "").split())
+        if not name:
+            return
+        store = self._need_store()
+        st = store.load_settings()
+        if st.teacher_name != name or st.title:
+            store.save_settings(st.model_copy(update={"teacher_name": name, "title": ""}))
+        if cfg.get("identity") != name:
+            with _CLOUD_LOCK:
+                cfg = self._cloud_cfg(); cfg["identity"] = name; self._cloud_save(cfg)
+
     def school_changes(self) -> dict:
         """What the administration changed since this teacher last looked: {"active", "kinds", "changes", "upto", "first"}. Only for a teacher who works WITH a school (signed in, online):
         anyone else gets active=false and nothing else. A server that is down, or not updated yet, is not an error here: the notice just is not there."""
@@ -398,6 +424,9 @@ class CloudMixin:
         quiet = {"active": False, "kinds": [], "changes": 0, "upto": 0, "first": False}
         if not (self.school_managed() and cfg["role"] == "teacher" and cfg.get("uid")):
             return quiet
+        if not getattr(self, "_identity_done", False):         # once per run: a renamed account follows
+            self._identity_done = True
+            self._sync_identity()
         seen = self._changes_seen(cfg)
         first = seen is None            # this computer never looked: it cannot know whether its copy is the school's current one, so it is offered the school's data once (a closed year or a new timetable)
         try:

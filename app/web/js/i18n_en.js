@@ -444,4 +444,9 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   folder_open_it: "Yes, these are mine",
   err_no_students: "This class has no students here yet. Add them (or take them from the school in Classes) before sending marks.",
   lf_saved_draft: "Saved here. Students see it only after you switch «{label}» on.",
+  id_locked: "This name is your school account's, written by the administration. It cannot be changed here and has no Mr / Ms title.",
+  wc_edit_cols: "Edit the columns", wc_edit_lead: "Type each column's name in Arabic and in English (one of them is enough). The order here is the order in the table.",
+  wc_cols_school: "These columns are set by the school's administration and cannot be changed here.", wc_cols_stale: "These columns are the last copy from the school's administration (the server cannot be reached now).",
+  ce_ar: "Name in Arabic", ce_en: "Name in English", ce_up: "Move up", ce_down: "Move down", ce_add: "Add a column", ce_standard: "Back to the standard columns",
+  fu_cols_title: "Follow-up columns", fu_cols_lead: "The columns every teacher connected to the school sees in the week follow-up. Teachers cannot change them.", fu_cols_edit: "Edit the columns", fu_details: "Details", fu_not_sent: "Not sent yet",
 };

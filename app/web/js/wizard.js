@@ -124,10 +124,11 @@ export function startWizard(root, onFinished, startAt) {
     },
 
     async about(v) {
-      const s = state.boot.settings || (await api.get("/api/settings"));
+      const s = await api.get("/api/settings");
+      const locked = !!s.identity_locked;       // connected to a school: the name is the account's, there is no Ms/Mr to pick
       const subjects = state.boot.subjects;
       const known = subjects.some((x) => x.en === s.subject);
-      const name = h("input", { type: "text", value: s.teacher_name, autocomplete: "name", "aria-required": "true", required: true, "data-label": t("your_name") });
+      const name = h("input", { type: "text", value: s.teacher_name, autocomplete: "name", "aria-required": "true", required: true, "data-label": t("your_name"), disabled: locked });
       const school = h("input", { type: "text", value: s.school_name });
       const titlePick = choiceRow(t("title_label"), [["mr", "title_mr"], ["ms", "title_ms"]], s.title);
       const subjSel = h("select", { required: true, "data-label": t("your_subject") }, h("option", { value: "" }, t("choose_subject")),
@@ -142,11 +143,11 @@ export function startWizard(root, onFinished, startAt) {
       drawDays();
       v.next = async () => {
         const subject = subjSel.value === "__other" ? other.value.trim() : subjSel.value;
-        if (!name.value.trim()) { name.focus(); throw new ApiError({ error: "need_name" }, 400); }
+        if (!locked && !name.value.trim()) { name.focus(); throw new ApiError({ error: "need_name" }, 400); }
         if (!subject) { subjSel.focus(); throw new ApiError({ error: "need_subject" }, 400); }
         if (!days.size) throw new ApiError({ error: "need_days" }, 400);
-        if (!titlePick.value) throw new ApiError({ error: "need_title" }, 400);
-        state.settings = await api.put("/api/settings", { teacher_name: name.value.trim(), title: titlePick.value, school_name: school.value.trim(), subject, working_days: [...days] });
+        if (!locked && !titlePick.value) throw new ApiError({ error: "need_title" }, 400);
+        state.settings = await api.put("/api/settings", { ...(locked ? {} : { teacher_name: name.value.trim(), title: titlePick.value }), school_name: school.value.trim(), subject, working_days: [...days] });
         state.boot.settings = state.settings;
       };
       return h("div", {},
@@ -155,7 +156,7 @@ export function startWizard(root, onFinished, startAt) {
           h("div", { class: "grid2" },
             h("label", { class: "field" }, h("span", { class: "label" }, t("your_name")), name),
             h("label", { class: "field" }, h("span", { class: "label" }, t("your_subject")), subjSel, other)),
-          h("div", { class: "field" }, h("span", { class: "label" }, t("title_label")), titlePick.el, h("span", { class: "hint" }, t("title_hint"))),
+          locked ? h("p", { class: "hint" }, icon("info"), " ", t("id_locked")) : h("div", { class: "field" }, h("span", { class: "label" }, t("title_label")), titlePick.el, h("span", { class: "hint" }, t("title_hint"))),
           h("label", { class: "field" }, h("span", { class: "label" }, t("school_name")), school),
           h("div", {}, h("span", { class: "label" }, t("working_days")), dayBox, h("span", { class: "hint" }, t("working_days_hint")))));
     },

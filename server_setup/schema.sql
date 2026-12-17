@@ -1048,3 +1048,31 @@ $$ select s.code, s.class_id, s.display_name, s.display_name_en from students s
    order by s.class_id, s.display_name, s.code $$;
 revoke all on function school_class_lists(text[]) from public, anon, authenticated;
 grant execute on function school_class_lists(text[]) to authenticated;
+
+-- ============================================================ the columns of the week follow-up
+-- The administration decides which jobs the weekly follow-up tracks (attendance, lesson plan sent, quiz made ...). Every connected teacher gets exactly this list and cannot change it;
+-- a teacher who works alone keeps his own list in the app. `key` is stable (teachers' marks and the administration's view are matched on it), the labels are what people read.
+create table if not exists followup_columns (
+  key text primary key check (key ~ '^[a-z0-9_]{1,40}$'),
+  label_ar text not null default '', label_en text not null default '',
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table followup_columns enable row level security;
+drop policy if exists p_fc_read on followup_columns;
+create policy p_fc_read on followup_columns for select using ((select my_role()) in ('admin','teacher'));
+drop policy if exists p_fc_write on followup_columns;
+create policy p_fc_write on followup_columns for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+revoke all on followup_columns from anon;
+-- the standard eight, only the first time (a later deletion by the administration is not undone by running this file again)
+insert into followup_columns (key, label_ar, label_en, position)
+select * from (values
+  ('attendance', 'حضور الأسبوع', 'Week attendance', 0),
+  ('presentation_made', 'البريزنتيشن: اتعملت', 'Presentation: made', 1),
+  ('presentation_lms', 'البريزنتيشن: اترفعت على الـ LMS', 'Presentation: on the LMS', 2),
+  ('lesson_plan_made', 'خطة الدرس: اتعملت', 'Lesson plan: made', 3),
+  ('lesson_plan_sent', 'خطة الدرس: اتبعتت لمستر شريف', 'Lesson plan: sent to Mr Sherif', 4),
+  ('quiz_made', 'الكويز: اتعمل', 'Quiz: made', 5),
+  ('quiz_sent', 'الكويز: اتبعت لمستر شريف', 'Quiz: sent to Mr Sherif', 6),
+  ('weekly_plan', 'خطة الأسبوع الجاي', 'Next week''s weekly plan', 7)) v(key, label_ar, label_en, position)
+where not exists (select 1 from followup_columns);

@@ -969,5 +969,19 @@ class TestServerRules(unittest.TestCase):
         finally:
             self.run_sql(f"update profiles set full_name = '{name}' where id = '{T2}';")
 
+    def test_34_followup_columns_are_the_administrations(self):
+        """The week follow-up columns: staff read them, only the administration writes them, a family or a visitor sees nothing. The standard eight are there from the start."""
+        self.assertEqual(self.ok(ADMIN, "select count(*) from followup_columns;"), "8")
+        self.assertEqual(self.ok(T1, "select key from followup_columns order by position limit 1;"), "attendance")
+        self.assertEqual(self.ok(P1, "select count(*) from followup_columns;"), "0")
+        self.no("anon", "select count(*) from followup_columns;")
+        self.no(T1, "insert into followup_columns (key, label_ar, label_en) values ('mine','x','x');")
+        self.assertEqual(self.ok(T1, "update followup_columns set label_en = 'hacked' where key = 'attendance' returning key;"), "")      # a teacher's change touches no row
+        self.assertEqual(self.ok(T1, "select label_en from followup_columns where key = 'attendance';"), "Week attendance")
+        self.assertEqual(self.ok(ADMIN, "insert into followup_columns (key, label_ar, label_en, position) values ('extra','x','Extra',9) returning key;"), "extra")
+        self.no(ADMIN, "insert into followup_columns (key, label_ar, label_en) values ('Bad Key','x','x');")                              # keys are plain
+        self.assertEqual(self.ok(T1, "select label_en from followup_columns where key = 'extra';"), "Extra")
+        self.run_sql("delete from followup_columns where key = 'extra';")
+
 if __name__ == "__main__":
     unittest.main()

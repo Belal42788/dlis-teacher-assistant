@@ -163,5 +163,44 @@ class TestCalendarAfterSignIn(unittest.TestCase):
         self.assertEqual(self.pulled, [])
 
 
+class _Profiles:
+    def __init__(self, name): self.name = name
+    def select(self, table, query=""):
+        return [{"full_name": self.name}] if table == "profiles" else []
+
+
+class TestNameFromTheSchoolAccount(unittest.TestCase):
+    def svc(self, name):
+        svc = Service(); svc.store = DataStore(tempfile.mkdtemp())
+        svc.put_settings({"teacher_name": "Typed Name", "title": "ms", "subject": "ICT"})
+        cfg = svc._cloud_cfg(); cfg.update(CONNECTED); svc._cloud_save(cfg)
+        svc._cloud_client = lambda: _Profiles(name)
+        return svc
+
+    def test_the_account_name_replaces_the_typed_one_and_the_title_goes(self):
+        svc = self.svc("  Sara   Emad ")
+        svc._sync_identity()
+        st = svc.get_settings()
+        self.assertEqual((st["teacher_name"], st["title"], st["identity_locked"]), ("Sara Emad", "", True))
+
+    def test_a_connected_teacher_cannot_type_a_name_or_a_title(self):
+        svc = self.svc("Sara Emad")
+        svc._sync_identity()
+        out = svc.put_settings({"teacher_name": "Mr Someone", "title": "mr", "subject": "Math"})
+        self.assertEqual((out["teacher_name"], out["title"], out["subject"]), ("Sara Emad", "", "Math"))     # the subject is still his
+
+    def test_a_server_that_gives_no_name_changes_nothing_and_locks_nothing(self):
+        svc = self.svc("")
+        svc._sync_identity()
+        st = svc.get_settings()
+        self.assertEqual((st["teacher_name"], st["identity_locked"]), ("Typed Name", False))
+        self.assertEqual(svc.put_settings({"teacher_name": "New"})["teacher_name"], "New")
+
+    def test_a_teacher_working_alone_is_free(self):
+        svc = Service(); svc.store = DataStore(tempfile.mkdtemp())
+        out = svc.put_settings({"teacher_name": "Own Name", "title": "mr"})
+        self.assertEqual((out["teacher_name"], out["title"], out["identity_locked"]), ("Own Name", "mr", False))
+
+
 if __name__ == "__main__":
     unittest.main()

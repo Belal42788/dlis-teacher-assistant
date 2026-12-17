@@ -322,16 +322,24 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
         return self.fs_list(str(target))
 
     # ------------------------------------------------------------ documents
+    def _settings_out(self, s) -> dict:
+        d = s.model_dump(mode="json")
+        d["identity_locked"] = self.identity_locked()          # connected to a school: the name and title are the account's, not typed
+        return d
+
     def get_settings(self) -> dict:
-        return self._need_store().load_settings().model_dump(mode="json")
+        return self._settings_out(self._need_store().load_settings())
 
     def put_settings(self, data: dict) -> dict:
         store = self._need_store()
         current = store.load_settings().model_dump(mode="json")
-        current.update({k: v for k, v in (data or {}).items() if k in current})
+        data = dict(data or {})
+        if self.identity_locked():                             # the name (and any title Ms/Mr) belongs to the school account: nothing typed here changes it
+            data.pop("teacher_name", None); data.pop("title", None)
+        current.update({k: v for k, v in data.items() if k in current})
         s = _validate(Settings, current)
         store.save_settings(s)
-        return s.model_dump(mode="json")
+        return self._settings_out(s)
 
     def finish_setup(self) -> dict:
         return self.put_settings({"setup_done": True})

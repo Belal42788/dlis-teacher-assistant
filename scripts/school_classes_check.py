@@ -19,6 +19,9 @@ def handler(route):
     if u.startswith("/api/cloud") and route.request.method == "GET":
         return route.fulfill(status=200, content_type="application/json", body=json.dumps(
             {"role": "teacher", "it": False, "signed_in": True, "state": "ok", "email": "t@x", "url": "https://x", "mode": "online", "managed": STATE["managed"]}))
+    if u.split("?")[0] == "/api/settings" and route.request.method == "GET":
+        r = route.fetch(); d = r.json(); d["identity_locked"] = STATE["managed"]
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
     if u.startswith("/api/structure/from-school"):
         body = json.loads(route.request.post_data or "{}")
         STATE["posts"].append(body)
@@ -69,6 +72,18 @@ with sync_playwright() as p:
             pg.wait_for_timeout(800)
             if not STATE["posts"] or not STATE["posts"][-1].get("apply"):
                 bad.append("confirming should apply")
+    for managed in (True, False):           # the name (and Ms/Mr) belongs to the school account of a connected teacher
+        STATE["managed"] = managed
+        pg.goto(base + "/#/settings"); pg.reload()
+        pg.wait_for_selector("#main:not(.busy) .panel input[type=text]", timeout=20000)
+        locked_name = pg.locator("#main .panel input[type=text]").first.is_disabled()
+        titles = pg.get_by_text("Mr.", exact=True).count()
+        if locked_name != managed:
+            bad.append(f"the name box should be locked only when connected (managed={managed}, disabled={locked_name})")
+        if managed and titles:
+            bad.append("a connected teacher must not be offered Mr / Ms")
+        if not managed and not titles:
+            bad.append("a free teacher still picks Mr / Ms")
     STATE.update(managed=True, mismatch=True, posts=[])           # a name that is not written like the timetable: a clear message, no empty classes, nothing applied
     pg.goto(base + "/#/classes"); pg.reload()
     pg.wait_for_selector("#main:not(.busy) .tree", timeout=20000)

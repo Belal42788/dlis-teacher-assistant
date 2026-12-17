@@ -107,6 +107,7 @@ class CoverageMixin:
         return {"sent": True, "done": row["done"], "total": row["total"]}
 
     def staff_status(self) -> dict:
+        """What every teacher has done this week, column by column (the administration's columns), counts only: never the teachers' files."""
         cfg = self._cloud_cfg()
         if cfg["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration can see this.", status=403)
@@ -114,4 +115,26 @@ class CoverageMixin:
         q = "select=teacher_name,subject,trimester,week,done,total,progress_percent,items,updated_at&order=teacher_name"
         if pos.get("state") == "in_term":
             q += f"&trimester=eq.{pos['trimester']}&week=eq.{pos['week']}"
-        return {"week": pos.get("week"), "trimester": pos.get("trimester"), "rows": self._cloud_client().select("teacher_status", q)}
+        c = self._cloud_client()
+        return {"week": pos.get("week"), "trimester": pos.get("trimester"), "rows": c.select("teacher_status", q), "columns": self._school_columns(c)}
+
+    # ------------------------------------------------------------ the columns of the week follow-up (the administration's, for every connected teacher)
+    def _school_columns(self, c) -> list:
+        rows = c.select("followup_columns", "select=key,label_ar,label_en&order=position,key")
+        return [{"key": r["key"], "ar": r.get("label_ar") or r.get("label_en") or "", "en": r.get("label_en") or r.get("label_ar") or ""} for r in rows]
+
+    def followup_columns_get(self) -> dict:
+        if self._cloud_cfg()["role"] != "admin":
+            raise AppError("cloud_admin_only", "Only the administration can see this.", status=403)
+        return {"columns": self._school_columns(self._cloud_client())}
+
+    def followup_columns_save(self, b: dict) -> dict:
+        """The administration sets the columns for the whole school: the list given here becomes THE list (columns left out are removed, the order is the order given)."""
+        if self._cloud_cfg()["role"] != "admin":
+            raise AppError("cloud_admin_only", "Only the administration can do this.", status=403)
+        from .weekly_service import DEFAULT_COLUMNS, clean_columns
+        cols = clean_columns(DEFAULT_COLUMNS if b.get("reset") else b.get("columns"))
+        c = self._cloud_client()
+        c.upsert("followup_columns", [{"key": x["key"], "label_ar": x["ar"], "label_en": x["en"], "position": i} for i, x in enumerate(cols)], "key")
+        c.delete("followup_columns", "key=not.in.(" + ",".join(x["key"] for x in cols) + ")")
+        return {"columns": self._school_columns(c)}

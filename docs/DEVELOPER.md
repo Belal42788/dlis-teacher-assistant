@@ -61,8 +61,8 @@ Feature files (each is a mixin of `Service`):
 | `SchemeMixin` | `app/server/scheme_service.py` | 152 |
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
-| `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1046 |
+| `CoverageMixin` | `app/server/coverage_service.py` | 140 |
+| `CloudMixin` | `app/server/cloud_service.py` | 1075 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 193 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 59 |
@@ -79,7 +79,7 @@ Feature files (each is a mixin of `Service`):
 | `MapMixin` | `app/server/map_service.py` | 97 |
 | `SourceMixin` | `app/server/source_service.py` | 515 |
 | `WeekMixin` | `app/server/week_service.py` | 62 |
-| `WeeklyMixin` | `app/server/weekly_service.py` | 70 |
+| `WeeklyMixin` | `app/server/weekly_service.py` | 136 |
 <!-- /AUTO:features -->
 
 Pages:
@@ -144,6 +144,11 @@ A computer that never looked before (no saved mark) is offered the school's data
 ## Classes and students of a connected teacher
 A teacher connected to a school (`school_managed()`) cannot add classes, delete one, rename one, change its subject, change the grade settings or type students: `build_structure`, `put_structure` and `put_students` all call `need_free_hand()`, and the Classes page draws only the (read-only) student list. The way in is `school_classes_pull` (`POST /api/structure/from-school`, button «Get my classes and students from the school», also in the setup wizard): the classes come from the class timetable by his name (`timetable_from_school`), the lists from the RPC `school_class_lists` (non-archived students; a teacher gets only classes of his timetable or linked to him). Without `apply` it only previews (adds / removes per class); a class the school has no students for is left as it is here. Needs `schema.sql` run on the server (the RPC).
 
+## The teacher's name and the week follow-up columns
+**Name.** A teacher connected to a school has the name of his school account (`profiles.full_name`, written by the administration; it is also what `my_timetable_classes` matches on). `_sync_identity` copies it into the settings at sign-in and once per run, clears the Mr/Ms title and records `cfg["identity"]`; `identity_locked()` is then true and `put_settings` ignores `teacher_name` and `title` (the Settings page and the wizard show the name read-only). The subject stays the teacher's own.
+
+**Follow-up columns.** The columns of the weekly checklist are data, not code. Connected teacher: the administration's list from the server table `followup_columns` (read live, last good copy kept in `weekly.json` as `school_columns`, standard eight if never seen); he cannot change it (`set_weekly_columns` needs the free hand). Teacher alone: his own list in `weekly.json` (`columns`), edited from the Week follow-up panel. The administration edits the school's list on the Follow-up page (`followup_columns_save`: the list given becomes THE list). Marks are matched on the stable `key`. Auto-ticking from files only exists for the keys `lesson_plan_made`, `quiz_made`, `presentation_made`. A connected teacher's app pushes his week to `teacher_status` a few seconds after each change (and once a day at start); the administration sees every teacher's ticks per column. Needs `schema.sql` run (new table).
+
 ## Known limits of the published results
 A published result is stamped `released_class` with the class the child sits in WHEN the administration publishes that class. A child who moved class and whose old class is published after the move gets nothing stamped until the class he sits in now is published.
 
@@ -176,6 +181,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/sources/([0-9a-f]{10})/delete` | `delete_source` |
 | GET | `/api/weekly` | `get_weekly` |
 | PUT | `/api/weekly` | `set_weekly` |
+| PUT | `/api/weekly/columns` | `set_weekly_columns` |
+| GET | `/api/followup/columns` | `followup_columns_get` |
+| PUT | `/api/followup/columns` | `followup_columns_save` |
 | POST | `/api/usage` | `record_usage` |
 | POST | `/api/feedback` | `add_feedback` |
 | POST | `/api/feedback/export` | `export_feedback` |

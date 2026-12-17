@@ -65,7 +65,8 @@ class TestDocsAndTasks(unittest.TestCase):
     def test_weekly_checklist(self):
         w = self.svc.get_weekly(0, 8)
         self.assertEqual(w["tasks"][0], "attendance"); self.assertEqual(len(w["rows"]), 2); self.assertEqual(w["done"], 0)
-        self.assertEqual([g["id"] for g in w["groups"]], ["attendance", "presentation", "lesson_plan", "quiz", "weekly_plan"])
+        self.assertEqual([c["key"] for c in w["columns"]], ["attendance", "presentation_made", "presentation_lms", "lesson_plan_made", "lesson_plan_sent", "quiz_made", "quiz_sent", "weekly_plan"])
+        self.assertEqual((w["source"], w["locked"], w["total"]), ("own", False, 16))
         w = self.svc.set_weekly({"trimester": 0, "week": 8, "grade_id": "g4", "task": "quiz_sent", "state": "done"})
         self.assertEqual(next(r for r in w["rows"] if r["grade_id"] == "g4")["states"]["quiz_sent"], "done"); self.assertEqual(w["done"], 1)
         self.svc.make_lesson_plan({"grade_id": "g4", "trimester": 0, "week": 8, "content": {"topic": "Hardware"}})   # the file exists: "made" ticks itself
