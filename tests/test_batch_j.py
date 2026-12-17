@@ -56,6 +56,20 @@ class TestGradesBatchJ(AiCase):
         self.svc.grades_put({**self.base, "rows": [{"name": names[0], "marks": {"behavior": "nan"}}]})      # not a number: just empty
         self.assertEqual(self.svc.grades_get("g4-a", 0, 3)["students"][0]["marks"], {})
 
+    def test_an_lms_mark_with_no_typed_maximum_still_has_a_ceiling(self):
+        names = self.svc.get_students("g4-a")["names"]
+        with self.assertRaises(AppError) as cm:
+            self.svc.grades_put({**self.base, "rows": [{"name": names[0], "marks": {"lms": 500}}]})
+        self.assertEqual(cm.exception.code, "grade_out_of_range")
+        with self.assertRaises(AppError):
+            self.svc.grades_put({**self.base, "lms_max": 5000, "rows": []})                      # the maximum itself is bounded too
+        self.svc.grades_put({**self.base, "rows": [{"name": names[0], "marks": {"lms": 100}}]})
+        csv_text = "Student Name,Grade\nSara Ali Hassan,500\n"
+        r = self.svc.grades_import({**self.base, "filename": "lms.csv", "data_b64": base64.b64encode(csv_text.encode()).decode()})
+        self.assertEqual((r["imported"], len(r["invalid"])), (0, 1))
+        with self.assertRaises(AppError):
+            self.svc.grades_import({**self.base, "max": 5000, "filename": "lms.csv", "data_b64": base64.b64encode(csv_text.encode()).decode()})
+
     def test_the_lms_file_cannot_bring_in_grades_outside_the_range(self):
         csv_text = "Student Name,Grade (10)\nSara Ali Hassan,999\nOmar Samy,-5\nMona Adel,inf\n"
         r = self.svc.grades_import({**self.base, "filename": "lms.csv", "data_b64": base64.b64encode(csv_text.encode()).decode()})

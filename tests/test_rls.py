@@ -983,5 +983,16 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.ok(T1, "select label_en from followup_columns where key = 'extra';"), "Extra")
         self.run_sql("delete from followup_columns where key = 'extra';")
 
+    def test_35_a_mark_outside_its_range_is_refused_by_the_server(self):
+        """Written around the app (straight to the table) a mark still cannot be negative or above its own maximum."""
+        base = "insert into grades (student_code, trimester, week, subject, item, score, max_score, teacher_id) values ('st1', 3, 9, 'ICT', 'q%d', %s, %s, '%s');" 
+        self.no(T1, base % (1, "11", "10", T1))                  # above its maximum
+        self.no(T1, base % (2, "-1", "10", T1))                  # negative
+        self.no(T1, base % (3, "5", "0", T1))                    # a maximum of nothing
+        self.no(T1, base % (4, "2000", "null", T1))              # absurd with no maximum
+        self.ok(T1, base % (5, "10", "10", T1) + " select 1;")   # the top mark is fine
+        self.ok(T1, base % (6, "7", "null", T1) + " select 1;")  # no maximum typed (an LMS total): fine while sensible
+        self.run_sql("delete from grades where week = 9 and trimester = 3;")
+
 if __name__ == "__main__":
     unittest.main()

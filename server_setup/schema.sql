@@ -88,6 +88,11 @@ alter table grades add column if not exists teacher_id uuid references auth.user
 -- absent: the student was away (the mark, if any, is kept and still counted); families will see it
 alter table grades add column if not exists absent boolean not null default false;
 
+-- a mark is never negative and never above its own maximum (the app checks too, this is for anything written around the app). NOT VALID: rows already there are left alone, every new or changed row is checked.
+alter table grades drop constraint if exists grades_marks_fit;
+alter table grades add constraint grades_marks_fit check (
+  score is null or (score >= 0 and score <= 1000 and (max_score is null or (max_score > 0 and max_score <= 1000 and score <= max_score)))) not valid;
+
 -- A teacher reads and writes only their OWN grades, files and week plans (policies below); the administration sees all.
 -- files and links the teacher approved for parents (presentations, quizzes, revision sheets, videos, sites)
 create table if not exists publications (

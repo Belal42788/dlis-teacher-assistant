@@ -49,7 +49,7 @@ export async function renderGrades(root) {
   function outOfRange() {
     let bad = 0;
     inputs.forEach((r) => {
-      const all = [...Object.entries(r.parts).map(([k, el]) => [el, data.parts.find((p) => p.key === k).max]), ...(r.lms ? [[r.lms, +lmsMax.value || Infinity]] : [])];
+      const all = [...Object.entries(r.parts).map(([k, el]) => [el, data.parts.find((p) => p.key === k).max]), ...(r.lms ? [[r.lms, +lmsMax.value || 100]] : [])];
       all.forEach(([el, max]) => { const v = num(el.value), isBad = el.value !== "" && (v === null || v < 0 || v > max); el.setAttribute("aria-invalid", String(isBad)); if (isBad) bad++; });
     });
     return bad;

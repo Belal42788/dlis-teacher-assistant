@@ -146,6 +146,8 @@ class GradesMixin:
         self._room(room)
         valid = set(self.get_students(room)["names"])
         lms_max = _num(b.get("lms_max")) or 0
+        if lms_max < 0 or lms_max > GP.MAX_MARK:
+            raise AppError("grade_out_of_range", f"The LMS maximum must be between 0 and {GP.MAX_MARK}.", status=400)
         marks, absent = {}, []
         parts = self._parts()
         for r in b.get("rows") or []:
@@ -165,8 +167,9 @@ class GradesMixin:
                 keep[k] = v
             v = _num((r.get("marks") or {}).get("lms"))
             if v is not None:
-                if v < 0 or (lms_max and v > lms_max):
-                    raise AppError("grade_out_of_range", f"{name}: the LMS grade must be between 0 and {lms_max}.", status=400)
+                top = lms_max or GP.MAX_MARK                  # with no maximum typed, no mark may still pass the biggest mark the sheet knows
+                if v < 0 or v > top:
+                    raise AppError("grade_out_of_range", f"{name}: the LMS grade must be between 0 and {top:g}.", status=400)
                 keep["lms"] = v
             if keep:
                 marks[name] = keep
@@ -201,9 +204,13 @@ class GradesMixin:
         if name_c is None or grade_c is None:
             raise AppError("columns_not_found", "Could not find a student-name column and a grade column.", status=400)
         mx = _num(b.get("max"))
+        if mx and mx > GP.MAX_MARK:
+            raise AppError("grade_out_of_range", f"The maximum must be at most {GP.MAX_MARK}.", status=400)
         if not mx:
             m = re.search(r"[(/]\s*(\d+(?:\.\d+)?)\s*\)?\s*$", head[grade_c]) or re.search(r"(\d+(?:\.\d+)?)", head[grade_c])
             mx = _num(m.group(1)) if m else 0
+            if mx and mx > GP.MAX_MARK:
+                mx = 0                                                    # a number in the heading that cannot be a maximum (a year, a code): not taken as one
         st = self.get_students(room)
         names, english = st["names"], [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
         data = self._grades()
@@ -216,7 +223,7 @@ class GradesMixin:
             score = _num(r[grade_c])
             if score is None:
                 continue
-            if score < 0 or (mx and score > mx):                     # a grade outside 0..max is a mistake in the file: it is reported, never stored
+            if score < 0 or score > (mx or GP.MAX_MARK):                # a grade outside 0..max is a mistake in the file: it is reported, never stored
                 invalid.append(r[name_c].strip()); continue
             i, many = pick_person([(k, n) for k, n in enumerate(names)] + [(k, english[k]) for k in range(len(names)) if k < len(english) and english[k]], r[name_c])
             if many:
