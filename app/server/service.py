@@ -365,11 +365,7 @@ class Service(AdminPanelMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMi
     def put_structure(self, data: dict) -> dict:
         store = self._need_store()
         s = normalize(_validate(Structure, data))
-        if self.school_managed():
-            # a connected teacher keeps his own names, subject and grade settings, but adding or deleting a class or a grade belongs to the school
-            now = store.load_structure()
-            if {r.id for r in s.rooms} != {r.id for r in now.rooms} or {g.id for g in s.grades} != {g.id for g in now.grades}:
-                self.need_free_hand()
+        self.need_free_hand()          # connected to a school: classes, their names and subjects, and the grade settings all come from the administration
         store.save_structure(s)
         tt = scrub_timetable(store.load_timetable(), s)
         store.save_timetable(tt)

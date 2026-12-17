@@ -175,7 +175,7 @@ export async function renderLibrary(root) {
     modal({ title: f ? t("fx_msg_edit") : t("fx_msg_new"), body: h("div", {}, text, left),
       actions: [{ label: t("cancel") }, { label: t("save"), kind: "primary", onClick: async () => {
         if (!text.value.trim()) { text.focus(); return false; }
-        return !!(await guarded(async () => { await api.post(f ? "/api/library/message/set" : "/api/library/message", f ? { rel: f.rel, text: text.value } : { text: text.value, ...target() }); toast(t("saved")); await load(); return true; }));
+        return !!(await guarded(async () => { await api.post(f ? "/api/library/message/set" : "/api/library/message", f ? { rel: f.rel, text: text.value } : { text: text.value, ...target() }); toast(online ? t("lf_saved_draft", { label: t("lf_for_students") }) : t("saved")); await load(); return true; }));
       } }] });
   }
   function linkDialog() {
@@ -184,7 +184,7 @@ export async function renderLibrary(root) {
     modal({ title: t("fx_link_title"), body: h("div", { class: "stack" }, h("label", { class: "field" }, h("span", { class: "label" }, t("lf_link_title_ph")), title), h("label", { class: "field" }, h("span", { class: "label" }, t("src_url")), url)),
       actions: [{ label: t("cancel") }, { label: t("lf_link_add"), kind: "primary", onClick: async () => {
         if (!url.value.trim()) { url.focus(); return false; }
-        return !!(await guarded(async () => { await api.post("/api/library/link", { title: title.value, url: url.value, ...target() }); toast(t("saved")); await load(); return true; }));
+        return !!(await guarded(async () => { await api.post("/api/library/link", { title: title.value, url: url.value, ...target() }); toast(online ? t("lf_saved_draft", { label: t("lf_for_students") }) : t("saved")); await load(); return true; }));
       } }] });
   }
 
@@ -197,7 +197,7 @@ export async function renderLibrary(root) {
       const r = await guarded(async () => api.post("/api/library/upload", { filename: file.name, data_b64: await readB64(file), ...target() }));
       if (r) { n += 1; const s = (r.items || []).find((x) => x.rel === r.added)?.source; if (s && s.pending > 0 && ai.ready) pics.push(s.id); }
     }
-    if (n) toast(t("fx_uploaded"));
+    if (n) toast(online ? t("lf_saved_draft", { label: t("lf_for_students") }) : t("fx_uploaded"));
     await load();
     for (const id of pics) await tools.process(id);
   }

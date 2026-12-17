@@ -16,7 +16,7 @@ export async function renderAnnouncements(root) {
   const head = (...extra) => h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_announcements")), h("p", {}, t("an_lead"))), ...extra);
   const show = (...kids) => root.replaceChildren(h("div", { class: "page" }, ...kids));
 
-  if (!d.connected) {
+  if (!d.connected && !(admin && q.get("new") && d.problem)) {      // an administrator can still open the new-post form when only the LIST failed to load (posting says clearly if the server is really unreachable)
     return show(head(), h("div", { class: "panel" }, h("p", {}, d.problem === "cloud_offline" ? t("an_offline") : t("an_not_connected")), h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
   }
   const del = admin ? (a) => guarded(async () => { if (await confirmBox(t("an_del_confirm"))) { await api.post(`/api/announcements/${a.id}/delete`, {}); go(""); } }) : null;

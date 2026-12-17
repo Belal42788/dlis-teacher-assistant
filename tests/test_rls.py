@@ -959,6 +959,10 @@ class TestServerRules(unittest.TestCase):
             everyone = self.ok(ADMIN, ask).split()
             self.assertTrue({"ln1", "ln2", "ln4", "st1", "st2", "st3"} <= set(everyone))
             self.assertNotIn("ln3", everyone)
+            self.run_sql(f"update profiles set full_name = ' MS   lists ' where id = '{T2}';")                         # spaces and capitals do not count (the app finds a teacher the same way)
+            self.assertIn("ln1", self.ok(T2, ask).split())
+            self.run_sql(f"update profiles set full_name = 'Ms Lists Extra' where id = '{T2}';")                      # a longer name that only begins the same is not him
+            self.assertNotIn("ln1", self.ok(T2, "select code from school_class_lists(array['cl-a']);").split())
             self.assertEqual(self.ok(P1, ask), "")                                                # a family or a student gets an empty answer, a visitor is refused
             self.assertEqual(self.ok(S1, ask), "")
             self.no("anon", ask)

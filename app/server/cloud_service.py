@@ -328,6 +328,12 @@ class CloudMixin:
             self.cloud_sync_classes()          # so parents and students can pick this teacher; a failure here never blocks the sign-in
         except Exception:
             pass
+        if role == "teacher":
+            try:
+                if not self._need_store().load_calendar().trimesters:       # a teacher with no school year yet gets the school's, so Today, Create and Grades open at once (nothing is replaced)
+                    self.calendar_from_school()
+            except Exception:                                               # not published yet / server slow: the page offers the button
+                pass
         return self.get_cloud()
 
     def calendar_publish(self) -> dict:

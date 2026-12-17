@@ -1,7 +1,7 @@
 import { h, icon, toast, readFileB64, confirmBox } from "../dom.js";
 import { needBanner } from "../components/needs.js";
 import { api, guarded } from "../api.js";
-import { t } from "../i18n.js";
+import { t, getLang } from "../i18n.js";
 import { asciiDigits, markBox } from "../numerals.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
@@ -95,7 +95,7 @@ export async function renderGrades(root) {
       const abs = h("input", { type: "checkbox", checked: s.absent, "aria-label": t("gr_absent"), onChange: () => { if (abs.checked) Object.values(parts).forEach((el) => { el.value = ""; }); if (lms) lms.value = ""; later(); recompute(); } });
       const lms = hasLms ? markBox(h, { value: s.marks.lms ?? "", class: "gr-in", "aria-label": t("gr_lms"), onInput: later }) : null;
       const total = h("b", {});
-      const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", {}, s.name), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", {}, total));
+      const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", {}, getLang() === "en" && s.en ? s.en : s.name), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", {}, total));
       return { name: s.name, abs, parts, lms, total, row };
     });
     const partBoxes = Object.fromEntries(data.parts.map((p) => [p.key, h("input", { type: "checkbox", checked: wantFull(p), onChange: (e) => { memo.fullParts[p.key] = e.target.checked; } })]));

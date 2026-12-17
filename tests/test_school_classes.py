@@ -54,17 +54,27 @@ class TestSchoolClasses(unittest.TestCase):
         svc.build_structure({"g5": ["A"]})
         self.assertEqual(svc.put_students("g5-a", ["علي"])["names"], ["علي"])
 
-    def test_a_connected_teacher_can_still_rename_a_class_but_not_add_or_remove_one(self):
+    def test_a_connected_teacher_cannot_change_the_classes_at_all_not_even_a_name_or_a_subject(self):
         svc = _svc(FakeServer({"g5-a": ["علي"]}), **CONNECTED)
         svc.school_classes_pull({"apply": True})
         s = svc.get_structure()
         rooms = [{k: v for k, v in r.items() if k != "student_count"} for r in s["rooms"]]
+        for change in (lambda: rooms[0].update(name="My name"), lambda: rooms[0].update(subject="Math"), lambda: rooms.pop()):
+            change()
+            with self.assertRaises(AppError) as e:
+                svc.put_structure({"stages": s["stages"], "grades": s["grades"], "rooms": rooms})
+            self.assertEqual(e.exception.code, "school_managed")
+        grades = [dict(g, settings=dict(g["settings"], textbook="Mine")) for g in s["grades"]]
+        with self.assertRaises(AppError):
+            svc.put_structure({"stages": s["stages"], "grades": grades, "rooms": [{k: v for k, v in r.items() if k != "student_count"} for r in s["rooms"]]})
+
+    def test_a_teacher_working_alone_can_still_rename_a_class(self):
+        svc = _svc(FakeServer({}))
+        svc.build_structure({"g5": ["A"]})
+        s = svc.get_structure()
+        rooms = [{k: v for k, v in r.items() if k != "student_count"} for r in s["rooms"]]
         rooms[0]["name"] = "My name"
-        ok = svc.put_structure({"stages": s["stages"], "grades": s["grades"], "rooms": rooms})
-        self.assertTrue(ok)
-        with self.assertRaises(AppError) as e:
-            svc.put_structure({"stages": s["stages"], "grades": s["grades"], "rooms": rooms[:1]})
-        self.assertEqual(e.exception.code, "school_managed")
+        self.assertTrue(svc.put_structure({"stages": s["stages"], "grades": s["grades"], "rooms": rooms}))
 
     def test_the_preview_writes_nothing_and_counts_adds_and_removes(self):
         srv = FakeServer({"g5-a": ["علي", "منى"], "g5-b": []})
@@ -92,14 +102,65 @@ class TestSchoolClasses(unittest.TestCase):
         svc.school_classes_pull({"apply": True})
         self.assertEqual(svc.store.load_students("g5-a"), ["علي"])
 
-    def test_no_lessons_gives_the_names_to_choose_from_and_writes_nothing(self):
+    def test_a_name_that_is_not_written_like_the_timetable_gets_a_clear_answer_and_nothing_is_written(self):
         srv = FakeServer({"g5-a": ["علي"]})
         svc = _svc(srv, **CONNECTED)
         svc._school_name = lambda c: "Nobody"
         r = svc.school_classes_pull({"apply": True})
-        self.assertEqual((r["lessons"], r["applied"]), (0, False))
-        self.assertIn("Test Teacher", r["candidates"])
+        self.assertEqual((r["mismatch"], r["applied"], r["classes"]), (True, False, []))
+        self.assertIn("Test Teacher", r["near"])
+        self.assertEqual(srv.asked, [])                                                  # the school is not even asked for students
+        self.assertEqual(svc.store.load_structure().rooms, [])
+
+    def test_a_longer_name_that_only_begins_like_the_timetable_name_is_not_enough(self):
+        """The app can find lessons by the start of a name, but the school server only gives students to an exact name: so it is refused here, with the same answer."""
+        srv = FakeServer({"g5-a": ["علي"]})
+        svc = _svc(srv, **CONNECTED)
+        svc._school_name = lambda c: "Test Teacher Ali"
+        r = svc.school_classes_pull({"apply": True})
+        self.assertTrue(r["mismatch"])
+        self.assertEqual(r["near"], ["Test Teacher"])
         self.assertEqual(srv.asked, [])
+
+    def test_spaces_and_capitals_do_not_count(self):
+        srv = FakeServer({"g5-a": ["علي"]})
+        svc = _svc(srv, **CONNECTED)
+        svc._school_name = lambda c: "  test   TEACHER "
+        self.assertNotIn("mismatch", svc.school_classes_pull({}))
+
+
+class _Login:
+    refresh, user = "R", {"id": "u1"}
+    def sign_in(self, e, p): pass
+    def role(self): return "teacher"
+
+
+class TestCalendarAfterSignIn(unittest.TestCase):
+    def svc(self):
+        svc = Service(); svc.store = DataStore(tempfile.mkdtemp())
+        svc._cloud_client = lambda: _Login()
+        svc.cloud_sync_classes = lambda: {}
+        self.pulled = []
+        def pull():
+            self.pulled.append(1)
+            raise AppError("calendar_not_published", "no", status=409) if self.fail else None
+        svc.calendar_from_school = pull
+        return svc
+
+    def test_a_teacher_with_no_school_year_gets_the_schools_at_sign_in_and_a_failure_never_blocks_it(self):
+        self.fail = True
+        svc = self.svc()
+        svc.cloud_login({"email": "a@b.c", "password": "x"})
+        self.assertEqual(self.pulled, [1])
+        self.assertTrue(svc.get_cloud()["signed_in"])
+
+    def test_a_teacher_who_already_has_a_calendar_keeps_it(self):
+        self.fail = False
+        svc = self.svc()
+        from app.core.models import Calendar
+        svc.store.save_calendar(Calendar.model_validate({"academic_year": "2026-2027", "trimesters": [{"name": "T1", "start": "2026-09-01", "end": "2026-12-31"}]}))
+        svc.cloud_login({"email": "a@b.c", "password": "x"})
+        self.assertEqual(self.pulled, [])
 
 
 if __name__ == "__main__":

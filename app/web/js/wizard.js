@@ -1,4 +1,4 @@
-import { h, icon } from "./dom.js";
+import { h, icon, confirmBox } from "./dom.js";
 import { api, guarded, ApiError } from "./api.js";
 import { t, setLang } from "./i18n.js";
 import { state } from "./state.js";
@@ -43,7 +43,7 @@ export function startWizard(root, onFinished, startAt) {
             const btn = e.currentTarget;
             btn.disabled = true;
             const res = await guarded(async () => ({ r: await view.next() }));
-            if (!res) btn.disabled = false;
+            if (!res || res.r === "stay") btn.disabled = false;
             else if (res.r !== "stop") show(ORDER[idx + 1]);
           } }, view.nextLabel || t("next")) : null))));
     window.scrollTo(0, 0);
@@ -67,8 +67,17 @@ export function startWizard(root, onFinished, startAt) {
       const box = h("div", { class: "folder-box" }, chosen);
       v.nextLabel = t("use_this_folder");
       v.next = async () => {
+        const before = state.boot.data_folder || state.boot.suggested_folder;
         state.boot = await api.post("/api/data-folder", { path: chosen });
-        if (state.boot.has_data && state.boot.setup_done) { onFinished(); return "stop"; }
+        if (state.boot.has_data && state.boot.setup_done) {
+          // a folder that already holds a teacher's data opens THAT teacher's classes, marks and messages: on a shared computer say whose they are before going on
+          const who = state.boot.settings?.teacher_name || "—";
+          if (!(await confirmBox(t("folder_has_data", { name: who }), { okLabel: t("folder_open_it"), danger: false }))) {
+            state.boot = await api.post("/api/data-folder", { path: before });
+            return "stay";
+          }
+          onFinished(); return "stop";
+        }
       };
       return h("div", {},
         h("h1", {}, t("folder_title")),

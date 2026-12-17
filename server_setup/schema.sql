@@ -429,8 +429,8 @@ create policy p_ctt_write on class_timetable for all using ((select my_role()) =
 create or replace function my_taught_classes() returns setof text language sql stable security definer set search_path = public as
 $$ select class_id from teacher_classes where teacher_id = auth.uid() $$;
 create or replace function my_timetable_classes() returns setof text language sql stable security definer set search_path = public as
-$$ select distinct t.class_id from class_timetable t, (select lower(btrim(full_name)) as me from profiles where id = auth.uid()) p
-   where p.me <> '' and p.me = any (select lower(btrim(x)) from unnest(regexp_split_to_array(t.teacher, '\s*[,/&;+]\s*')) x) $$;
+$$ select distinct t.class_id from class_timetable t, (select lower(regexp_replace(full_name, '\s', '', 'g')) as me from profiles where id = auth.uid()) p
+   where p.me <> '' and p.me = any (select lower(regexp_replace(x, '\s', '', 'g')) from unnest(regexp_split_to_array(t.teacher, '\s*[,/&;+]\s*')) x) $$;      -- spaces and capitals do not count: the app finds a teacher in the same way
 
 drop policy if exists p_tc_write on teacher_classes;      -- the first version let a teacher link themselves to ANY class; a leftover policy would still allow it (policies add up)
 drop policy if exists p_tc_ins on teacher_classes;

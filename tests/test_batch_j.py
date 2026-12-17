@@ -23,6 +23,12 @@ class TestGradesBatchJ(AiCase):
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "teacher"}), mock.patch.object(self.svc, "_cloud_client", return_value=fake):
             return self.svc.grades_upload(self.base), fake
 
+    def test_a_class_with_no_students_is_refused_not_reported_as_sent(self):
+        self.svc.put_students("g4-a", [])
+        with self.assertRaises(AppError) as cm:
+            self.upload([{"code": "s1", "display_name": "x"}])
+        self.assertEqual(cm.exception.code, "no_students")
+
     def test_a_cleared_mark_is_removed_from_the_portal(self):
         names = self.svc.get_students("g4-a")["names"]
         server = [{"code": "s1", "display_name": names[0]}]

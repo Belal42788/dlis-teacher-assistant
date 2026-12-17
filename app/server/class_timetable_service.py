@@ -33,6 +33,12 @@ def _text(v, n=60) -> str:
     return " ".join(str(v or "").split())[:n]
 
 
+
+def _teachers(cell) -> list[str]:
+    """The teachers written in one timetable cell. The school server splits a cell on the same separators when it matches a teacher by name (my_timetable_classes)."""
+    return [p for p in re.split(r"\s*[,/&;+]\s*", str(cell or "")) if p.strip()]
+
+
 class ClassTimetableMixin:
     def _ctt_admin(self):
         cfg = self._cloud_cfg()
@@ -160,7 +166,7 @@ class ClassTimetableMixin:
             return []
         out, seen = [], set()
         for r in c.select("class_timetable", f"select=class_id,day,period,teacher,start_time,end_time&class_id=neq.{urllib.parse.quote(class_id, safe='')}&limit=20000"):
-            for n in str(r.get("teacher", "")).split("/"):
+            for n in _teachers(r.get("teacher")):
                 for typed, lesson in mine.get((r["day"], name_key(n)), []) if n.strip() else []:
                     k = (r["class_id"], r["day"], r["period"], name_key(n))
                     if k not in seen and same_time(lesson, r):
@@ -244,7 +250,7 @@ class ClassTimetableMixin:
         name = self._school_name(c)
         key = lambda x: re.sub(r"\s+", "", x).casefold()
         rows = c.select("class_timetable", "select=class_id,day,period,teacher&limit=20000")
-        names = {p.strip() for r in rows for p in str(r.get("teacher", "")).split("/") if p.strip()}
+        names = {p.strip() for r in rows for p in _teachers(r.get("teacher")) if p.strip()}
         me = key(name)
         hit = [n for n in names if key(n) == me]
         if not hit and me:      # «Sara Emad Ali» is Sara Emad: the longest written name that the typed name begins with
@@ -259,7 +265,7 @@ class ClassTimetableMixin:
         grid: dict[str, dict[str, str]] = {}
         for r in rows:
             if (r.get("day") in days and r.get("period") in periods and is_safe_id(r.get("class_id", "")) and _ROOM.fullmatch(r["class_id"])
-                    and mine & {key(p) for p in str(r.get("teacher", "")).split("/")}):
+                    and mine & {key(p) for p in _teachers(r.get("teacher"))}):
                 grid.setdefault(r["day"], {}).setdefault(r["period"], r["class_id"])
         lessons = sum(len(v) for v in grid.values())
         out = {"name": name, "matched": sorted(hit), "lessons": lessons, "classes": sorted({x for v in grid.values() for x in v.values()}, key=_order), "applied": False}

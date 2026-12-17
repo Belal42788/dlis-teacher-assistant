@@ -30,7 +30,7 @@ async function paintNew() {
     set("files", nf); set("study", nf); set("news", nn);
   } catch { /* the marks are a courtesy: no marks if the server is slow */ }
 }
-const paintBadge = () => document.querySelectorAll("[data-b]").forEach((b) => { b.textContent = S.unread; b.hidden = !S.unread; });
+const paintBadge = () => { document.querySelectorAll("[data-b]").forEach((b) => { b.textContent = S.unread; b.hidden = !S.unread; }); if (S.repaintTalk && document.querySelector(".card")) S.repaintTalk(); };
 const school = () => (state.lang === "ar" ? CFG.schoolAr : CFG.schoolEn) || t("school");
 
 function setTitle() { document.title = `DLIS · ${t("app")}`; }

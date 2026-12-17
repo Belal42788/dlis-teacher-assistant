@@ -130,12 +130,14 @@ class GradesMixin:
 
     def grades_get(self, room_id: str, tri: int, week: int) -> dict:
         self._room(room_id)
-        names = self.get_students(room_id)["names"]
+        got = self.get_students(room_id)
+        names = got["names"]
+        shown = [e or a for e, a in zip(got["english"], got["auto"])]      # the English spelling (the teacher's own, else the automatic one) for the English screen
         cur = self._grades().get(self._gkey(room_id, tri, week), {})
         marks, absent = cur.get("marks", {}), set(cur.get("absent", []))
         return {"room_id": room_id, "trimester": tri, "week": week,
                 "parts": self._parts(),
-                "students": [{"name": n, "absent": n in absent, "marks": marks.get(n, {})} for n in names],
+                "students": [{"name": n, "en": shown[i], "absent": n in absent, "marks": marks.get(n, {})} for i, n in enumerate(names)],
                 "lms_max": cur.get("lms_max") or 0, "uploaded": cur.get("uploaded", ""),
                 "role": self._cloud_cfg()["role"]}
 
@@ -239,6 +241,8 @@ class GradesMixin:
         room, tri, week = str(b.get("room_id", "")), int(b.get("trimester", 0)), int(b.get("week", 1))
         self._room(room)
         sheet = self.grades_get(room, tri, week)
+        if not sheet["students"]:                                 # nothing to send: say so, never report a send of 0 rows as done
+            raise AppError("no_students", "This class has no students here yet. Add them (or take them from the school in Classes) before sending marks.", status=409)
         subject = self._need_store().load_settings().subject or "Subject"
         c = self._cloud_client()
         theirs = c.select("students", f"select=code,display_name&class_id=eq.{room}")

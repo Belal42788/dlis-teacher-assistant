@@ -5,19 +5,6 @@ import { roomLabel } from "../labels.js";
 
 // A teacher who works with a school does not type classes or student lists: they come from the school (the classes his lessons are in, the school's lists for them).
 // Steps: look (nothing is written) → show what would change, class by class → apply. Resolves true when something was taken.
-function pickName(list, typed) {
-  return new Promise((resolve) => {
-    const sel = h("select", { class: "input" }, list.map((n) => h("option", { value: n }, n)));
-    let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    modal({
-      title: t("tt_school_pick_title"), onClose: () => finish(""),
-      body: h("div", {}, h("p", {}, t("tt_school_none", { name: typed || "—" })), h("p", { class: "muted" }, t("tt_school_pick_lead")), h("label", { class: "field" }, h("span", { class: "label" }, t("tt_school_pick_label")), sel)),
-      actions: [{ label: t("cancel"), onClick: () => finish("") }, { label: t("tt_school_pick_go"), kind: "primary", onClick: () => finish(sel.value) }],
-    });
-  });
-}
-
 function confirmList(f, structure) {
   const label = (c) => { const r = structure?.rooms?.find((x) => x.id === c.id); return r ? roomLabel(r, structure) : c.id; };
   return new Promise((resolve) => {
@@ -36,19 +23,17 @@ function confirmList(f, structure) {
 }
 
 export async function pullFromSchool(structure) {
-  let pick = "";
-  let f = await guarded(() => api.post("/api/structure/from-school", {}));
+  const f = await guarded(() => api.post("/api/structure/from-school", {}));
   if (!f) return false;
-  if (!f.lessons) {
-    if (!(f.candidates || []).length) { toast(t("tt_school_none", { name: f.name || "—" }), "error"); return false; }
-    pick = await pickName(f.candidates, f.name);
-    if (!pick) return false;
-    f = await guarded(() => api.post("/api/structure/from-school", { pick }));
-    if (!f) return false;
-    if (!f.lessons) { toast(t("tt_school_none", { name: pick }), "error"); return false; }
+  if (f.mismatch) {          // the school server finds a teacher by his account name, written like the class timetable writes it: a near spelling gets no students, so say what to fix
+    modal({ title: t("sc_mismatch_title"), body: h("div", {}, h("p", {}, t("sc_mismatch", { name: f.name || "—" })),
+      (f.near || []).length ? h("p", {}, t("sc_mismatch_near"), " ", h("b", {}, f.near.join(" · "))) : null, h("p", { class: "muted" }, t("sc_mismatch_fix"))),
+      actions: [{ label: t("close"), kind: "primary" }] });
+    return false;
   }
+  if (!f.lessons) { toast(t("sc_no_lessons", { name: f.name || "—" }), "error"); return false; }
   if (!(await confirmList(f, structure))) return false;
-  const r = await guarded(() => api.post("/api/structure/from-school", { apply: true, pick }));
+  const r = await guarded(() => api.post("/api/structure/from-school", { apply: true }));
   if (!r || !r.applied) return false;
   toast(t("sc_done", { n: r.classes.length }));
   return true;

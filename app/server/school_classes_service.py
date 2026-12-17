@@ -3,6 +3,10 @@ The classes are the ones the administration's class timetable gives him (by his 
 from ..core.errors import AppError
 
 
+def _key(name: str) -> str:
+    return "".join(str(name).split()).casefold()                                # the same key the school server uses for a teacher's name
+
+
 def _same(name: str) -> str:
     return " ".join(str(name).split()).casefold()
 
@@ -13,10 +17,15 @@ class SchoolClassesMixin:
         A class the school has no students for is left as it is here (nothing is wiped)."""
         b = b or {}
         apply = bool(b.get("apply"))
-        tt = self.timetable_from_school(False, str(b.get("pick") or ""))       # signs-in / role checks and the class list come from here
+        tt = self.timetable_from_school(False)                                  # signs-in / role checks and the class list come from here
         out = {"name": tt["name"], "matched": tt["matched"], "lessons": tt["lessons"], "classes": [], "applied": False}
-        if "candidates" in tt:
-            out["candidates"] = tt["candidates"]
+        written = {_key(n) for n in tt["matched"]}
+        if _key(tt["name"]) not in written:
+            # The school server gives a teacher his students by his account name, written EXACTLY like the class timetable writes it (spaces and capitals aside).
+            # A near spelling («Sara Emad Ali» for «Sara Emad», a title, Arabic for English) would find lessons here and then get no students there: say so instead of showing empty classes.
+            out["mismatch"] = True
+            out["near"] = (tt["matched"] or tt.get("candidates") or [])[:3]
+            return out
         if not tt["lessons"]:
             return out
         c = self._cloud_client()
@@ -37,7 +46,7 @@ class SchoolClassesMixin:
         if not apply:
             return out
         upto = self.school_changes()["upto"]                                    # looked at BEFORE taking: a change made while this runs stays a notice
-        self.timetable_from_school(True, str(b.get("pick") or ""))             # the classes and the timetable
+        self.timetable_from_school(True)             # the classes and the timetable
         self._changes_mark(self._cloud_cfg(), upto)                             # it is the school's own timetable now: the «changed» notice is dealt with and classes may be linked
         try:
             self.cloud_sync_classes()

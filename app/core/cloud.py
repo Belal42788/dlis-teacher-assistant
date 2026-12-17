@@ -92,7 +92,16 @@ class Cloud:
             self.on_refresh(self.refresh)
 
     def sign_in(self, email: str, password: str) -> dict:
-        self._take(self._call("POST", "/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}), notify=False)   # the caller decides what a sign-in saves (a parent's is never kept)
+        body = {"email": email.strip(), "password": password}
+        try:
+            j = self._call("POST", "/auth/v1/token?grant_type=password", body, timeout=20)
+        except AppError as e:                       # a slow or cut-off answer is asked once more (a wrong password is never asked twice); a second failure says what happened
+            if e.code != "cloud_offline":
+                raise
+            self._event("signin-retry", "no answer, asking again")
+            time.sleep(self.retry_wait)
+            j = self._call("POST", "/auth/v1/token?grant_type=password", body, timeout=20)
+        self._take(j, notify=False)   # the caller decides what a sign-in saves (a parent's is never kept)
         self.state = "ok"
         return self.user
 

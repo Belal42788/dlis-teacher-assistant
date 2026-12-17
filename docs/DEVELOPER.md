@@ -44,7 +44,7 @@ Feature files (each is a mixin of `Service`):
 |---|---|---|
 | `AdminPanelMixin` | `app/server/admin_panel_service.py` | 164 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 282 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 288 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
@@ -52,8 +52,8 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 339 |
-| `GradesMixin` | `app/server/grades_service.py` | 339 |
+| `InsightsMixin` | `app/server/grades_service.py` | 343 |
+| `GradesMixin` | `app/server/grades_service.py` | 343 |
 | `ResultsMixin` | `app/server/results_service.py` | 210 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 128 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
@@ -62,10 +62,10 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 117 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1040 |
+| `CloudMixin` | `app/server/cloud_service.py` | 1046 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 193 |
-| `SchoolClassesMixin` | `app/server/school_classes_service.py` | 50 |
+| `SchoolClassesMixin` | `app/server/school_classes_service.py` | 59 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 418 |
 | `AiMixin` | `app/server/ai_service.py` | 424 |
@@ -142,7 +142,7 @@ The notice «the administration changed X» (`school_changes`, `school_notice.js
 A computer that never looked before (no saved mark) is offered the school's data once. The server stays the authority: a push can only link a teacher to a class the school's class timetable names under his name.
 
 ## Classes and students of a connected teacher
-A teacher connected to a school (`school_managed()`) cannot add classes, delete one or type students: `build_structure` and `put_students` call `need_free_hand()`, and `put_structure` refuses a change in the SET of classes or grades (names, subject and grade settings stay editable). The way in is `school_classes_pull` (`POST /api/structure/from-school`, button «Get my classes and students from the school», also in the setup wizard): the classes come from the class timetable by his name (`timetable_from_school`), the lists from the RPC `school_class_lists` (non-archived students; a teacher gets only classes of his timetable or linked to him). Without `apply` it only previews (adds / removes per class); a class the school has no students for is left as it is here. Needs `schema.sql` run on the server (the RPC).
+A teacher connected to a school (`school_managed()`) cannot add classes, delete one, rename one, change its subject, change the grade settings or type students: `build_structure`, `put_structure` and `put_students` all call `need_free_hand()`, and the Classes page draws only the (read-only) student list. The way in is `school_classes_pull` (`POST /api/structure/from-school`, button «Get my classes and students from the school», also in the setup wizard): the classes come from the class timetable by his name (`timetable_from_school`), the lists from the RPC `school_class_lists` (non-archived students; a teacher gets only classes of his timetable or linked to him). Without `apply` it only previews (adds / removes per class); a class the school has no students for is left as it is here. Needs `schema.sql` run on the server (the RPC).
 
 ## Known limits of the published results
 A published result is stamped `released_class` with the class the child sits in WHEN the administration publishes that class. A child who moved class and whose old class is published after the move gets nothing stamped until the class he sits in now is published.

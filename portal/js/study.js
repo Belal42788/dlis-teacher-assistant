@@ -1,6 +1,6 @@
 "use strict";
 // Home, this week, files (term -> week), grades and announcements.
-import { h, clear, icon, t, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
+import { h, clear, icon, t, state, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
 import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage, results, pastResults, gradeScale, labelFor } from "./data.js";
 import { enter, lastSeen, isNew } from "./fresh.js";
 import { upcoming, upcomingRow, todayLine } from "./calendar.js";
@@ -40,7 +40,7 @@ export async function viewHome(box, go) {
   const [files, planRows, notes, soon, today] = await Promise.all([pubs(k), plans(k), news(), upcoming(3).catch(() => []), todayLine()]);
   const seenFiles = lastSeen(k.code, "files"), seenNews = lastSeen("all", "news");
   const weeks = weekIndex(files, planRows), now = weeks[0];
-  const hello = h("div", { class: "card hero" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("div", {}, h("h1", {}, `${t("hello")}، ${kidShort(k)}`),
+  const hello = h("div", { class: "card hero" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("div", {}, h("h1", {}, S.role === "student" ? `${t("hello")}${state.lang === "ar" ? "،" : ","} ${kidShort(k)}` : t("hello")),
     h("div", { class: "muted" }, S.role === "student" ? t("studentAcc") : `${t("parentAcc")} · ${t("following")} ${kidShort(k)}`),
     h("div", { class: "chips hero-chips" }, today.map((x, i) => h("span", { class: "chip" + (i === 1 ? " green" : "") }, x)))));
   const weekCard = h("div", { class: "card span2" }, h("h2", {}, icon("week"), t("homeWeek")), now ? [h("p", { class: "muted" }, `${termName(now.tri)} · ${weekName(now)}`),
@@ -48,8 +48,11 @@ export async function viewHome(box, go) {
     h("button", { class: "btn small", onclick: () => go("study", "week") }, t("seeAll"))] : hollow("week", t("noWeek"), t("noWeekHint")));
   const filesCard = h("div", { class: "card" }, h("h2", {}, icon("folder"), t("homeFiles")), files.length ? [files.slice(0, 4).map((p) => fileRow(p, seenFiles)), h("button", { class: "btn small", onclick: () => go("study", "files") }, t("seeAll"))] : hollow("folder", t("noFiles"), t("noFilesHint")));
   const newsCard = h("div", { class: "card" }, h("h2", {}, icon("news"), t("homeNews")), notes.length ? [notes.slice(0, 2).map((a, i) => h("button", { class: "row link-row", type: "button", onclick: () => { focusNews.id = a.id; go("talk", "news"); } }, h("span", { class: "ic" }, icon("news")), h("div", { class: "tx" }, h("b", {}, annText(a, "title"))), isNew(a, seenNews) ? newChip() : null)), h("button", { class: "btn small", onclick: () => go("talk", "news") }, t("seeAll"))] : hollow("news", t("noNews"), t("noNewsHint")));
-  const talkCard = h("div", { class: "card" }, h("h2", {}, icon("talk"), t("homeTalk")), S.unread ? [h("p", {}, h("span", { class: "dot" }, S.unread), " ", t("unread")), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("open"))]
-      : hollow("talk", t("noUnread"), t("noUnreadHint"), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("startTalk"))));
+  const talkBody = h("div", {});
+  const drawTalk = () => talkBody.replaceChildren(...[S.unread ? [h("p", {}, h("span", { class: "dot" }, S.unread), " ", t("unread")), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("open"))]
+      : [hollow("talk", t("noUnread"), t("noUnreadHint"), h("button", { class: "btn small primary", onclick: () => go("talk", "messages") }, t("startTalk")))]].flat());
+  drawTalk(); S.repaintTalk = drawTalk;      // the real number arrives a moment after the page: the card follows the badge (it used to say "no new messages" under a badge that said 6)
+  const talkCard = h("div", { class: "card" }, h("h2", {}, icon("talk"), t("homeTalk")), talkBody);
   const soonCard = soon.length ? h("div", { class: "card" }, h("h2", {}, icon("cal"), t("comingUp")), soon.map(upcomingRow), h("button", { class: "btn small", onclick: () => go("study", "calendar") }, t("seeAll"))) : null;
   clear(box, hello, h("div", { class: "grid home" }, weekCard, talkCard, filesCard, newsCard, soonCard));
 }

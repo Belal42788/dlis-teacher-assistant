@@ -107,7 +107,7 @@ with sync_playwright() as p:
     ROLE["v"] = "parent"; pg, errs = fresh(b, 1280)
     shot(pg, "01-login")
     pg.click("text=أول مرة"); pg.fill("input[type=email]", "p@x.com"); pg.fill("input[type=password]", "password1"); pg.fill("#cd", "K7M2-9QX4"); pg.click("button[type=submit]")
-    pg.wait_for_selector("text=أهلًا، علي حسن"); assert pg.is_visible(".top img[src='img/logo-mark.png']"), "logo missing"
+    pg.wait_for_selector(".hero h1"); assert pg.is_visible(".top img[src='img/logo-mark.png']"), "logo missing"
     assert any(s[0] == "POST" and "claim_student" in s[1] and s[2] == {"p_code": "K7M2-9QX4", "p_as": "parent"} for s in seen), seen
     assert pg.inner_text(".pill.who b").strip() == "ولي الأمر", "the account must say it is a parent"
     shot(pg, "02-home")
@@ -182,7 +182,7 @@ with sync_playwright() as p:
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ the same family on a phone
     ROLE["v"] = "parent"; DB["threads"] = DB["threads"][:1]
-    pg, errs = fresh(b, 390); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
+    pg, errs = fresh(b, 390); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1"); assert pg.inner_text(".hero h1").strip() == "أهلًا", "a parent is not greeted by the child's name"
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (home)"; shot(pg, "10-phone-home")
     pg.evaluate("window.scrollTo(0, 400)"); assert pg.evaluate("document.querySelector('.sticky').getBoundingClientRect().top") == 0, "the top bar must stay put when the page scrolls"; pg.evaluate("window.scrollTo(0, 0)")
     nav(pg, "الدراسة"); sub(pg, "الملفات"); pg.wait_for_selector("text=Video lesson"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (files)"; shot(pg, "11-phone-files")
@@ -220,18 +220,18 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector("text=اكتب كلمة سر جديدة"); assert "access_token" not in pg.url, "the token must not stay in the address"; shot(pg, "14-new-password")
     pg.fill("#np1", "short"); pg.fill("#np2", "short"); pg.click("button[type=submit]"); pg.wait_for_selector("text=8 حروف")
     pg.fill("#np1", "longenough1"); pg.fill("#np2", "different11"); pg.click("button[type=submit]"); pg.wait_for_selector("text=مش زي بعض")
-    pg.fill("#np2", "longenough1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
+    pg.fill("#np2", "longenough1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1")
     assert any(x[0] == "PUT" and x[2] == {"password": "longenough1"} for x in seen), "the new password was not sent"
     pg.goto(f"http://127.0.0.1:{site.server_port}/index.html#error=access_denied&error_code=otp_expired"); pg.reload(); pg.wait_for_selector("text=رابط الاستعادة انتهى")
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ opening the site with an old access token: ONE refresh, and the family stays signed in
     ROLE["v"] = "parent"; ROT.update(on=True, valid={"RT-old"}, n=0); seen.clear(); pg, errs = fresh(b, 390)
     pg.evaluate("""localStorage.setItem('sess', JSON.stringify({access: 'x', refresh: 'RT-old', exp: 1, uid: 'u-parent', email: 'p@x.com'}))""")
-    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن", timeout=8000); assert not pg.evaluate("window.__lp"), "a family with a saved session must never see the public page, not even for a moment"
+    pg.reload(); pg.wait_for_selector(".hero h1", timeout=8000); assert not pg.evaluate("window.__lp"), "a family with a saved session must never see the public page, not even for a moment"
     refreshes = [x for x in seen if x[0] == "POST" and "grant_type=refresh_token" in x[1]]
     assert len(refreshes) == 1, f"the many requests of one opening must share one refresh, not {len(refreshes)}"
     assert "RT1" in pg.evaluate("localStorage.getItem('sess')"), "the new refresh token must be kept"
-    pg.reload(); pg.wait_for_selector("text=أهلًا، علي حسن")                                            # and still signed in the next time
+    pg.reload(); pg.wait_for_selector(".hero h1")                                            # and still signed in the next time
     # a phone that wakes up: the timers of the open site fire together, the access token has run out, and each of them wants a refresh at the same moment
     seen.clear()
     r = pg.evaluate("""async () => { const m = await import('/js/core.js'); const s = m.store.get(); m.store.set({...s, exp: 1});
@@ -253,7 +253,7 @@ with sync_playwright() as p:
     for name in ("publications", "week_plans", "announcements", "threads", "messages", "class_timetable"): DB[name] = []
     pg, errs = fresh(b, 1920)
     assert pg.is_visible(".boot img[src='img/logo-mark.png']") or pg.query_selector(".boot") is None, "the first screen must be the same logo loading screen as the app"
-    pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
+    pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1")
     pg.wait_for_selector(".hollow"); assert pg.locator(".hollow").count() == 4, "each empty card must say what will appear there"; shot(pg, "15-empty-home")
     assert pg.is_visible(".hero-chips .chip.green"), "the home page says which term and week it is"
     nav(pg, "الدراسة"); sub(pg, "جدول الحصص"); pg.wait_for_selector("text=جدول الفصل لسه مش موجود"); nav(pg, "الرئيسية")
@@ -261,7 +261,7 @@ with sync_playwright() as p:
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ a child whose year holds more than 1000 mark rows: every row is read, page by page, none twice
     DB["grades"] = [{"student_code": "s1", "trimester": 1 + i // 400, "week": 1 + (i % 400) // 10, "subject": f"S{i % 10}", "item": f"i{i}", "score": 5, "max_score": 10} for i in range(1008)]
-    ROLE["v"] = "parent"; pg, errs = fresh(b, 1280); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=أهلًا، علي حسن")
+    ROLE["v"] = "parent"; pg, errs = fresh(b, 1280); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1")
     got = pg.evaluate("""async () => { const d = await import('/js/data.js'); const r = await d.grades({code: 's1', class_id: 'c1'}); return [r.length, new Set(r.map(x => x.item)).size]; }""")
     assert got == [1008, 1008], f"a child's 1008 mark rows must all be read once, got {got}"
     assert not errs, errs; pg.context.close()

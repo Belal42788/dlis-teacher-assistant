@@ -22,6 +22,8 @@ def handler(route):
     if u.startswith("/api/structure/from-school"):
         body = json.loads(route.request.post_data or "{}")
         STATE["posts"].append(body)
+        if STATE.get("mismatch"):
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"name": "Sara Emad Ali", "matched": [], "lessons": 0, "applied": False, "classes": [], "mismatch": True, "near": ["Sara Emad"]}))
         out = {"name": "Demo", "matched": ["Demo"], "lessons": 4, "applied": bool(body.get("apply")),
                "classes": [{"id": ROOM, "new_class": False, "server": 5, "local": 3, "add": 2, "remove": 0, "empty": False},
                            {"id": "g4-b", "new_class": True, "server": 0, "local": 0, "add": 0, "remove": 0, "empty": True}]}
@@ -46,6 +48,11 @@ with sync_playwright() as p:
             bad.append(f"the pull button should show only when connected (managed={managed}, found={pull})")
         if managed and (add_classes or imp or add_one):
             bad.append(f"a connected teacher must not see add/import/type controls (classes={add_classes}, import={imp}, typebox={add_one})")
+        panels = pg.locator("#main details.panel.more").count()
+        if managed and panels:
+            bad.append(f"a connected teacher must not see the class options or grade settings ({panels})")
+        if not managed and panels < 2:
+            bad.append("a free teacher must still see the class options and grade settings")
         if managed and pg.locator("#main fieldset[disabled] .students").count() == 0:
             bad.append("the student list should be locked")
         if not managed and not (add_classes and imp and add_one):
@@ -62,6 +69,16 @@ with sync_playwright() as p:
             pg.wait_for_timeout(800)
             if not STATE["posts"] or not STATE["posts"][-1].get("apply"):
                 bad.append("confirming should apply")
+    STATE.update(managed=True, mismatch=True, posts=[])           # a name that is not written like the timetable: a clear message, no empty classes, nothing applied
+    pg.goto(base + "/#/classes"); pg.reload()
+    pg.wait_for_selector("#main:not(.busy) .tree", timeout=20000)
+    pg.locator("#main button:visible", has_text="Get my classes and students from the school").first.click()
+    pg.wait_for_selector(".modal", timeout=8000)
+    text = pg.locator(".modal").inner_text()
+    if "Sara Emad Ali" not in text or "Sara Emad" not in text.replace("Sara Emad Ali", ""):
+        bad.append("the mismatch message should name the account name and the closest timetable name: " + text)
+    if any(x.get("apply") for x in STATE["posts"]):
+        bad.append("a mismatch must not apply anything")
     b.close()
 print("school classes ok" if not bad else "\n".join(bad))
 sys.exit(1 if bad else 0)

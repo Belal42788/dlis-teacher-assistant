@@ -59,7 +59,7 @@ export async function renderClasses(root) {
     }
     const grade = structure.grades.find((g) => g.id === room.grade_id);
     const data = await api.get(`/api/rooms/${room.id}/students`);
-    detail.replaceChildren(studentsPanel(room, grade, data), optionsPanel(room), gradePanel(grade));
+    detail.replaceChildren(studentsPanel(room, grade, data), ...(managed ? [] : [optionsPanel(room), gradePanel(grade)]));
     if (pendingFind) { lightUp(data.names.indexOf(pendingFind)); pendingFind = ""; }
   }
 
@@ -194,7 +194,7 @@ export async function renderClasses(root) {
           r.name = name.value.trim() || r.name; r.subject = subj.value;
           if (await guarded(() => api.put("/api/structure", stripExtra(s)))) { toast(t("saved")); reload(); }
         } }, t("save")),
-        managed ? null : h("button", { class: "btn danger", onClick: async () => {
+        h("button", { class: "btn danger", onClick: async () => {
           if (!await confirmBox(t("delete_class_confirm", { name: roomLabel(room, structure), n: room.student_count }))) return;
           const s = JSON.parse(JSON.stringify(structure)); s.rooms = s.rooms.filter((x) => x.id !== room.id);
           if (await guarded(() => api.put("/api/structure", stripExtra(s)))) { toast(t("class_deleted")); reload(false); }
