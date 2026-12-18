@@ -62,7 +62,7 @@ const PAGES = [
   { id: "insights", nav: "classes", load: () => import("./pages/insights.js").then((m) => m.renderInsights) },
   { id: "messages", icon: "mail", group: "school", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
   { id: "announcements", icon: "megaphone", group: "school", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
-  { id: "classtt", icon: "timetable", group: "school", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
+  { id: "classtt", icon: "timetable", group: "school", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
   { id: "admin", icon: "user", group: "school", need: "admin", load: () => import("./pages/admin.js").then((m) => m.renderAdmin) },
   { id: "followup", icon: "tasks", group: "school", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },

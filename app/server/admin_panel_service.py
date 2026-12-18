@@ -47,16 +47,16 @@ class AdminPanelMixin:
         word = _clean(_clean((q or {}).get("q"), 60).replace("*", "").replace(",", " ").replace("(", " ").replace(")", " "))      # the characters that mean something in a filter never reach it
         if word:
             like = _q(f"*{word}*", safe="*")
-            query = f"select=id,full_name,email,role&or=(email.ilike.{like},full_name.ilike.{like})&order=full_name&limit=100"
+            query = f"select=id,full_name,email,role,disabled_at&or=(email.ilike.{like},full_name.ilike.{like})&order=full_name&limit=100"
         else:
-            query = "select=id,full_name,email,role&role=in.(admin,it,teacher)&order=full_name&limit=500"
+            query = "select=id,full_name,email,role,disabled_at&role=in.(admin,it,teacher)&order=full_name&limit=500"
         people = self._ap_select(c, "profiles", query)
         roles: dict = {}
         if people:
             ids = ",".join(_q(p["id"], safe="") for p in people)
             for r in self._ap_select(c, "user_roles", f"select=user_id,role&user_id=in.({ids})&limit=2000"):
                 roles.setdefault(r["user_id"], []).append(r["role"])
-        out = [{"id": p["id"], "name": p.get("full_name") or "", "email": p.get("email") or "", "role": p["role"],
+        out = [{"id": p["id"], "name": p.get("full_name") or "", "email": p.get("email") or "", "role": p["role"], "disabled": bool(p.get("disabled_at")),
                 "roles": sorted(set(roles.get(p["id"], [])) | {p["role"]}, key=ALL_ROLES.index)} for p in people]
         return {"people": out, "searched": bool(word)}
 
@@ -90,6 +90,27 @@ class AdminPanelMixin:
             for r in sorted(have - extra - {role}):
                 c.delete("user_roles", f"user_id=eq.{_q(uid, safe='')}&role=eq.{_q(r, safe='')}")
         return {"id": uid, "changed": sorted(patch) + (["roles"] if extra is not None else [])}
+
+    def admin_person_disable(self, b: dict) -> dict:
+        """Takes a person's account away (a teacher who left) or gives it back. Their marks and messages stay; they can no longer sign in; their class links go.
+        Nobody does it to their own account, and IT cannot do it to an administrator (the server checks both again)."""
+        c = self._ap()
+        uid = str((b or {}).get("id") or "")
+        if not uid:
+            raise AppError("bad_request", "Choose a person.", status=400)
+        if uid == self._cloud_cfg().get("uid"):
+            raise AppError("admin_self_disable", "You cannot take away your own account.", status=409)
+        rows = self._ap_select(c, "profiles", f"select=id,role&id=eq.{_q(uid, safe='')}")
+        if not rows:
+            raise AppError("not_found", "This person is not on the school server.", status=404)
+        if rows[0]["role"] == "admin" and self._cloud_cfg().get("it"):
+            raise AppError("it_cannot_disable_admin", "IT cannot take away an administrator's account.", status=403)
+        disabled = bool((b or {}).get("disabled", True))
+        try:
+            c.rpc("set_account_disabled", {"p_user": uid, "p_disabled": disabled})
+        except AppError as e:
+            raise self._ap_old_server(e) from e
+        return {"id": uid, "disabled": disabled}
 
     # ------------------------------------------------------------ classes and subjects
     def admin_classes(self) -> dict:

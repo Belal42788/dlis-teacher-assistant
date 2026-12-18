@@ -37,7 +37,8 @@ PG = _pg_bin()
 STUBS = """
 create role anon nologin; create role authenticated nologin;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, banned_until timestamptz);
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean default false);
@@ -993,6 +994,50 @@ class TestServerRules(unittest.TestCase):
         self.ok(T1, base % (5, "10", "10", T1) + " select 1;")   # the top mark is fine
         self.ok(T1, base % (6, "7", "null", T1) + " select 1;")  # no maximum typed (an LMS total): fine while sensible
         self.run_sql("delete from grades where week = 9 and trimester = 3;")
+
+    def test_36_grade_settings_the_school_map_and_taking_an_account_away(self):
+        """Grade settings and the school map: staff read, only the administration writes. An account taken away sees «none» everywhere, cannot sign in, keeps its record."""
+        self.ok(ADMIN, "insert into grade_settings (grade_id, subject, textbook) values ('g4', '', 'Our book') returning grade_id;")
+        self.assertEqual(self.ok(T1, "select textbook from grade_settings where grade_id = 'g4' and subject = '';").splitlines()[-1], "Our book")
+        self.assertEqual(self.ok(P1, "select count(*) from grade_settings;").splitlines()[-1], "0")
+        self.no("anon", "select count(*) from grade_settings;")
+        self.no(T1, "insert into grade_settings (grade_id, subject) values ('g5', '');")
+        self.untouched(T1, "update grade_settings set textbook = 'hacked';")
+        self.no(ADMIN, "insert into grade_settings (grade_id, period_minutes) values ('g5', 3);")              # a lesson of 3 minutes
+        self.assertGreater(self.count(T1, "school_changes", "kind = 'grades'"), 0)                           # the teachers are told
+        self.ok(ADMIN, "insert into school_map (id, map) values (1, '{\"floors\": []}') returning id;")
+        self.assertEqual(self.count(T1, "school_map"), 1)
+        self.assertEqual(self.count(P1, "school_map"), 0)
+        self.no(T1, "insert into school_map (id, map) values (2, '{}');")                                      # one drawing only
+        self.untouched(T1, "update school_map set map = '{}';")
+        self.run_sql("delete from grade_settings; delete from school_map;")
+        # taking an account away
+        IT, ADM2, GONE, GONE2 = (f"00000000-0000-0000-0000-0000000003a{i}" for i in range(1, 5))
+        self.run_sql(f"""insert into auth.users (id, email) values ('{IT}','it36'),('{ADM2}','adm36'),('{GONE}','gone36'),('{GONE2}','gone36b');
+            update profiles set role = 'it' where id = '{IT}'; update profiles set role = 'admin' where id = '{ADM2}';
+            update profiles set role = 'teacher', full_name = 'Gone Teacher' where id in ('{GONE}', '{GONE2}');
+            insert into teacher_classes (teacher_id, class_id, subject, teacher_name) select '{GONE}', class_id, subject, 'Gone Teacher' from teacher_classes where teacher_id = '{T1}' limit 1;
+            insert into auth.sessions (user_id) values ('{GONE}');""")
+        self.assertEqual(self.ok(GONE, "select my_role();").splitlines()[-1], "teacher")
+        self.assertGreater(self.count(GONE, "students"), 0)                                                    # a teacher sees the students ...
+        self.no(T1, f"select set_account_disabled('{GONE}', true);")                                           # a teacher cannot
+        self.no("anon", f"select set_account_disabled('{GONE}', true);")
+        self.no(ADMIN, f"select set_account_disabled('{ADMIN}', true);")                                       # nobody takes their own account
+        self.no(IT, f"select set_account_disabled('{ADM2}', true);")                                           # IT never an administrator
+        self.ok(IT, f"select set_account_disabled('{GONE2}', true);")                                          # but a teacher, yes
+        self.ok(ADMIN, f"select set_account_disabled('{GONE}', true);")
+        self.assertEqual(self.ok(GONE, "select my_role() || '/' || my_real_role();").splitlines()[-1], "none/none")
+        self.assertEqual(self.count(GONE, "students"), 0)                                                       # ... a disabled account sees nothing of them
+        self.no(GONE, "insert into announcements (title, audience) values ('x', 'all');")
+        self.assertEqual(self.run_sql(f"select count(*) from teacher_classes where teacher_id = '{GONE}';"), "0")      # the families no longer see him as a teacher
+        self.assertEqual(self.run_sql(f"select count(*) from auth.sessions where user_id = '{GONE}';"), "0")
+        self.assertEqual(self.run_sql(f"select banned_until is not null from auth.users where id = '{GONE}';"), "t")
+        self.assertEqual(self.run_sql(f"select count(*) from profiles where id = '{GONE}';"), "1")              # the record stays: his marks keep pointing to it
+        self.assertEqual(self.run_sql("select count(*) from audit_log where action = 'disable_account';"), "2")
+        self.ok(ADMIN, f"select set_account_disabled('{GONE}', false);")
+        self.assertEqual(self.ok(GONE, "select my_role();").splitlines()[-1], "teacher")
+        self.assertEqual(self.run_sql(f"select banned_until is null from auth.users where id = '{GONE}';"), "t")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -69,7 +69,14 @@ class MapMixin:
         seed = paths.resources_dir() / "school_map.json"
         return json.loads(seed.read_text(encoding="utf-8")) if seed.is_file() else {"floors": []}
 
-    def get_map(self) -> dict:
+    def _map_role(self) -> str:
+        """«admin» = signed in to the school as administration/IT; «teacher» = connected teacher (the map is the school's, he only looks); «» = works alone (his own map)."""
+        cfg = self._cloud_cfg()
+        if cfg.get("role") == "admin" and cfg.get("mode") == "online" and cfg.get("url") and cfg.get("key"):
+            return "admin"
+        return "teacher" if self.school_managed() else ""
+
+    def _map_local(self) -> dict:
         store = self._need_store()
         data = store.read_json(self._map_path(), None, check=clean_map)
         if data is None:
@@ -86,12 +93,44 @@ class MapMixin:
                             if o.get(k):
                                 r[k] = o[k]
             store.write_json(self._map_path(), clean_map(data))
-        return {**clean_map(data), "grid": [GRID_W, GRID_H], "kinds": list(KINDS), "wings": list(WINGS)}
+        return data
+
+    def get_map(self) -> dict:
+        """A teacher working with a school sees the school's map (kept here too, so it still shows without a connection); the administration sees and edits the school's map;
+        a teacher working alone has his own. «locked» = this person cannot edit it."""
+        role = self._map_role()
+        data = None
+        if role:
+            try:
+                rows = self._cloud_client().select("school_map", "select=map&id=eq.1")
+                if rows:
+                    data = clean_map(rows[0]["map"])
+                    if role == "teacher":
+                        self._need_store().write_json(self._map_path(), data)
+                elif role == "admin":                   # the school has no map yet: the one on this computer becomes the start
+                    data = self._map_local()
+                    self._map_push(data)
+            except (AppError, ValueError):
+                data = None                             # no connection, or a server older than this: the copy on this computer
+        if data is None:
+            data = self._map_local()
+        return {**clean_map(data), "grid": [GRID_W, GRID_H], "kinds": list(KINDS), "wings": list(WINGS), "locked": role == "teacher"}
+
+    def _map_push(self, data: dict) -> bool:
+        try:
+            self._cloud_client().upsert("school_map", [{"id": 1, "map": data}], "id")
+            return True
+        except AppError:
+            return False
 
     def put_map(self, b: dict) -> dict:
+        role = self._map_role()
+        if role == "teacher":
+            self.need_free_hand()                       # the school's map is the administration's: refuses with «school_managed»
         try:
             data = clean_map(b)
         except ValueError:
             raise AppError("bad_value", "The map is not in the right shape.", status=400) from None
         self._need_store().write_json(self._map_path(), data)
-        return self.get_map()
+        pushed = self._map_push(data) if role == "admin" else True
+        return {**clean_map(data), "grid": [GRID_W, GRID_H], "kinds": list(KINDS), "wings": list(WINGS), "locked": False, "pushed": pushed}

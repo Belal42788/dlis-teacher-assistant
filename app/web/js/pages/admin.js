@@ -1,9 +1,11 @@
-import { h, icon, toast } from "../dom.js";
+import { h, icon, toast, confirmBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { segTabs } from "../components/seg.js";
+import { state } from "../state.js";
+import { gradeName, subjectLabel } from "../labels.js";
 
-// The administration panel (administration and IT only): people and their roles, the classes, the subjects, and the log of who changed what.
+// The administration panel (administration and IT only): people and their roles, the classes, the subjects, the grade settings, and the log of who changed what.
 // Everything is kept on the school server; the server checks every change again (IT can never make or remove an administrator, nobody can edit the log).
 const ROLES = ["admin", "it", "teacher", "parent", "student"];
 const roleName = (r) => t(`ap_role_${r}`);
@@ -17,8 +19,8 @@ export async function renderAdmin(root) {
       h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
     return;
   }
-  const people = h("div", { class: "paper" }), classes = h("div", { class: "paper" }), subjects = h("div", { class: "paper" }), log = h("div", { class: "paper" });
-  root.replaceChildren(h("div", { class: "page full" }, head, ...segTabs("admin", [["people", t("ap_people"), people], ["classes", t("ap_classes"), classes], ["subjects", t("ap_subjects"), subjects], ["log", t("ap_log"), log]])));
+  const people = h("div", { class: "paper" }), classes = h("div", { class: "paper" }), subjects = h("div", { class: "paper" }), log = h("div", { class: "paper" }), gsets = h("div", { class: "paper" });
+  root.replaceChildren(h("div", { class: "page full" }, head, ...segTabs("admin", [["people", t("ap_people"), people], ["classes", t("ap_classes"), classes], ["subjects", t("ap_subjects"), subjects], ["grades", t("ap_grades"), gsets], ["log", t("ap_log"), log]])));
 
   const fail = (box, e) => box.replaceChildren(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, e.friendly || t("err_internal"))));
   const field = (value, attrs = {}) => h("input", { type: "text", value: value || "", ...attrs });
@@ -50,7 +52,11 @@ export async function renderAdmin(root) {
       const r = await api.post("/api/admin/people", { id: p.id, name: name.value, role: main.value, roles: boxes.filter((x) => x.box.checked).map((x) => x.r) });
       saved(r.changed.length); loadPeople();
     }) }, t("save"));
-    return h("tr", {}, h("td", {}, name), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, save));
+    const off = h("button", { class: p.disabled ? "btn" : "btn danger", disabled: me ? true : null, onClick: () => guarded(async () => {
+      if (!p.disabled && !await confirmBox(t("ap_disable_confirm", { name: p.name || p.email }))) return;
+      await api.post("/api/admin/people/disable", { id: p.id, disabled: !p.disabled }); toast(t(p.disabled ? "ap_enabled" : "ap_disabled_done")); loadPeople();
+    }) }, t(p.disabled ? "ap_enable" : "ap_disable"));
+    return h("tr", { class: p.disabled ? "muted" : "" }, h("td", {}, name, p.disabled ? h("div", { class: "small" }, h("b", {}, t("ap_is_disabled"))) : null), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, h("div", { class: "row" }, save, off)));
   }
 
   // ---------------------------------------------------------- classes
@@ -84,12 +90,35 @@ export async function renderAdmin(root) {
     } catch (e) { fail(subjects, e); }
   }
 
+  // ---------------------------------------------------------- grade settings (taken by every connected teacher)
+  async function loadGrades() {
+    try {
+      const d = await api.get("/api/admin/grade-settings");
+      const gradeSel = (v) => h("select", { "aria-label": t("ap_grade") }, d.grades.map((g) => h("option", { value: g.id, selected: g.id === v ? true : null }, gradeName(g))));
+      const subjSel = (v) => h("select", { "aria-label": t("ap_subject") }, h("option", { value: "" }, t("ap_all_subjects")),
+        (state.boot.subjects || []).map((s) => h("option", { value: s.en, selected: s.en === v ? true : null }, subjectLabel(s.en, state.boot.subjects))));
+      const bandSel = (v) => h("select", { "aria-label": t("age_band") }, h("option", { value: "" }, "—"), d.bands.map((b) => h("option", { value: b, selected: b === v ? true : null }, t(`band_${b}`))));
+      const line = (r, fresh) => {
+        const g = gradeSel(r.grade_id), sb = subjSel(r.subject || ""), mins = h("input", { type: "number", min: 5, max: 240, value: r.period_minutes || "", style: "max-width:5rem", "aria-label": t("period_minutes") });
+        const book = field(r.textbook, { "aria-label": t("textbook") }), lms = field(r.lms_stage_name, { dir: "ltr", "aria-label": t("lms_stage") }), band = bandSel(r.age_band || "");
+        const post = (extra) => guarded(async () => { await api.post("/api/admin/grade-settings", { grade_id: g.value, subject: sb.value, period_minutes: mins.value, textbook: book.value, lms_stage_name: lms.value, age_band: band.value, ...extra }); toast(t("ap_saved")); loadGrades(); });
+        if (!fresh) { g.disabled = true; sb.disabled = true; }                                     // a row is named by its grade and subject: to change those, add a new row
+        return h("tr", {}, h("td", {}, g), h("td", {}, sb), h("td", {}, mins), h("td", {}, book), h("td", {}, lms), h("td", {}, band),
+          h("td", {}, h("div", { class: "row" }, h("button", { class: "btn", onClick: () => post({}) }, fresh ? t("ap_add") : t("save")),
+            fresh ? null : h("button", { class: "btn danger", onClick: () => guarded(async () => { await api.post("/api/admin/grade-settings", { grade_id: r.grade_id, subject: r.subject || "", delete: true }); loadGrades(); }) }, t("ap_remove")))));
+      };
+      gsets.replaceChildren(h("p", { class: "muted small" }, t("ap_grades_note")),
+        h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_grade"), t("ap_subject"), t("period_minutes"), t("textbook"), t("lms_stage"), t("age_band"), ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, d.rows.map((r) => line(r, false)), line({ grade_id: d.grades[0]?.id || "" }, true))));
+    } catch (e) { fail(gsets, e); }
+  }
+
   // ---------------------------------------------------------- the log
   let target = "";
   async function loadLog() {
     try {
       const d = await api.get(`/api/admin/audit?limit=200${target ? `&target=${encodeURIComponent(target)}` : ""}`);
-      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects"];
+      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects", "grade_settings"];
       const pick = h("select", { "aria-label": t("ap_log_filter"), style: "max-width:16rem", onChange: () => { target = pick.value; loadLog(); } }, kinds.map((k) => h("option", { value: k, selected: k === target ? true : null }, k || t("ap_all"))));
       log.replaceChildren(bar(pick), h("p", { class: "muted small" }, t("ap_log_note")),
         d.rows.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_when"), t("ap_who"), t("ap_what"), t("ap_where"), t("ap_detail")].map((x) => h("th", {}, x)))),
@@ -98,5 +127,5 @@ export async function renderAdmin(root) {
     } catch (e) { fail(log, e); }
   }
 
-  loadPeople(); loadClasses(); loadSubjects(); loadLog();
+  loadPeople(); loadClasses(); loadSubjects(); loadGrades(); loadLog();
 }

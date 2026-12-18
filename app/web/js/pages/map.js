@@ -14,7 +14,7 @@ export async function renderMap(root) {
   const curFloor = () => floors.find((f) => f.id === memo.floor);
   const findRoom = () => curFloor()?.rooms.find((r) => r.id === memo.sel);
   let saveTimer = 0;
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => guarded(() => api.put("/api/map", { floors })), 400); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => guarded(async () => { const r = await api.put("/api/map", { floors }); if (r && r.pushed === false) toast(t("mp_not_pushed")); }), 400); };
 
   const tabs = h("div", { class: "map-tabs" });
   const side = h("div", { class: "panel map-side" });
@@ -184,7 +184,7 @@ export async function renderMap(root) {
 
   const legend = h("div", { class: "map-legend" }, map.kinds.map((k) => h("span", {}, h("i", { class: `k-${k}` }), label(k))));
   root.replaceChildren(h("div", { class: "page" },
-    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_map")), h("p", {}, t("mp_lead"))), h("div", { class: "row" }, search, editBtn)),
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_map")), h("p", {}, t("mp_lead"))), h("div", { class: "row" }, search, map.locked ? null : editBtn)),
     tabs, h("div", { class: "map-wrap" }, h("div", {}, wrap3, viewBtns, legend), side)));
   draw();
 }

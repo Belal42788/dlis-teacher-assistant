@@ -285,4 +285,8 @@ class ClassTimetableMixin:
             tt.grid = grid
             store.save_timetable(tt)
             out["applied"] = True
+            try:
+                self.grade_settings_from_school()       # the school's period length, textbook and stage name for the grades just made (a connected teacher only)
+            except AppError:
+                pass                                    # the timetable is taken already; the settings come with the next «update»
         return out

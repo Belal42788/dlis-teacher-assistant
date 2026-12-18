@@ -14,7 +14,7 @@ function paint(d) {
   const host = document.getElementById("school-notice");
   if (!host) return;
   if (!d.active || !d.kinds.length || d.upto <= hiddenUpto) { host.replaceChildren(); return; }
-  const take = d.kinds.some((k) => k === "timetable" || k === "calendar" || k === "year_end");
+  const take = d.kinds.some((k) => k === "timetable" || k === "calendar" || k === "year_end" || k === "grades");
   const list = d.kinds.map((k) => t(`sn_k_${k}`)).join(t("sn_and"));
   host.replaceChildren(h("div", { class: "banner info" }, icon("info"),
     h("div", { class: "grow" }, h("b", {}, t("sn_title")), " ", list, d.changes > 3 && !d.first ? ` (${t("sn_many", { n: d.changes })})` : "", " ", take ? t("sn_take_hint") : ""),

@@ -374,7 +374,7 @@ class CloudMixin:
         return {"label": new.academic_year, "terms": len(new.trimesters), "holidays": len(new.holidays)}
 
     # ------------------------------------------------------------------ "the administration changed something" notices
-    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end")
+    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end", "grades")
 
     def _changes_path(self):
         return self._need_store().root / "school_changes_seen.json"
@@ -454,9 +454,11 @@ class CloudMixin:
             raise AppError("cloud_not_set", "This computer is not working with a school.", status=409)
         if not isinstance(upto, int) or isinstance(upto, bool) or upto < 0:
             upto = now["upto"]
-        out: dict = {"timetable": None, "calendar": None}
+        out: dict = {"timetable": None, "calendar": None, "grades": None}
         if "timetable" in now["kinds"] or "year_end" in now["kinds"]:      # a closed year makes the old local timetable last year's: the school's one replaces it
             out["timetable"] = self.timetable_from_school(True)
+        if "grades" in now["kinds"] and not out["timetable"]:      # (taking the timetable takes them too)
+            out["grades"] = self.grade_settings_from_school()
         if "calendar" in now["kinds"]:
             try:
                 out["calendar"] = self.calendar_from_school()

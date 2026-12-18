@@ -74,7 +74,7 @@ function loginScreen(signup, note) {
       } else await auth("token?grant_type=password", { email: em.value.trim(), password: pw.value });
       lastEmail.set(em.value.trim());
       boot();
-    } catch (e) { say(msg, signup && e.status === 422 ? e.message : e.code === "email_not_confirmed" ? t("unconfirmed") : e.status === 429 || /rate_limit/.test(e.code) ? t("rate") : e.status === 400 || e.status === 401 ? t("badLogin") : errText(e), true); }
+    } catch (e) { say(msg, signup && e.status === 422 ? e.message : e.code === "email_not_confirmed" ? t("unconfirmed") : e.code === "user_banned" ? t("disabled") : e.status === 429 || /rate_limit/.test(e.code) ? t("rate") : e.status === 400 || e.status === 401 ? t("badLogin") : errText(e), true); }
   };
   const form = h("form", { class: "card", onsubmit: (ev) => { ev.preventDefault(); go(); } },
     h("h1", {}, signup ? t("signup") : t("login")), h("p", { class: "lead" }, t("welcomeText")),

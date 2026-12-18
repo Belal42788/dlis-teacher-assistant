@@ -21,12 +21,14 @@ create table if not exists user_roles (
   created_at timestamptz not null default now(),
   primary key (user_id, role)
 );
+-- an account the administration took away (a teacher who left): it stays as a record (the marks keep pointing to it) but every rule below sees «none»
+alter table profiles add column if not exists disabled_at timestamptz;
 create or replace function my_real_role() returns text language sql stable security definer set search_path = public as
-$$ select coalesce(
+$$ select case when exists (select 1 from profiles where id = auth.uid() and disabled_at is not null) then 'none' else coalesce(
      (select ur.role from user_roles ur where ur.user_id = auth.uid()
         and ur.role = nullif(nullif(current_setting('request.headers', true), '')::json ->> 'x-dlis-role', '') limit 1),
      (select role from profiles where id = auth.uid()),
-     'none') $$;
+     'none') end $$;
 -- the role every rule below speaks of: the school's IT is treated as the administration EXCEPT where my_real_role() is asked (the conversations of families: IT never sees them)
 create or replace function my_role() returns text language sql stable security definer set search_path = public as
 $$ select case my_real_role() when 'it' then 'admin' else my_real_role() end $$;
@@ -881,6 +883,66 @@ $$ begin
 end $$;
 revoke all on function audit_event(text, text, text, jsonb) from public, anon, authenticated;
 
+-- ============================================================ taking an account away (and giving it back)
+-- Only the administration or IT, never one's own account, and IT never an administrator's. The person cannot sign in any more (the auth service refuses a banned account and the sessions are
+-- ended); the marks and messages they wrote stay under their id; their links to classes are removed so the families no longer see them as a teacher to write to. Enabling it again
+-- gives the sign-in back; the teacher takes his classes from the school again.
+create or replace function set_account_disabled(p_user uuid, p_disabled boolean) returns void language plpgsql security definer set search_path = public as
+$$
+declare target text;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if p_user = auth.uid() then raise exception 'you cannot disable your own account' using errcode = '42501'; end if;
+  select role into target from profiles where id = p_user;
+  if target is null then raise exception 'this account is not on the school server' using errcode = 'P0002'; end if;
+  if (target = 'admin' or exists (select 1 from user_roles where user_id = p_user and role = 'admin')) and my_real_role() <> 'admin' then
+    raise exception 'IT cannot disable an administrator' using errcode = '42501';
+  end if;
+  update profiles set disabled_at = case when p_disabled then now() else null end where id = p_user;
+  update auth.users set banned_until = case when p_disabled then 'infinity'::timestamptz else null end where id = p_user;
+  if p_disabled then
+    delete from teacher_classes where teacher_id = p_user;
+    delete from auth.sessions where user_id = p_user;
+  end if;
+  perform audit_event(case when p_disabled then 'disable_account' else 'enable_account' end, 'profiles', p_user::text, '{}'::jsonb);
+end $$;
+revoke all on function set_account_disabled(uuid, boolean) from public, anon;
+grant execute on function set_account_disabled(uuid, boolean) to authenticated;
+
+-- ============================================================ the school's grade settings (period length, textbook, LMS stage name, age band)
+-- The administration writes them once per grade (and per subject when the textbook differs: subject '' = every subject); a teacher who works with the school takes them
+-- instead of typing his own. Staff read; only the administration (and IT) write; families and anonymous nobody.
+create table if not exists grade_settings (
+  grade_id text not null check (length(grade_id) between 1 and 20),
+  subject text not null default '' check (length(subject) <= 60),
+  period_minutes integer check (period_minutes between 5 and 240),
+  textbook text not null default '' check (length(textbook) <= 120),
+  lms_stage_name text not null default '' check (length(lms_stage_name) <= 80),
+  age_band text check (age_band in ('KG','LOWER_PRIMARY','UPPER_PRIMARY','PREPARATORY','SECONDARY')),
+  updated_at timestamptz not null default now(),
+  primary key (grade_id, subject)
+);
+alter table grade_settings enable row level security;
+drop policy if exists p_gs_read on grade_settings;
+create policy p_gs_read on grade_settings for select using ((select my_role()) in ('admin','teacher'));
+drop policy if exists p_gs_write on grade_settings;
+create policy p_gs_write on grade_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+revoke all on grade_settings from anon;
+
+-- ============================================================ the school map (one drawing for the whole school)
+-- The administration (or IT) draws it in the teacher app; a connected teacher only looks at it. One row (id = 1). Staff read; only the administration writes.
+create table if not exists school_map (
+  id integer primary key default 1 check (id = 1),
+  map jsonb not null check (pg_column_size(map) < 400000),
+  updated_at timestamptz not null default now()
+);
+alter table school_map enable row level security;
+drop policy if exists p_map_read on school_map;
+create policy p_map_read on school_map for select using ((select my_role()) in ('admin','teacher'));
+drop policy if exists p_map_write on school_map;
+create policy p_map_write on school_map for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+revoke all on school_map from anon;
+
 -- one trigger function for every audited table; the arguments are the key columns (joined with /). An update writes only the columns that changed: {column: [before, after]}.
 -- who may silence the per-row lines: only a function that can write this private table (nobody signed in can: no rights, row security on, no policy). A setting anyone could change would not be safe.
 create table if not exists audit_quiet (txid bigint primary key);
@@ -911,7 +973,7 @@ do $$
 declare t record; args text;
 begin
   for t in select * from (values ('user_roles', 'user_id,role'), ('classes', 'id'), ('subjects', 'id'), ('staff', 'id'), ('school_years', 'label'), ('students', 'code'),
-                                 ('class_timetable', 'class_id,day,period'), ('announcements', 'id'), ('school_settings', 'key'), ('teacher_classes', 'teacher_id,class_id,subject')) v(tbl, keys)
+                                 ('class_timetable', 'class_id,day,period'), ('announcements', 'id'), ('school_settings', 'key'), ('teacher_classes', 'teacher_id,class_id,subject'), ('grade_settings', 'grade_id,subject'), ('school_map', 'id')) v(tbl, keys)
   loop
     args := array_to_string(array(select quote_literal(x) from unnest(string_to_array(t.keys, ',')) x), ', ');
     execute format('drop trigger if exists t_audit_i on %I', t.tbl);
@@ -1015,10 +1077,12 @@ grant execute on function run_year_end(text, text[]) to authenticated;
 create table if not exists school_changes (
   id bigserial primary key,
   at timestamptz not null default now(),
-  kind text not null check (kind in ('timetable','calendar','students','year_end')),
+  kind text not null check (kind in ('timetable','calendar','students','year_end','grades')),
   txid bigint not null default txid_current()
 );
 create index if not exists i_school_changes_tx on school_changes (txid, kind);
+alter table school_changes drop constraint if exists school_changes_kind_check;
+alter table school_changes add constraint school_changes_kind_check check (kind in ('timetable','calendar','students','year_end','grades'));
 alter table school_changes enable row level security;
 drop policy if exists p_school_changes_read on school_changes;
 create policy p_school_changes_read on school_changes for select using ((select my_role()) in ('admin','teacher'));
@@ -1038,6 +1102,8 @@ drop trigger if exists tg_note_calendar on school_years;
 create trigger tg_note_calendar after insert or update or delete on school_years for each row execute function note_school_change('calendar');
 drop trigger if exists tg_note_students on students;
 create trigger tg_note_students after insert or update or delete on students for each row execute function note_school_change('students');
+drop trigger if exists tg_note_grades on grade_settings;
+create trigger tg_note_grades after insert or update or delete on grade_settings for each row execute function note_school_change('grades');
 drop trigger if exists tg_note_year_end on year_end_runs;
 create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');
 

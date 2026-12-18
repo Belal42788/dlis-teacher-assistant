@@ -68,6 +68,8 @@ class Cloud:
                 low = f"{why} {msg}".lower()
                 if "email_not_confirmed" in low or "not confirmed" in low:
                     raise AppError("cloud_email_unconfirmed", "This email is not confirmed yet. Ask the administrator to confirm it (or turn off Confirm email on the server).", status=401) from None
+                if "user_banned" in low or "is banned" in low:
+                    raise AppError("cloud_account_disabled", "This account was taken away by the school.", status=401) from None
                 if e.code == 429 or "rate_limit" in low or "rate limit" in low:
                     raise AppError("cloud_rate_limited", "The server sent too many emails or sign-in tries. Wait a while, then try again.", status=429) from None
                 if e.code in (400, 401, 403):
