@@ -118,6 +118,21 @@ class TestAdminPanel(helpers.AiCase):
         self.assertEqual(e.exception.status, 404)
         self.assertFalse([c for c in self.srv.calls if c[0] == "delete"])
 
+    def test_two_administrators_renaming_the_same_class_the_second_is_refused(self):
+        """T8: the editor sends what it was showing («was»); if the server holds something else, nothing is written and the other person's values come back."""
+        self.login("admin")
+        row = self.srv.t["classes"][0]
+        was = {"name": row.get("name", ""), "name_en": row.get("name_en", ""), "archived": False}
+        self.svc.admin_class_save({"id": "g4-a", "name": "First", "was": was})                              # the first administrator saves
+        row["name"] = "First"                                                                               # (what the server now holds)
+        before = len(self.srv.calls)
+        with self.assertRaises(AppError) as e:
+            self.svc.admin_class_save({"id": "g4-a", "name": "Second", "was": was})                         # the second still shows the old name
+        self.assertEqual((e.exception.code, e.exception.status, e.exception.details["now"]["name"]), ("changed_meanwhile", 409, "First"))
+        self.assertEqual(len(self.srv.calls), before)                                                       # nothing was written
+        self.svc.admin_class_save({"id": "g4-a", "name": "Second", "was": {**was, "name": "First"}})        # after looking at theirs it goes through
+        self.assertEqual(self.srv.calls[-1][3]["name"], "Second")
+
     def test_subjects_are_added_once_and_edited(self):
         self.login("admin")
         self.svc.admin_subject_save({"name": " Science ", "name_ar": "علوم", "department": "Science"})

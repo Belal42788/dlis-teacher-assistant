@@ -458,4 +458,9 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   err_cloud_account_disabled: "الحساب ده اتوقف من المدرسة. كلّم الإدارة.",
   err_admin_self_disable: "مينفعش توقف حسابك انت.",
   err_it_cannot_disable_admin: "الـ IT مينفعش يوقف حساب إداري.",
+  ctt_changed: "حد تاني حفظ جدول الفصل ده من لحظات، فتعديلاتك ما اتحفظتش. تفتح نسخته دلوقتي؟ (اللي كتبته هنا هيضيع.)", ctt_changed_go: "افتح نسخته",
+  ctt_import_report: "الملف اتحمّل — راجع الآتي", ctt_import_clashes: "{n} مدرس في فصلين في نفس الوقت", ctt_import_clash_one: "{teacher} يوم {day}: {c1} (حصة {p1}) و{c2} (حصة {p2})",
+  ctt_import_clash_note: "اتحمّل برضه. لو ده مقصود (حصة مشتركة) سيبه، ولو لأ صلّحه من صفحة الفصل نفسه.", ctt_import_noteacher: "{n} حصة من غير مدرس", ctt_import_noteacher_one: "{cls}، {day} حصة {period}: {subject}",
+  tt_school_collision_title: "فصلين في نفس الوقت", tt_school_collision: "في جداول المدرسة اسمك مكتوب في فصلين في نفس الوقت ({n}): {list}. جدولك بيعرض الأول في كل خانة من دول؛ اسأل الإدارة أنهي الصح.", tt_school_collision_one: "{day} حصة {period} ({a} و{b})",
+  err_changed_meanwhile: "حد تاني غيّر ده من لحظات، فمفيش حاجة اتحفظت. بنعرض دلوقتي آخر القيم؛ اعمل تعديلك تاني لو لسه محتاجه.",
 };

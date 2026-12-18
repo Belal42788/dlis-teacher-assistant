@@ -113,6 +113,19 @@ class AdminPanelMixin:
         return {"id": uid, "disabled": disabled}
 
     # ------------------------------------------------------------ classes and subjects
+    @staticmethod
+    def _ap_unchanged(current: dict, was, fields: tuple, archived_key: str = "") -> None:
+        """Two people in the administration on the same row: the editor sends the values it was showing («was»). If the server holds something else now, somebody saved
+        in between, and this save would silently replace their work, so it is refused and the other person's values are returned. A caller that sends no «was» is not checked."""
+        if not isinstance(was, dict):
+            return
+        now = {k: str(current.get(k) or "") for k in fields}
+        if archived_key:
+            now[archived_key] = bool(current.get("archived_at"))
+        seen = {k: (bool(was.get(k)) if k == archived_key else str(was.get(k) or "")) for k in now if k in was}
+        if any(seen[k] != now[k] for k in seen):
+            raise AppError("changed_meanwhile", "Somebody else changed this a moment ago.", status=409, now=now)
+
     def admin_classes(self) -> dict:
         c = self._ap()
         rows = self._ap_select(c, "classes", "select=id,name,name_en,grade_id,archived_at&order=id&limit=500")
@@ -130,8 +143,10 @@ class AdminPanelMixin:
         cid = str((b or {}).get("id") or "").strip()
         if not cid:
             raise AppError("bad_request", "Choose a class.", status=400)
-        if not self._ap_select(c, "classes", f"select=id&id=eq.{_q(cid, safe='')}"):
+        cur = self._ap_select(c, "classes", f"select=id,name,name_en,archived_at&id=eq.{_q(cid, safe='')}")
+        if not cur:
             raise AppError("not_found", "This class is not on the school server yet.", status=404)
+        self._ap_unchanged(cur[0], b.get("was"), ("name", "name_en"), "archived")
         patch = {}
         for k in ("name", "name_en"):
             if k in b:
@@ -171,6 +186,9 @@ class AdminPanelMixin:
                 raise
             return {"id": "", "changed": ["name"]}
         if patch:
+            cur = self._ap_select(c, "subjects", f"select=id,name_ar,name_en,department,archived_at&id=eq.{_q(sid, safe='')}")
+            if cur:
+                self._ap_unchanged(cur[0], b.get("was"), ("name_ar", "name_en", "department"), "archived")
             c.update("subjects", f"id=eq.{_q(sid, safe='')}", patch)
         return {"id": sid, "changed": sorted(patch)}
 

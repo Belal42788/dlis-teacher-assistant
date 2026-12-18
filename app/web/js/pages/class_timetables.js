@@ -1,4 +1,4 @@
-import { h, icon, toast, confirmBox } from "../dom.js";
+import { h, icon, toast, confirmBox, modal } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
@@ -15,7 +15,7 @@ export async function renderClassTimetables(root) {
       h("a", { class: "btn", href: "#/settings" }, icon("settings"), t("nav_settings"))));
     return;
   }
-  let cur = "", dirty = false;
+  let cur = "", dirty = false, version = "";
   const cells = new Map();          // "Day|period" -> { subject: input, teacher: input }
   const status = h("span", { class: "saved" });
   const saveBtn = h("button", { class: "btn primary", disabled: true, onClick: save }, t("save"));
@@ -71,7 +71,7 @@ export async function renderClassTimetables(root) {
       area.replaceChildren(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ctt_load_failed"))), h("button", { class: "btn", onClick: () => choose(id) }, t("retry")));
       return;
     }
-    drawGrid(); fill(d.grid);
+    drawGrid(); fill(d.grid); version = d.version || "";
     // a class that has its own clock times (KG, elementary, middle/high break at different times) shows them in the headings
     for (const th of area.querySelectorAll("th[data-p]")) {
       const own = (d.times || {})[th.dataset.p]; if (!own) continue;
@@ -99,8 +99,15 @@ export async function renderClassTimetables(root) {
       const subject = p.subject.value.trim();
       if (subject) (grid[day] ||= {})[period] = { subject, teacher: p.teacher.value.trim() };
     }
-    const r = await guarded(() => api.put(`/api/class-timetables/${cur}`, { grid }));
-    if (!r) return;
+    let r;
+    try { r = await api.put(`/api/class-timetables/${cur}`, { grid, base: version }); }
+    catch (e) {
+      if (e.code !== "changed_meanwhile") return guarded(() => { throw e; });
+      // somebody else saved this class after it was opened here: nothing was written; the choice is to look at their version or to keep typing
+      if (await confirmBox(t("ctt_changed"), { okLabel: t("ctt_changed_go"), danger: false })) { dirty = false; choose(cur); }
+      return;
+    }
+    version = r.version || version;
     dirty = false; saveBtn.disabled = true; status.textContent = "✓ " + t("saved"); toast(t("saved"));
     const c = ov.classes.find((x) => x.id === cur);
     if (c) { c.lessons = r.saved; [...pick.options].find((o) => o.value === cur).textContent = label(c); }
@@ -122,7 +129,16 @@ export async function renderClassTimetables(root) {
     const r = await guarded(() => api.post("/api/class-timetables/import", data));
     if (!r) return;
     toast(t("ctt_import_done", { n: r.classes, m: r.lessons }));
+    if ((r.clashes || []).length || (r.no_teacher || []).length) importReport(r);
     renderClassTimetables(root);
+  }
+  // what the file did wrong without being invalid: a teacher in two classes at the same time, and lessons that have no teacher (the same clash the single-class editor warns about)
+  function importReport(r) {
+    const list = (items) => h("ul", {}, items.map((x) => h("li", {}, x)));
+    const body = [h("p", {}, t("ctt_import_done", { n: r.classes, m: r.lessons }))];
+    if ((r.clashes || []).length) body.push(h("h4", {}, t("ctt_import_clashes", { n: r.clash_count })), list(r.clashes.map((x) => t("ctt_import_clash_one", { teacher: x.teacher, day: dayName(x.day), p1: x.period, c1: x.class_name, p2: x.other_period, c2: x.other_name }))), h("p", { class: "muted small" }, t("ctt_import_clash_note")));
+    if ((r.no_teacher || []).length) body.push(h("h4", {}, t("ctt_import_noteacher", { n: r.no_teacher_count })), list(r.no_teacher.map((x) => t("ctt_import_noteacher_one", { cls: x.class_name, day: dayName(x.day), period: x.period, subject: x.subject }))));
+    modal({ title: t("ctt_import_report"), body: h("div", {}, body), actions: [{ label: t("close"), kind: "primary" }] });
   }
   const copyBox = h("div", { class: "row", hidden: true }, copyFrom, h("button", { class: "btn", onClick: copy }, icon("copy"), t("ctt_copy_go")));
   root.replaceChildren(h("div", { class: "page full" },

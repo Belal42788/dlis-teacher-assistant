@@ -2,6 +2,7 @@ import { h, icon, toast, confirmBox, modal } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
+import { dayName } from "../labels.js";
 import { timetableEditor } from "../components/timetable_editor.js";
 import { openBellEditor } from "../components/bell_editor.js";
 
@@ -53,6 +54,10 @@ export async function renderTimetable(root) {
     const r = await guarded(() => api.post("/api/timetable/from-school", { name: pick }));
     if (!r) return;
     dirty = false; toast(t("tt_school_done", { n: r.lessons }));
+    if ((r.collisions || []).length) {
+      const list = r.collisions.slice(0, 6).map((x) => t("tt_school_collision_one", { day: dayName(x.day), period: x.period, a: x.class_name, b: x.other_name })).join(" — ");
+      modal({ title: t("tt_school_collision_title"), body: h("p", {}, t("tt_school_collision", { n: r.collisions.length, list })), actions: [{ label: t("close"), kind: "primary" }] });
+    }
     renderTimetable(root);
   }
   // connected to a school: the administration sets the timetable and the bell times; this person only looks (and takes their lessons from the school)

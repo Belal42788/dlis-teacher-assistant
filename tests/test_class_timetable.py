@@ -132,7 +132,8 @@ class TestClassTimetable(helpers.AiCase):
         f = {"classes": {"g4-a": [{"day": "Sunday", "period": "3", "subject": "Math", "teacher": "Sara Emad", "start": "09:35", "end": "10:15"},
                                    {"day": "Sunday", "period": "4", "subject": ""}],
                          "kg2-a": [{"day": "Thursday", "period": "8", "subject": "Science", "teacher": "Eman Adel / Reham Mohamed", "start": "13:40", "end": "14:15"}]}}
-        self.assertEqual(self.svc.class_timetables_import(f), {"classes": 2, "lessons": 2})
+        r = self.svc.class_timetables_import(f)
+        self.assertEqual((r["classes"], r["lessons"], r["clashes"], r["no_teacher"]), (2, 2, [], []))
         got = self.svc.class_timetable_get("g4-a")
         self.assertEqual(got["grid"], {"Sunday": {"3": {"subject": "Math", "teacher": "Sara Emad"}}})   # the class was replaced as a whole
         self.assertEqual(got["times"]["3"], {"start": "09:35", "end": "10:15"})
@@ -154,6 +155,49 @@ class TestClassTimetable(helpers.AiCase):
         with self.assertRaises(AppError) as c:
             self.svc.class_timetables_import({"classes": {"g4-a": good}})
         self.assertEqual(c.exception.code, "cloud_admin_only")
+
+    def test_import_reports_a_double_booked_teacher_and_a_lesson_without_one(self):
+        """T7: the same two mistakes the single-class editor warns about, caught in the file too (the lessons are still saved: the administration decides)."""
+        self.login("admin")
+        self.svc.class_timetable_save("g6-a", {"grid": {"Monday": {"2": {"subject": "Art", "teacher": "Hala Fouad"}}}})      # a class the file does not touch
+        f = {"classes": {"g4-a": [{"day": "Sunday", "period": "1", "subject": "Math", "teacher": "Hala Fouad"}, {"day": "Monday", "period": "2", "subject": "Art", "teacher": "Hala Fouad"}],
+                         "g4-b": [{"day": "Sunday", "period": "1", "subject": "Math", "teacher": "hala  fouad"}],
+                         "g5-a": [{"day": "Monday", "period": "1", "subject": "Science", "teacher": ""}]}}
+        r = self.svc.class_timetables_import(f)
+        self.assertEqual((r["classes"], r["lessons"]), (3, 4))                                                               # nothing was refused
+        self.assertEqual(sorted((x["day"], x["period"], x["class_name"], x["other_name"]) for x in r["clashes"]),
+                         [("Monday", "2", "Grade 4 A", "Grade 6 A"), ("Sunday", "1", "Grade 4 A", "Grade 4 B")])           # inside the file, and against a class that was not in it
+        self.assertEqual(r["clash_count"], 2)
+        self.assertEqual([(x["class_name"], x["day"], x["period"], x["subject"]) for x in r["no_teacher"]], [("Grade 5 A", "Monday", "1", "Science")])
+
+    def test_a_teacher_written_into_two_classes_at_once_is_told_not_dropped(self):
+        """T7: her timetable holds one class per slot, so the first stays, both classes come with her, and the collision is reported."""
+        self.login("teacher")
+        row = lambda c, d, p, subj, teacher: {"class_id": c, "day": d, "period": p, "subject": subj, "teacher": teacher, "start_time": "", "end_time": ""}
+        self.fake.t["class_timetable"] = [row("g4-b", "Sunday", "1", "Math", "Hala Fouad"), row("g4-a", "Sunday", "1", "Math", "Hala Fouad"), row("g4-a", "Monday", "2", "Math", "Hala Fouad")]
+        self.fake.t["profiles"][0]["full_name"] = "Hala Fouad"
+        r = self.svc.timetable_from_school(True)
+        self.assertEqual((r["lessons"], r["classes"]), (2, ["g4-a", "g4-b"]))
+        self.assertEqual([(x["day"], x["period"], x["class_name"], x["other_name"]) for x in r["collisions"]], [("Sunday", "1", "Grade 4 A", "Grade 4 B")])
+        self.assertEqual(self.svc.get_timetable()["grid"]["Sunday"]["1"], "g4-a")
+        self.assertEqual({x["id"] for x in self.svc.get_structure()["rooms"]} >= {"g4-a", "g4-b"}, True)
+
+    def test_two_administrators_on_the_same_class_the_second_is_refused(self):
+        """T8: the editor says which version it loaded; a save that finds another one writes nothing."""
+        self.login("admin")
+        a = self.svc.class_timetable_get("g4-a")
+        b = self.svc.class_timetable_get("g4-a")                                                    # the second administrator opened the same class
+        self.assertEqual(a["version"], b["version"])
+        r = self.svc.class_timetable_save("g4-a", {"grid": {"Sunday": {"1": {"subject": "Math", "teacher": "Sara"}}}, "base": a["version"]})
+        self.assertNotEqual(r["version"], a["version"])
+        with self.assertRaises(AppError) as c:
+            self.svc.class_timetable_save("g4-a", {"grid": {"Sunday": {"1": {"subject": "Art", "teacher": "Omar"}}}, "base": b["version"]})
+        self.assertEqual((c.exception.code, c.exception.status), ("changed_meanwhile", 409))
+        self.assertEqual(self.svc.class_timetable_get("g4-a")["grid"]["Sunday"]["1"]["subject"], "Math")   # the first one's work is still there
+        again = self.svc.class_timetable_get("g4-a")                                                # after looking at theirs, the second can save
+        self.svc.class_timetable_save("g4-a", {"grid": {"Sunday": {"1": {"subject": "Art", "teacher": "Omar"}}}, "base": again["version"]})
+        self.assertEqual(self.svc.class_timetable_get("g4-a")["grid"]["Sunday"]["1"]["subject"], "Art")
+        self.svc.class_timetable_save("g4-a", {"grid": {"Monday": {"1": {"subject": "X"}}}})        # an old caller that sends no version is not checked
 
     def test_teacher_takes_her_timetable_from_the_class_timetables(self):
         self.login("teacher")

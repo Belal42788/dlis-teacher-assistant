@@ -26,6 +26,8 @@ export async function renderAdmin(root) {
   const field = (value, attrs = {}) => h("input", { type: "text", value: value || "", ...attrs });
   const bar = (...kids) => h("div", { class: "row", style: "display:flex;gap:.6rem;align-items:center;margin-bottom:.6rem" }, kids);      // a few controls side by side, not stretched over the page
   const saved = (n) => toast(n ? t("ap_saved") : t("ap_nothing"));
+  // two people on the same row: the server refuses the second save («changed_meanwhile»); the list is shown again so the other person's values are in front of this one
+  const saveRow = (fn, reload) => guarded(async () => { try { await fn(); } catch (e) { if (e.code === "changed_meanwhile") { reload(); } throw e; } });
 
   // ---------------------------------------------------------- people
   let term = "";
@@ -68,7 +70,7 @@ export async function renderAdmin(root) {
           h("tbody", {}, d.classes.map((k) => {
             const ar = field(k.name), en = field(k.name_en, { dir: "ltr" }), arch = h("input", { type: "checkbox", checked: k.archived ? true : null, "aria-label": t("ap_archived") });
             return h("tr", { class: k.archived ? "muted" : "" }, h("td", { dir: "ltr" }, h("b", {}, k.id)), h("td", {}, ar), h("td", {}, en), h("td", {}, String(k.students)), h("td", {}, arch),
-              h("td", {}, h("button", { class: "btn", onClick: () => guarded(async () => { const r = await api.post("/api/admin/classes", { id: k.id, name: ar.value, name_en: en.value, archived: arch.checked }); saved(r.changed.length); loadClasses(); }) }, t("save"))));
+              h("td", {}, h("button", { class: "btn", onClick: () => saveRow(async () => { const r = await api.post("/api/admin/classes", { id: k.id, name: ar.value, name_en: en.value, archived: arch.checked, was: { name: k.name, name_en: k.name_en, archived: !!k.archived } }); saved(r.changed.length); loadClasses(); }, loadClasses) }, t("save"))));
           }))) : h("p", { class: "muted" }, t("ap_none")));
     } catch (e) { fail(classes, e); }
   }
@@ -85,7 +87,7 @@ export async function renderAdmin(root) {
           h("tbody", {}, d.subjects.map((s) => {
             const ar = field(s.name_ar), en = field(s.name_en, { dir: "ltr" }), dep = field(s.department), arch = h("input", { type: "checkbox", checked: s.archived ? true : null, "aria-label": t("ap_archived") });
             return h("tr", { class: s.archived ? "muted" : "" }, h("td", {}, h("b", {}, s.name)), h("td", {}, ar), h("td", {}, en), h("td", {}, dep), h("td", {}, arch),
-              h("td", {}, h("button", { class: "btn", onClick: () => guarded(async () => { const r = await api.post("/api/admin/subjects", { id: s.id, name_ar: ar.value, name_en: en.value, department: dep.value, archived: arch.checked }); saved(r.changed.length); loadSubjects(); }) }, t("save"))));
+              h("td", {}, h("button", { class: "btn", onClick: () => saveRow(async () => { const r = await api.post("/api/admin/subjects", { id: s.id, name_ar: ar.value, name_en: en.value, department: dep.value, archived: arch.checked, was: { name_ar: s.name_ar, name_en: s.name_en, department: s.department, archived: !!s.archived } }); saved(r.changed.length); loadSubjects(); }, loadSubjects) }, t("save"))));
           }))) : h("p", { class: "muted" }, t("ap_none")));
     } catch (e) { fail(subjects, e); }
   }

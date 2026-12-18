@@ -465,4 +465,9 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   err_cloud_account_disabled: "This account was taken away by the school. Ask the administration.",
   err_admin_self_disable: "You cannot disable your own account.",
   err_it_cannot_disable_admin: "IT cannot disable an administrator's account.",
+  ctt_changed: "Somebody else saved this class's timetable a moment ago, so your changes were NOT saved. Open their version now? (What you typed here will be lost.)", ctt_changed_go: "Open their version",
+  ctt_import_report: "The file was loaded — please check", ctt_import_clashes: "{n} teacher(s) are in two classes at the same time", ctt_import_clash_one: "{teacher} on {day}: {c1} (period {p1}) and {c2} (period {p2})",
+  ctt_import_clash_note: "Loaded anyway. If it is on purpose (a shared lesson) leave it; otherwise fix it in the class's own page.", ctt_import_noteacher: "{n} lesson(s) have no teacher", ctt_import_noteacher_one: "{cls}, {day} period {period}: {subject}",
+  tt_school_collision_title: "Two classes at the same time", tt_school_collision: "In the school's timetables you are written in two classes at the same time ({n}): {list}. Your timetable shows the first one in each of these slots; ask the administration which is right.", tt_school_collision_one: "{day} period {period} ({a} and {b})",
+  err_changed_meanwhile: "Somebody else changed this a moment ago, so nothing was saved. The latest values are shown now; make your change again if it is still needed.",
 };

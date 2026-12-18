@@ -3,6 +3,7 @@ They live on the school server only (table class_timetable): one row per class, 
 from __future__ import annotations
 
 import difflib
+import hashlib
 import re
 import urllib.parse
 
@@ -37,6 +38,49 @@ def _text(v, n=60) -> str:
 def _teachers(cell) -> list[str]:
     """The teachers written in one timetable cell. The school server splits a cell on the same separators when it matches a teacher by name (my_timetable_classes)."""
     return [p for p in re.split(r"\s*[,/&;+]\s*", str(cell or "")) if p.strip()]
+
+
+def _mins(v):
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(v or "").strip())
+    return int(m[1]) * 60 + int(m[2]) if m else None
+
+
+def _same_time(a: dict, b: dict) -> bool:
+    """The same moment: the clocks overlap when both lessons have one (KG, primary and secondary run on their own period grids, so period 3 of one stage is not
+    period 3 of another), else the same period number."""
+    a0, a1, b0, b1 = _mins(a.get("start_time")), _mins(a.get("end_time")), _mins(b.get("start_time")), _mins(b.get("end_time"))
+    if None in (a0, a1, b0, b1) or a1 <= a0 or b1 <= b0:
+        return str(a["period"]) == str(b["period"])
+    return a0 < b1 and b0 < a1
+
+
+def _clash_pairs(rows: list[dict], focus: set[str]) -> list[dict]:
+    """Every teacher who is in two classes at the same time, over the lessons given (the whole school). Only pairs where at least one class is in `focus`
+    (the classes just loaded) are returned, so an old clash between two classes nobody touched is not repeated."""
+    by: dict[tuple, list[tuple[str, dict]]] = {}
+    for r in rows:
+        for n in _teachers(r.get("teacher")):
+            by.setdefault((r["day"], name_key(n)), []).append((n.strip(), r))
+    out, seen = [], set()
+    for (_day, _k), lessons in by.items():
+        for i, (name, a) in enumerate(lessons):
+            for _n2, b in lessons[i + 1:]:
+                if a["class_id"] == b["class_id"] or not ({a["class_id"], b["class_id"]} & focus) or not _same_time(a, b):
+                    continue
+                key = (name_key(name), a["day"], *sorted([(a["class_id"], str(a["period"])), (b["class_id"], str(b["period"]))]))
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append({"teacher": name, "day": a["day"], "period": str(a["period"]), "class_id": a["class_id"], "class_name": class_label(a["class_id"]),
+                            "other_id": b["class_id"], "other_name": class_label(b["class_id"]), "other_period": str(b["period"])})
+    return out
+
+
+def _grid_version(rows: list[dict]) -> str:
+    """A short fingerprint of what a class's timetable holds (subjects and teachers by day and period). The editor sends the one it loaded; a save that finds another
+    one means somebody saved this class in between."""
+    text = "\n".join(sorted(f"{r.get('day')}|{r.get('period')}|{r.get('subject') or ''}|{r.get('teacher') or ''}" for r in rows if r.get("subject")))
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
 
 class ClassTimetableMixin:
@@ -107,9 +151,10 @@ class ClassTimetableMixin:
             raise AppError("bad_id", f"Invalid class id: {class_id!r}", status=400)
         grid: dict[str, dict[str, dict]] = {}
         times = {p["name"]: {"start": p["start"], "end": p["end"]} for p in self._ctt_periods(class_id)}      # the class's own clock times (KG, elementary and middle/high break at different times)
-        for row in c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"):
+        stored = c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500")
+        for row in stored:
             grid.setdefault(row["day"], {})[row["period"]] = {"subject": row.get("subject", ""), "teacher": row.get("teacher", "")}
-        return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times}
+        return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times, "version": _grid_version(stored)}
 
     def class_timetable_save(self, class_id: str, b: dict) -> dict:
         """Saves the whole timetable of one class: lessons that were written are saved, lessons that were emptied are removed."""
@@ -119,6 +164,11 @@ class ClassTimetableMixin:
         grid = b.get("grid")
         if not isinstance(grid, dict):
             raise AppError("bad_request", "The timetable is missing.", status=400)
+        base = b.get("base")
+        if isinstance(base, str) and base:             # the editor says which version it loaded: if the class was saved since, this save would silently replace that work
+            now = _grid_version(c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500"))
+            if now != base:
+                raise AppError("changed_meanwhile", "Somebody else saved this class's timetable a moment ago.", status=409)
         periods = {p["name"]: p for p in self._ctt_periods(class_id)}
         rows, keep = [], set()
         for day, cells in grid.items():
@@ -141,22 +191,14 @@ class ClassTimetableMixin:
             if (row["day"], row["period"]) not in keep:
                 c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
                 removed += 1
-        return {"class_id": class_id, "saved": len(rows), "removed": removed, "clashes": self._teacher_clashes(c, class_id, rows)}
+        return {"class_id": class_id, "saved": len(rows), "removed": removed, "clashes": self._teacher_clashes(c, class_id, rows),
+                "version": _grid_version([{"day": r["day"], "period": r["period"], "subject": r["subject"], "teacher": r["teacher"]} for r in rows])}
 
     @staticmethod
     def _teacher_clashes(c, class_id: str, rows: list) -> list[dict]:
         """Teachers written in this class's lessons who already teach ANOTHER class at the same time that day. A warning only: the administration decides
         (two classes may really share a lesson). "The same time" is the clock when both lessons have one (KG, primary and secondary run on their own period
         grids, so period 3 of one stage is not period 3 of another), and the same period number when they do not."""
-        def mins(v):
-            m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(v or "").strip())
-            return int(m[1]) * 60 + int(m[2]) if m else None
-
-        def same_time(a, b):
-            a0, a1, b0, b1 = mins(a.get("start_time")), mins(a.get("end_time")), mins(b.get("start_time")), mins(b.get("end_time"))
-            if None in (a0, a1, b0, b1) or a1 <= a0 or b1 <= b0:
-                return str(a["period"]) == str(b["period"])
-            return a0 < b1 and b0 < a1
         mine: dict[tuple, list] = {}
         for r in rows:
             for n in str(r["teacher"]).split("/"):
@@ -169,7 +211,7 @@ class ClassTimetableMixin:
             for n in _teachers(r.get("teacher")):
                 for typed, lesson in mine.get((r["day"], name_key(n)), []) if n.strip() else []:
                     k = (r["class_id"], r["day"], r["period"], name_key(n))
-                    if k not in seen and same_time(lesson, r):
+                    if k not in seen and _same_time(lesson, r):
                         seen.add(k)
                         out.append({"teacher": typed, "day": r["day"], "period": r["period"], "class_id": r["class_id"], "class_name": class_label(r["class_id"])})
         return out[:50]
@@ -213,6 +255,10 @@ class ClassTimetableMixin:
             if not out:                                        # an empty class would wipe the real lessons of that class: a damaged file, not a wish
                 raise AppError("bad_request", f"{cid} has no lessons in the file, so it was not changed. Remove the class from the file if it should stay as it is.", status=400)
             clean[cid] = out
+        no_teacher = [{"class_id": r["class_id"], "class_name": class_label(r["class_id"]), "day": r["day"], "period": r["period"], "subject": r["subject"]}
+                      for rows in clean.values() for r in rows if not _teachers(r["teacher"])]
+        rest = c.select("class_timetable", "select=class_id,day,period,teacher,start_time,end_time&limit=20000")      # the classes the file does not touch stay as they are, and count for clashes
+        clashes = _clash_pairs([r for rows in clean.values() for r in rows] + [r for r in rest if r.get("class_id") not in clean], set(clean))
         lessons = 0
         for cid, rows in clean.items():
             if rows:
@@ -223,7 +269,7 @@ class ClassTimetableMixin:
                 if (row["day"], row["period"]) not in keep:
                     c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
             lessons += len(rows)
-        return {"classes": len(clean), "lessons": lessons}
+        return {"classes": len(clean), "lessons": lessons, "clashes": clashes[:50], "clash_count": len(clashes), "no_teacher": no_teacher[:50], "no_teacher_count": len(no_teacher)}
 
     # ------------------------------------------------------------ a teacher's own timetable, taken from the classes' timetables
     def _school_name(self, c) -> str:
@@ -263,12 +309,17 @@ class ClassTimetableMixin:
         periods = {p["name"] for p in self._bell()["periods"]}
         days = set(self._need_store().load_settings().working_days)
         grid: dict[str, dict[str, str]] = {}
-        for r in rows:
+        every: set[str] = set()
+        collisions: list[dict] = []
+        for r in sorted(rows, key=lambda x: (str(x.get("class_id")), str(x.get("day")), str(x.get("period")))):
             if (r.get("day") in days and r.get("period") in periods and is_safe_id(r.get("class_id", "")) and _ROOM.fullmatch(r["class_id"])
                     and mine & {key(p) for p in _teachers(r.get("teacher"))}):
-                grid.setdefault(r["day"], {}).setdefault(r["period"], r["class_id"])
+                every.add(r["class_id"])
+                kept = grid.setdefault(r["day"], {}).setdefault(r["period"], r["class_id"])
+                if kept != r["class_id"]:      # the teacher's own timetable holds one class per slot: the first stays, and the collision is reported instead of dropped in silence
+                    collisions.append({"day": r["day"], "period": r["period"], "class_id": kept, "class_name": class_label(kept), "other_id": r["class_id"], "other_name": class_label(r["class_id"])})
         lessons = sum(len(v) for v in grid.values())
-        out = {"name": name, "matched": sorted(hit), "lessons": lessons, "classes": sorted({x for v in grid.values() for x in v.values()}, key=_order), "applied": False}
+        out = {"name": name, "matched": sorted(hit), "lessons": lessons, "classes": sorted(every, key=_order), "applied": False, "collisions": collisions[:20]}
         if not hit:      # no match: offer every name in the timetables, the closest spelling first (Bilal ~ Belal)
             out["candidates"] = sorted(names, key=lambda n: -difflib.SequenceMatcher(None, me, key(n)).ratio())
         if apply and lessons:
