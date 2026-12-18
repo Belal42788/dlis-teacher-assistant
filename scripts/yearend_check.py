@@ -13,6 +13,8 @@ sys.path.insert(0, root)
 from playwright.sync_api import sync_playwright
 
 from app.server.http import AppServer
+import time
+from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
 
 s = AppServer(); s.start_in_thread(); base = f"http://127.0.0.1:{s.port_number}"
 
@@ -38,8 +40,8 @@ with sync_playwright() as p:
         call("PUT", "/api/rooms/g5-a/students", {"names": ["يوسف حسن"]})
         call("PUT", "/api/rooms/g12-a/students", {"names": ["متخرج واحد"]})
         pg = b.new_page(viewport={"width": width, "height": 900}, bypass_csp=True)
-        pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        pg.goto(base + "/"); pg.wait_for_timeout(900)
+        watch(pg, errors, f"{width}px")
+        open_app(pg, base)
         pg.evaluate("location.hash='#/settings'"); pg.wait_for_selector("text=End of the year"); pg.click("text=End of the year")
         pg.wait_for_selector(".ye-room"); check(pg.locator(".ye-room").count() == 3, "three classes are listed")
         check("graduate" in pg.inner_text(".ye-rooms"), "the last grade is said to graduate")
@@ -55,4 +57,4 @@ with sync_playwright() as p:
     b.close()
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")
-s.shutdown(); print("yearend ok")
+s.shutdown(); print(f"yearend ok ({time.perf_counter() - T0:.0f}s)")

@@ -14,6 +14,8 @@ from playwright.sync_api import sync_playwright
 from test_class_timetable import FakeCloud
 
 from app.server.http import AppServer
+import time
+from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
 
 s = AppServer(); s.start_in_thread(); base = f"http://127.0.0.1:{s.port_number}"
 fake = FakeCloud()
@@ -39,8 +41,8 @@ with sync_playwright() as p:
         call("POST", "/api/data-folder", {"path": tempfile.mkdtemp() + "/d"}); call("PUT", "/api/prefs", {"language": "ar"})
         call("PUT", "/api/settings", {"teacher_name": "T", "subject": "ICT", "setup_done": True}); call("POST", "/api/whats-new/seen", {})
         pg = b.new_page(viewport={"width": width, "height": 800}, bypass_csp=True)
-        pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        pg.goto(base + "/#/classtt"); pg.wait_for_selector(".ctt-bar select"); pg.wait_for_timeout(300)
+        watch(pg, errors, f"{width}px")
+        open_app(pg, base, "/#/classtt"); pg.wait_for_selector(".ctt-bar select")
         pg.select_option(".ctt-bar select >> nth=0", "g4-a"); pg.wait_for_selector("table.ctt")
         # the class's break is drawn between the two lessons it falls between (primary: after lesson 3), and nothing says times are stale on a clean school
         heads = pg.eval_on_selector_all("table.ctt thead th", "els => els.map(e => e.className + ':' + (e.dataset.p || ''))")
@@ -68,4 +70,4 @@ with sync_playwright() as p:
     b.close()
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")
-s.shutdown(); print("class timetable ok")
+s.shutdown(); print(f"class timetable ok ({time.perf_counter() - T0:.0f}s)")

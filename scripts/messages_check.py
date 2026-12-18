@@ -16,6 +16,8 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 from app.server.http import AppServer
+import time
+from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
 
 s = AppServer(); s.start_in_thread()
 base = f"http://127.0.0.1:{s.port_number}"
@@ -73,9 +75,9 @@ with sync_playwright() as p:
     for width in (1200, 390):
         state.update(role="teacher", read=[], sent=[], hidden=[], closed=[], started=[])
         pg = b.new_page(viewport={"width": width, "height": 800}, bypass_csp=True); pg.add_init_script("localStorage.setItem('dlis.lang','en')")
-        pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        watch(pg, errors, f"{width}px")
         pg.route("**/api/**", route)
-        pg.goto(base + "/"); pg.wait_for_timeout(900)
+        open_app(pg, base)
         pg.evaluate("location.hash='#/messages'"); pg.wait_for_selector(".ms-item")
         check(pg.locator(".ms-item.unread").count() == 1, "the new message must show as unread")
         pg.wait_for_function("document.querySelector('.nav-dot') && !document.querySelector('.nav-dot').hidden")
@@ -100,7 +102,7 @@ with sync_playwright() as p:
         check(state["started"] and state["started"][0] == {"student_code": "s1", "kind": "student_teacher"}, f"start payload: {state['started']}")
         pg.screenshot(path=str(Path(tempfile.gettempdir()) / f"ms_new_{width}.png"))
         # the administration
-        state["role"] = "admin"; pg.reload(); pg.wait_for_timeout(900)
+        state["role"] = "admin"; pg.reload(); pg.wait_for_selector("body[data-booted]")
         pg.evaluate("location.hash='#/messages'"); pg.wait_for_selector(".ms-item")
         check(pg.locator("text=New message").count() == 1, "the administration can start conversations too")
         pg.click(".ms-item"); pg.wait_for_selector(".ms-bubble")
@@ -120,4 +122,4 @@ with sync_playwright() as p:
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")
 s.shutdown()
-print("messages ok")
+print(f"messages ok ({time.perf_counter() - T0:.0f}s)")

@@ -13,6 +13,8 @@ sys.path.insert(0, root)
 from playwright.sync_api import sync_playwright
 
 from app.server.http import AppServer
+import time
+from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
 
 s = AppServer(); s.start_in_thread(); base = f"http://127.0.0.1:{s.port_number}"
 
@@ -35,8 +37,8 @@ with sync_playwright() as p:
         call("PUT", "/api/settings", {"teacher_name": "T", "subject": "ICT", "setup_done": True}); call("POST", "/api/whats-new/seen", {})
         call("POST", "/api/structure/build", {"selection": {"g4": ["A"]}})
         pg = b.new_page(viewport={"width": width, "height": 900}, bypass_csp=True)
-        pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        pg.goto(base + "/"); pg.wait_for_timeout(900)
+        watch(pg, errors, f"{width}px")
+        open_app(pg, base)
         pg.evaluate("location.hash='#/classes'"); pg.click("text=Import the whole school")
         pg.fill(".modal textarea", "Grade 4 A\tسارة علي حسن\tSarah Aly Hassan\nGrade 4 A\tعمر سامي\nPRE-K\tليلى أحمد\nKG2 A\tكيجي اتنين\nGrade 99 Z\tمجهول واحد")
         pg.dispatch_event(".modal textarea", "change"); pg.wait_for_selector(".si-table")
@@ -53,4 +55,4 @@ with sync_playwright() as p:
     b.close()
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")
-s.shutdown(); print("school import ok")
+s.shutdown(); print(f"school import ok ({time.perf_counter() - T0:.0f}s)")

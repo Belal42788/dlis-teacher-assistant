@@ -1,6 +1,7 @@
 """Opens the family portal in a real browser against a fake Supabase and checks both kinds of account:
 a parent (sign up with a code, children, grades, files by week, week plan, announcements, messages) and a student (sees the same, talks as the student)."""
 import functools, http.server, json, os, threading, urllib.parse
+from page_watch import T0, watch
 from playwright.sync_api import sync_playwright
 
 SHOTS = os.environ.get("SHOTS", "")
@@ -94,7 +95,7 @@ def fresh(b, width, landing=False):
     # the first screen of a visitor without a session is the school's public page; every flow below starts from the family sign-in (#login) unless it is testing the public page itself
     ctx = b.new_context(viewport={"width": width, "height": 860}, device_scale_factor=1); ctx.clock.set_fixed_time("2026-11-30T10:00:00"); pg = ctx.new_page(); errs = []
     ctx.add_init_script("new MutationObserver(() => { if (document.querySelector('.lp_root')) window.__lp = 1; }).observe(document, {childList: true, subtree: true});")
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+    watch(pg, errs, ignore=("Failed to load resource",))
     pg.route("**/config.js", lambda r: r.fulfill(body=f'window.PORTAL={{url:"http://127.0.0.1:{fake.server_port}",key:"K"}};', content_type="text/javascript"))
     pg.goto(f"http://127.0.0.1:{site.server_port}/index.html" + ("" if landing else "#login")); return pg, errs
 
@@ -282,4 +283,5 @@ with sync_playwright() as p:
     assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "with the server down the written-in news stays"
     NEWS["fail"] = False; DB["public_news"] = []; pg.context.close()
     b.close()
-print("portal ok")
+import time
+print(f"portal ok ({time.perf_counter() - T0:.0f}s)")

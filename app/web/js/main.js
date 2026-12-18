@@ -103,6 +103,7 @@ async function boot(forceWizardStep) {
   checkForUpdate();
   if ((state.boot.whats_new || []).length) showWhatsNew(state.boot.whats_new);
   await route();
+  document.body.dataset.booted = "1";      // the shell is drawn and the first page has rendered (the browser check scripts wait for this instead of a fixed pause)
 }
 
 // The data folder is not reachable (OneDrive paused, drive unplugged...): never silently start from scratch.
