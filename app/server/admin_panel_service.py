@@ -70,6 +70,8 @@ class AdminPanelMixin:
         if not rows:
             raise AppError("not_found", "This person is not on the school server.", status=404)
         now = rows[0]
+        if self._cloud_cfg().get("it") and uid != self._cloud_cfg().get("uid") and (now["role"] == "admin" or any(r["role"] == "admin" for r in c.select("user_roles", f"select=role&user_id=eq.{_q(uid, safe='')}&limit=20"))):
+            raise AppError("it_cannot_edit_admin", "IT cannot change an administrator's name, roles or data.", status=403)      # (the school server refuses it too)
         role = str(b.get("role") or now["role"])
         if role not in ALL_ROLES:
             raise AppError("bad_request", "Unknown role.", status=400)
@@ -111,6 +113,59 @@ class AdminPanelMixin:
         except AppError as e:
             raise self._ap_old_server(e) from e
         return {"id": uid, "disabled": disabled}
+
+    def admin_person_reset_password(self, b: dict) -> dict:
+        """A new one-time password for someone who cannot get in (the school server makes it and it is shown once). The administration: anyone; IT: anyone but an administrator.
+        The account's sessions end, and the step is a line in the log that the other administrators are told about."""
+        c = self._ap()
+        uid = str((b or {}).get("id") or "")
+        if not uid:
+            raise AppError("bad_request", "Choose a person.", status=400)
+        if uid == self._cloud_cfg().get("uid"):
+            raise AppError("admin_self_reset", "Change your own password in your account's settings.", status=409)
+        rows = self._ap_select(c, "profiles", f"select=id,role&id=eq.{_q(uid, safe='')}")
+        if not rows:
+            raise AppError("not_found", "This person is not on the school server.", status=404)
+        if rows[0]["role"] == "admin" and self._cloud_cfg().get("it"):
+            raise AppError("it_cannot_reset_admin", "IT cannot reset an administrator's password.", status=403)
+        try:
+            pw = c.rpc("admin_reset_password", {"p_user": uid})
+        except AppError as e:
+            if (e.details or {}).get("http") == 403 or "administrator" in e.message.lower():
+                raise AppError("it_cannot_reset_admin", "IT cannot reset an administrator's password.", status=403) from e
+            raise self._ap_old_server(e) from e
+        if isinstance(pw, list):
+            pw = pw[0] if pw else ""
+        return {"id": uid, "password": str(pw or "")}
+
+    def admin_unseen(self) -> dict:
+        """How many sensitive steps by the OTHER administrators (links of families, roles, accounts taken away, new passwords, printed codes) this person has not looked at yet."""
+        c = self._ap()
+        try:
+            n = c.rpc("audit_unseen", {})
+        except AppError as e:
+            if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
+                raise
+            return {"n": 0}
+        if isinstance(n, list):
+            n = n[0] if n else 0
+        return {"n": int(n or 0)}
+
+    def admin_seen(self) -> dict:
+        c = self._ap()
+        try:
+            c.rpc("audit_mark_seen", {})
+        except AppError as e:
+            if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
+                raise
+        return {"n": 0}
+
+    def _audit_note(self, action: str, target: str, key: str, detail: dict) -> None:
+        """One line in the school's log for a step that is many rows (printing codes). Best effort: a server that does not have the function yet, or is down, leaves the step as it is."""
+        try:
+            self._cloud_client().rpc("note_audit", {"p_action": action, "p_target": target, "p_key": key, "p_detail": detail})
+        except (AppError, AttributeError):
+            pass
 
     # ------------------------------------------------------------ classes and subjects
     @staticmethod
@@ -200,4 +255,7 @@ class AdminPanelMixin:
         n = max(1, min(int(raw), 500)) if raw.isdigit() else 100
         flt = f"&target=eq.{_q(target, safe='')}" if target else ""
         rows = self._ap_select(c, "audit_log", f"select=id,at,actor_name,actor_role,action,target,key,detail&order=id.desc&limit={n}{flt}")
+        sensitive = {"reset_password", "disable_account", "enable_account", "issue_codes", "reissue_code"}
+        for r in rows:
+            r["sensitive"] = r.get("action") in sensitive or r.get("target") in ("parent_students", "student_accounts", "user_roles")
         return {"rows": rows}

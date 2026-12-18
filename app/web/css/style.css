@@ -1377,3 +1377,6 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 .col-edit { display: grid; gap: .4rem; }
 .col-row { display: grid; grid-template-columns: 1fr 1fr auto auto auto; gap: .3rem; align-items: center; }
 @media (max-width: 640px) { .col-row { grid-template-columns: 1fr auto auto auto; } .col-row input:nth-child(2) { grid-column: 1 / -1; order: 5; } }
+
+/* the log lines the administration is told about (a family linked, a new password, a role, codes printed) */
+.tasks-table tr.ap-sensitive td { background: color-mix(in srgb, var(--amber) 14%, transparent); }

@@ -200,6 +200,15 @@ function setGroup(g) {
 // The little number on «الرسائل»: unread MESSAGES (not conversations). The page itself reports changes straight away; the background check below keeps it up to date.
 const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ms-unread", (e) => setUnread(e.detail));
+// The little number on «لوحة الإدارة»: sensitive steps by the OTHER administrators that this person has not looked at (a family linked, a new password, a role, codes printed ...).
+const setAdminUnseen = (n) => { state.adminUnseen = n || 0; document.querySelectorAll('.nav a[data-page="admin"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
+document.addEventListener("ap-unseen", (e) => setAdminUnseen(e.detail));
+let adminTimer = null;
+function watchAdminUnseen() {
+  if (adminTimer) return;
+  const check = () => api.get("/api/admin/unseen").then((d) => setAdminUnseen(d.n)).catch(() => {});
+  check(); adminTimer = setInterval(check, 2 * 60 * 1000);
+}
 let unreadTimer = null, noticeSeq = null;
 // Asks the program's own copy of the messages every few seconds (no waiting for the school server: a worker inside the program does that).
 // New messages and reports ring the notification area, show a message inside the program, and raise the numbers on the tab and on «اليوم».
@@ -228,6 +237,7 @@ window.addEventListener("dlis-net", (e) => paintNet(e.detail));
 function paintNet(c) {
   if (c) lastNet = c;
   if (c && c.signed_in && c.role && !c.it) watchUnread();
+  if (c && c.signed_in && c.role === "admin") watchAdminUnseen();
   if (c && c.signed_in && c.role === "teacher" && !c.it) watchSchoolChanges(() => reloadApp());      // the administration's changes reach a connected teacher as a notice, never by themselves      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
   document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
@@ -240,7 +250,7 @@ function paintNet(c) {
 }
 function drawShell() {
   const s = state.settings;
-  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" ? h("b", { class: "nav-dot", hidden: true }) : null);
+  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null);
   root.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "top" },
       h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "/resources/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app_name")), h("small", {}, s.school_name))),

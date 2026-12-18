@@ -37,7 +37,7 @@ PG = _pg_bin()
 STUBS = """
 create role anon nologin; create role authenticated nologin;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, banned_until timestamptz);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, banned_until timestamptz, encrypted_password text);
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create schema storage;
@@ -593,8 +593,8 @@ class TestServerRules(unittest.TestCase):
         self.no(IT, f"insert into user_roles (user_id, role) values ('{IT}', 'admin');")
         self.no(IT, f"update profiles set role = 'admin' where id = '{IT}';")
         self.no(IT, f"insert into user_roles (user_id, role) values ('{DUAL}', 'admin');")
-        self.no(IT, f"delete from user_roles where user_id = '{ADMIN}' and role = 'admin';")
-        self.no(IT, f"update profiles set role = 'teacher' where id = '{ADMIN}';")
+        self.untouched(IT, f"delete from user_roles where user_id = '{ADMIN}' and role = 'admin';")           # (an administrator's rows are not IT's to see as changeable: nothing happens)
+        self.untouched(IT, f"update profiles set role = 'teacher' where id = '{ADMIN}';")
         self.assertEqual(roles(ADMIN), "admin")
         self.ok(IT, f"insert into user_roles (user_id, role) values ('{DUAL}', 'parent');")      # other roles it may give
         self.ok(IT, f"delete from user_roles where user_id = '{DUAL}' and role = 'parent';")
@@ -1037,6 +1037,77 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, f"select set_account_disabled('{GONE}', false);")
         self.assertEqual(self.ok(GONE, "select my_role();").splitlines()[-1], "teacher")
         self.assertEqual(self.run_sql(f"select banned_until is null from auth.users where id = '{GONE}';"), "t")
+
+    def test_37_what_it_may_not_do_a_new_password_and_the_administrations_number(self):
+        """IT is the administration without the conversations: it cannot open them by linking itself to a child, cannot change an administrator, and every sensitive step of its
+        is a line the administration is told about. A password reset: the administration for anyone, IT for anyone but an administrator."""
+        IT, ADM2, TEA, FAM, FAM2 = (f"00000000-0000-0000-0000-0000000003b{i}" for i in range(1, 6))
+        self.run_sql(f"""insert into auth.users (id, email, encrypted_password) values ('{IT}','it37','x'),('{ADM2}','adm37','x'),('{TEA}','tea37','old-hash'),('{FAM}','fam37','old-hash'),('{FAM2}','fam37b','x');
+            update profiles set role = 'it' where id = '{IT}'; update profiles set role = 'admin', full_name = 'Real Admin' where id = '{ADM2}';
+            update profiles set role = 'teacher', full_name = 'Tea Cher' where id = '{TEA}';
+            insert into auth.sessions (user_id) values ('{TEA}'), ('{FAM}');""")
+        # the conversations: IT cannot make itself a parent or a student, and a link that exists does not open them for IT acting as IT
+        self.no(IT, f"insert into parent_students (parent_id, student_code) values ('{IT}', 'st1');")
+        self.no(IT, f"insert into student_accounts (user_id, student_code) values ('{IT}', 'st1');")
+        self.no(IT, f"insert into user_roles (user_id, role) values ('{IT}', 'parent');")
+        self.run_sql(f"insert into parent_students (parent_id, student_code) values ('{IT}', 'st1');")          # (somebody linked it by hand in the SQL editor)
+        self.assertEqual(self.count(IT, "threads"), 0)
+        self.assertEqual(self.count(IT, "messages"), 0)
+        self.run_sql(f"delete from parent_students where parent_id = '{IT}';")
+        before = int(self.run_sql("select count(*) from audit_log;"))
+        self.ok(IT, f"insert into parent_students (parent_id, student_code) values ('{FAM}', 'st1');")          # it may link a family: and the line is written
+        self.assertEqual(self.run_sql(f"select count(*) from audit_log where target = 'parent_students' and key = '{FAM}/st1' and actor_role = 'it';"), "1")
+        self.ok(IT, f"delete from parent_students where parent_id = '{FAM}';")
+        self.assertEqual(self.run_sql(f"select count(*) from audit_log where target = 'parent_students' and action = 'delete' and key = '{FAM}/st1';"), "1")
+        self.assertGreater(int(self.run_sql("select count(*) from audit_log;")), before)
+        # an administrator's name, data and roles are not IT's to change; the administration changes them, and IT changes everybody else's
+        self.untouched(IT, f"update profiles set full_name = 'Hacked' where id = '{ADM2}';")
+        self.assertEqual(self.run_sql(f"select full_name from profiles where id = '{ADM2}';"), "Real Admin")
+        self.untouched(IT, f"delete from user_roles where user_id = '{ADM2}';")
+        self.no(IT, f"insert into user_roles (user_id, role) values ('{ADM2}', 'teacher');")
+        self.ok(IT, f"update profiles set full_name = 'Tea Cher 2' where id = '{TEA}';")
+        self.assertEqual(self.run_sql(f"select full_name from profiles where id = '{TEA}';"), "Tea Cher 2")
+        self.ok(ADMIN, f"update profiles set full_name = 'Real Admin 2' where id = '{ADM2}';")
+        self.assertEqual(self.run_sql(f"select full_name from profiles where id = '{ADM2}';"), "Real Admin 2")
+        self.untouched(T1, f"update profiles set full_name = 'x' where id = '{TEA}';")
+        # a new password
+        for who in (T1, P1, "anon"):
+            self.no(who, f"select admin_reset_password('{TEA}');")
+        self.no(IT, f"select admin_reset_password('{ADM2}');")                                                  # not an administrator's
+        self.no(IT, f"select admin_reset_password('{IT}');")                                                    # not one's own
+        self.no(ADMIN, f"select admin_reset_password('{ADMIN}');")
+        self.assertEqual(self.run_sql(f"select encrypted_password from auth.users where id = '{TEA}';"), "old-hash")
+        pw = self.ok(IT, f"select admin_reset_password('{TEA}');").splitlines()[-1]
+        self.assertRegex(pw, r"^[0-9a-f]{12}$")
+        self.assertEqual(self.run_sql(f"select encrypted_password = crypt('{pw}', encrypted_password) from auth.users where id = '{TEA}';"), "t")     # the stored hash is the new password's
+        self.assertEqual(self.run_sql(f"select count(*) from auth.sessions where user_id = '{TEA}';"), "0")
+        self.assertEqual(self.run_sql("select count(*) from audit_log where action = 'reset_password' and actor_role = 'it';"), "1")
+        self.ok(IT, f"select admin_reset_password('{FAM}');")                                                    # a family too (the line and the number tell the administration)
+        self.ok(ADMIN, f"select admin_reset_password('{ADM2}');")                                               # the administration: anyone
+        # the administration's number: what the OTHERS did that it should know about
+        self.assertGreaterEqual(int(self.ok(ADMIN, "select audit_unseen();").splitlines()[-1]), 3)
+        self.assertGreater(int(self.ok(IT, "select audit_unseen();").splitlines()[-1]), 0)                      # IT is told of the administrator's reset too, but not of its own steps:
+        self.ok(IT, "select audit_mark_seen();")
+        self.assertEqual(self.ok(IT, "select audit_unseen();").splitlines()[-1], "0")                           # (its own lines never count for it)
+        self.ok(ADMIN, "select audit_mark_seen();")
+        self.assertEqual(self.ok(ADMIN, "select audit_unseen();").splitlines()[-1], "0")
+        self.ok(IT, f"select admin_reset_password('{TEA}');")
+        self.assertEqual(self.ok(ADMIN, "select audit_unseen();").splitlines()[-1], "1")
+        self.assertEqual(self.ok(T1, "select audit_unseen();").splitlines()[-1], "0")
+        self.no("anon", "select audit_unseen();")
+        # printing codes writes one line (only known actions, only the administration)
+        self.no(T1, "select note_audit('issue_codes', 'activation_codes', 'g4-a', '{}');")
+        self.no(IT, "select note_audit('delete_everything', 'x', 'y', '{}');")
+        self.ok(IT, "select note_audit('issue_codes', 'activation_codes', 'g4-a', '{\"n\": 21}');")
+        self.assertEqual(self.ok(ADMIN, "select audit_unseen();").splitlines()[-1], "2")
+        # the school's name and working days reach the teachers as a notice; the other settings (the grade scale) do not
+        n0 = self.count(T1, "school_changes", "kind = 'school'")
+        self.ok(ADMIN, "insert into school_settings (key, value) values ('grade_scale', '[]') on conflict (key) do update set value = excluded.value;")
+        self.assertEqual(self.count(T1, "school_changes", "kind = 'school'"), n0)
+        self.ok(ADMIN, "insert into school_settings (key, value) values ('school_name', '\"Our School\"') on conflict (key) do update set value = excluded.value;")
+        self.assertEqual(self.count(T1, "school_changes", "kind = 'school'"), n0 + 1)
+        self.no(T1, "insert into school_settings (key, value) values ('school_name', '\"Mine\"') on conflict (key) do update set value = excluded.value;")
+        self.run_sql("delete from school_settings where key in ('school_name', 'grade_scale');")
 
 
 if __name__ == "__main__":

@@ -374,7 +374,7 @@ class CloudMixin:
         return {"label": new.academic_year, "terms": len(new.trimesters), "holidays": len(new.holidays)}
 
     # ------------------------------------------------------------------ "the administration changed something" notices
-    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end", "grades")
+    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end", "grades", "school")
 
     def _changes_path(self):
         return self._need_store().root / "school_changes_seen.json"
@@ -457,7 +457,7 @@ class CloudMixin:
         out: dict = {"timetable": None, "calendar": None, "grades": None}
         if "timetable" in now["kinds"] or "year_end" in now["kinds"]:      # a closed year makes the old local timetable last year's: the school's one replaces it
             out["timetable"] = self.timetable_from_school(True)
-        if "grades" in now["kinds"] and not out["timetable"]:      # (taking the timetable takes them too)
+        if ("grades" in now["kinds"] or "school" in now["kinds"]) and not out["timetable"]:      # (taking the timetable takes them too)
             out["grades"] = self.grade_settings_from_school()
         if "calendar" in now["kinds"]:
             try:
@@ -969,6 +969,7 @@ class CloudMixin:
         if new_codes:
             c.upsert("activation_codes", new_codes, "code")
         self._stamp_codes(c, [code for _room, rows in sheet for _name, *codes in rows for code in codes if code])      # every code on the printed sheet works for a month from now
+        self._audit_note("issue_codes", "activation_codes", ",".join(sorted(filled))[:60], {"classes": len(filled), "new_students": len(new_students), "new_codes": len(new_codes)})
         store.write_json(self._codes_path(), mapping)
         out = self._codes_sheet(sheet)
         return {**self._result(out), "new": len(new_students), "reused": reused, "moved": moved, "total": len(mapping), "removed_old": removed, "old_in_use": in_use, "student_logins": sum(1 for v in mapping.values() if v.get("student_activation"))}
@@ -1007,6 +1008,7 @@ class CloudMixin:
         entry["activation"] = new
         store.write_json(self._codes_path(), mapping)
         _cloud_log("code-reissued", entry["student"])
+        self._audit_note("reissue_code", "activation_codes", entry["student"], {})
         return {"name": name, "code": f"{new[:4]}-{new[4:]}"}
 
     @staticmethod

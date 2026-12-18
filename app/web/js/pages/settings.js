@@ -44,7 +44,8 @@ export async function renderSettings(root, { reloadApp }) {
 
   const locked = !!settings.identity_locked;       // connected to a school: the name is the account's (the administration wrote it), there is no Ms/Mr to pick
   const name = h("input", { type: "text", value: settings.teacher_name, required: true, "data-label": t("your_name"), disabled: locked });
-  const school = h("input", { type: "text", value: settings.school_name });
+  const schoolLocked = !!settings.school_locked;     // connected to a school: its name and working days are the school's
+  const school = h("input", { type: "text", value: settings.school_name, disabled: schoolLocked });
   const titlePick = choiceRow(t("title_label"), [["mr", "title_mr"], ["ms", "title_ms"]], settings.title);
   const summerPick = choiceRow(t("sm_title"), [["auto", "sm_auto"], ["off", "sm_off"], ["on", "sm_on"]], settings.summer_time || "auto");
   const subjSel = h("select", { required: true, "data-label": t("your_subject") }, h("option", { value: "" }, t("choose_subject")),
@@ -54,7 +55,7 @@ export async function renderSettings(root, { reloadApp }) {
   subjSel.addEventListener("change", () => { other.style.display = subjSel.value === "__other" ? "" : "none"; });
   const days = new Set(settings.working_days);
   const dayBox = h("div", { class: "row" });
-  const drawDays = () => dayBox.replaceChildren(...DAYS.map((d) => h("button", { class: `chip${days.has(d) ? " on" : ""}`, "aria-pressed": String(days.has(d)), onClick: () => { days.has(d) ? days.delete(d) : days.add(d); drawDays(); } }, dayName(d))));
+  const drawDays = () => dayBox.replaceChildren(...DAYS.map((d) => h("button", { class: `chip${days.has(d) ? " on" : ""}`, "aria-pressed": String(days.has(d)), disabled: schoolLocked || null, onClick: () => { days.has(d) ? days.delete(d) : days.add(d); drawDays(); } }, dayName(d))));
   drawDays();
 
   const backupOut = h("div", { class: "small", style: { marginTop: ".6rem" } });
@@ -70,12 +71,13 @@ export async function renderSettings(root, { reloadApp }) {
       locked ? h("p", { class: "hint" }, icon("info"), " ", t("id_locked")) : h("div", { class: "field" }, h("span", { class: "label" }, t("title_label")), titlePick.el, h("span", { class: "hint" }, t("title_hint"))),
       h("label", { class: "field" }, h("span", { class: "label" }, t("school_name")), school),
       h("div", { style: { marginBottom: "1rem" } }, h("span", { class: "label" }, t("working_days")), dayBox),
+      schoolLocked ? h("p", { class: "hint" }, icon("info"), " ", t("school_locked")) : null,
       h("div", { class: "field" }, h("span", { class: "label" }, t("sm_title")), summerPick.el, h("span", { class: "hint" }, t("sm_hint"))),
       h("button", { class: "btn primary", onClick: async () => {
         const subject = subjSel.value === "__other" ? other.value.trim() : subjSel.value;
         if (!days.size) return toast(t("err_need_days"), "error");
-        const r = await guarded(() => api.put("/api/settings", { ...(locked ? {} : { teacher_name: name.value.trim(), title: titlePick.value }), summer_time: summerPick.value, school_name: school.value.trim(), subject, working_days: [...days] }));
-        if (r) { state.settings = r; toast(t("saved")); reloadApp(false); }
+        const r = await guarded(() => api.put("/api/settings", { ...(locked ? {} : { teacher_name: name.value.trim(), title: titlePick.value }), summer_time: summerPick.value, ...(schoolLocked ? {} : { school_name: school.value.trim(), working_days: [...days] }), subject }));
+        if (r) { state.settings = r; toast(r.school_pushed === false ? t("st_not_pushed") : t("saved"), r.school_pushed === false ? "error" : "ok"); reloadApp(false); }
       } }, t("save"))),
 
     h("div", { class: "panel" }, h("h3", {}, t("language")),

@@ -29,6 +29,11 @@ def handler(route):
         return reply(route, {"role": STATE["role"], "it": STATE["it"], "signed_in": True, "state": "ok", "email": "a@x", "url": "https://x", "mode": "online"})
     if u.startswith("/api/admin/people") and r.method == "GET":
         return reply(route, {"people": PEOPLE, "searched": "?q=" in u})
+    if u.startswith("/api/admin/unseen"):
+        return reply(route, {"n": 2})
+    if r.method == "POST" and u.startswith("/api/admin/people/reset-password"):
+        POSTED.append((u, json.loads(r.post_data or "{}")))
+        return reply(route, {"id": "t1", "password": "abcdef012345"})
     if r.method == "POST" and u.startswith("/api/admin/"):
         POSTED.append((u, json.loads(r.post_data or "{}")))
         return reply(route, {"id": "x", "changed": ["role"]})
@@ -37,7 +42,8 @@ def handler(route):
     if u.startswith("/api/admin/subjects"):
         return reply(route, {"subjects": [{"id": "s1", "name": "ICT", "name_ar": "", "name_en": "", "department": "ICT", "archived": False}]})
     if u.startswith("/api/admin/audit"):
-        return reply(route, {"rows": [{"id": 5, "at": "2026-12-12T10:15:00Z", "actor_name": "Mona Admin", "actor_role": "admin", "action": "update", "target": "classes", "key": "g4-a", "detail": {"name_en": ["", "Grade 4 A"]}}]})
+        return reply(route, {"rows": [{"id": 5, "at": "2026-12-12T10:15:00Z", "actor_name": "Mona Admin", "actor_role": "admin", "action": "update", "target": "classes", "key": "g4-a", "detail": {"name_en": ["", "Grade 4 A"]}},
+                                    {"id": 6, "at": "2026-12-12T10:20:00Z", "actor_name": "Ali IT", "actor_role": "it", "action": "reset_password", "target": "profiles", "key": "t1", "detail": {}, "sensitive": True}]})
     route.continue_()
 
 
@@ -63,12 +69,26 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     if POSTED != [("/api/admin/people", {"id": "t1", "name": "Sara Emad", "role": "it", "roles": []})]:
         bad.append(f"the role change reached the server wrongly: {POSTED}")
+    # a new password: asked, confirmed, shown once
+    POSTED.clear()
+    row = pg.locator("tr", has_text="sara@dlis.school")
+    row.get_by_role("button", name="New password").click()
+    pg.get_by_role("button", name="New password").last.click()                 # the confirmation box
+    pg.get_by_text("abcdef012345").wait_for(timeout=5000)
+    if POSTED != [("/api/admin/people/reset-password", {"id": "t1"})]:
+        bad.append(f"the new password request reached the server wrongly: {POSTED}")
+    pg.locator(".btn.primary", has_text="Close").click()
+    # the number of steps by others not looked at yet: on the menu, and a bar above the log with the sensitive line marked
+    if pg.locator(".nav a[data-page='admin'] .nav-dot").inner_text().strip() != "2":
+        bad.append("the administration menu should show the number of unseen sensitive steps")
     # the other tabs
     for tab, expect in (("Classes", "g4-a"), ("Subjects", "ICT"), ("Change log", "classes · g4-a")):
         pg.get_by_role("tab", name=tab, exact=True).click()
         pg.locator(".paper:visible").get_by_text(expect, exact=True).first.wait_for(timeout=5000)
         if os.environ.get("SHOTS"):
             pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"admin-{tab.split()[0].lower()}.png"))
+    if not pg.locator(".banner", has_text="2 sensitive step").count() or not pg.locator("tr.ap-sensitive", has_text="reset_password").count():
+        bad.append("the log should say how many steps are unseen and mark the sensitive line")
     pg.get_by_role("tab", name="Classes", exact=True).click()
     pg.locator("tr", has_text="g4-a").get_by_role("button", name="Save").click()
     pg.wait_for_timeout(500)
@@ -82,6 +102,11 @@ with sync_playwright() as p:
         bad.append("IT must not be offered the administrator role for someone else")
     if not pg.locator("tr", has_text="mona@dlis.school").locator("select option", has_text="Administration").count():
         bad.append("an administrator's own row keeps showing its role")
+    mona = pg.locator("tr", has_text="mona@dlis.school")
+    if not mona.get_by_role("button", name="New password").is_disabled() or not mona.get_by_role("button", name="Save").is_disabled():
+        bad.append("IT must not be able to reset or edit an administrator's row")
+    if pg.locator("tr", has_text="sara@dlis.school").get_by_role("button", name="New password").is_disabled():
+        bad.append("IT may reset a teacher's password")
     pg.wait_for_timeout(800)
     if pg.locator(".nav a[data-page='messages']:not([hidden])").count():
         bad.append("IT must not see the Messages menu")

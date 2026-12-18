@@ -42,8 +42,8 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 203 |
-| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 98 |
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 261 |
+| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 141 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 343 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
@@ -63,7 +63,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 74 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1077 |
+| `CloudMixin` | `app/server/cloud_service.py` | 1079 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 193 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 59 |
@@ -306,6 +306,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/yearend/server` | `yearend_server_run` |
 | GET | `/api/admin/people` | `admin_people` |
 | POST | `/api/admin/people/disable` | `admin_person_disable` |
+| POST | `/api/admin/people/reset-password` | `admin_person_reset_password` |
+| GET | `/api/admin/unseen` | `admin_unseen` |
+| POST | `/api/admin/seen` | `admin_seen` |
 | POST | `/api/admin/people` | `admin_person_save` |
 | GET | `/api/admin/classes` | `admin_classes` |
 | POST | `/api/admin/classes` | `admin_class_save` |

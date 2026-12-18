@@ -1,4 +1,4 @@
-import { h, icon, toast, confirmBox } from "../dom.js";
+import { h, icon, toast, confirmBox, modal } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { segTabs } from "../components/seg.js";
@@ -58,7 +58,17 @@ export async function renderAdmin(root) {
       if (!p.disabled && !await confirmBox(t("ap_disable_confirm", { name: p.name || p.email }))) return;
       await api.post("/api/admin/people/disable", { id: p.id, disabled: !p.disabled }); toast(t(p.disabled ? "ap_enabled" : "ap_disabled_done")); loadPeople();
     }) }, t(p.disabled ? "ap_enable" : "ap_disable"));
-    return h("tr", { class: p.disabled ? "muted" : "" }, h("td", {}, name, p.disabled ? h("div", { class: "small" }, h("b", {}, t("ap_is_disabled"))) : null), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, h("div", { class: "row" }, save, off)));
+    const mine = c.it && (p.role === "admin" || p.roles.includes("admin"));      // IT never changes an administrator (the school server refuses it too)
+    if (mine) { name.disabled = true; main.disabled = true; boxes.forEach((x) => { x.box.disabled = true; }); save.disabled = true; off.disabled = true; }
+    const reset = h("button", { class: "btn", disabled: me || mine ? true : null, onClick: () => guarded(async () => {
+      if (!await confirmBox(t("ap_reset_confirm", { name: p.name || p.email }), { okLabel: t("ap_reset"), danger: false })) return;
+      const r = await api.post("/api/admin/people/reset-password", { id: p.id });
+      document.dispatchEvent(new CustomEvent("ap-refresh-log"));
+      modal({ title: t("ap_reset_done_title"), body: h("div", {}, h("p", {}, t("ap_reset_done", { name: p.name || p.email })),
+        h("p", { class: "dir-ltr", style: "font-size:1.6rem;font-weight:800;letter-spacing:.08em;text-align:center;user-select:all" }, r.password), h("p", { class: "muted small" }, t("ap_reset_note"))),
+        actions: [{ label: t("close"), kind: "primary" }] });
+    }) }, t("ap_reset"));
+    return h("tr", { class: p.disabled ? "muted" : "" }, h("td", {}, name, p.disabled ? h("div", { class: "small" }, h("b", {}, t("ap_is_disabled"))) : null), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, h("div", { class: "row" }, save, reset, off)));
   }
 
   // ---------------------------------------------------------- classes
@@ -120,14 +130,19 @@ export async function renderAdmin(root) {
   async function loadLog() {
     try {
       const d = await api.get(`/api/admin/audit?limit=200${target ? `&target=${encodeURIComponent(target)}` : ""}`);
-      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects", "grade_settings"];
+      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects", "grade_settings", "parent_students", "student_accounts"];
       const pick = h("select", { "aria-label": t("ap_log_filter"), style: "max-width:16rem", onChange: () => { target = pick.value; loadLog(); } }, kinds.map((k) => h("option", { value: k, selected: k === target ? true : null }, k || t("ap_all"))));
-      log.replaceChildren(bar(pick), h("p", { class: "muted small" }, t("ap_log_note")),
+      const un = await api.get("/api/admin/unseen").catch(() => ({ n: 0 }));
+      document.dispatchEvent(new CustomEvent("ap-unseen", { detail: un.n }));
+      const seenBar = un.n ? h("div", { class: "banner warn" }, icon("warn"), h("div", { class: "grow" }, t("ap_unseen", { n: un.n })),
+        h("button", { class: "btn small", onClick: () => guarded(async () => { await api.post("/api/admin/seen", {}); document.dispatchEvent(new CustomEvent("ap-unseen", { detail: 0 })); loadLog(); }) }, icon("check"), t("ap_unseen_ok"))) : null;
+      log.replaceChildren(seenBar, bar(pick), h("p", { class: "muted small" }, t("ap_log_note")),
         d.rows.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_when"), t("ap_who"), t("ap_what"), t("ap_where"), t("ap_detail")].map((x) => h("th", {}, x)))),
-          h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", { class: "small", dir: "ltr" }, when(r.at)), h("td", {}, r.actor_name || "—", " ", h("span", { class: "muted small" }, r.actor_role ? roleName(r.actor_role) : "")),
-            h("td", {}, r.action), h("td", { dir: "ltr" }, `${r.target} · ${r.key}`), h("td", { class: "small", dir: "ltr" }, JSON.stringify(r.detail).slice(0, 200)))))) : h("p", { class: "muted" }, t("ap_none")));
+          h("tbody", {}, d.rows.map((r) => h("tr", { class: r.sensitive ? "ap-sensitive" : "" }, h("td", { class: "small", dir: "ltr" }, when(r.at)), h("td", {}, r.actor_name || "—", " ", h("span", { class: "muted small" }, r.actor_role ? roleName(r.actor_role) : "")),
+            h("td", {}, r.sensitive ? h("b", {}, "⚠ ") : null, r.action), h("td", { dir: "ltr" }, `${r.target} · ${r.key}`), h("td", { class: "small", dir: "ltr" }, JSON.stringify(r.detail).slice(0, 200)))))) : h("p", { class: "muted" }, t("ap_none")));
     } catch (e) { fail(log, e); }
   }
 
+  document.addEventListener("ap-refresh-log", () => { if (log.isConnected) loadLog(); });
   loadPeople(); loadClasses(); loadSubjects(); loadGrades(); loadLog();
 }

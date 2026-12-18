@@ -5,7 +5,7 @@ from __future__ import annotations
 import urllib.parse
 
 from ..core.errors import AppError
-from ..core.models import AgeBand
+from ..core.models import AgeBand, Settings
 from ..core.presets import GRADE_PRESETS
 
 _q = urllib.parse.quote
@@ -56,6 +56,48 @@ class GradeSettingsMixin:
             raise self._ap_old_server(e) from e
         return {"saved": True}
 
+    # ------------------------------------------------------------------ the school's name and working days (two rows of school_settings)
+    def school_basics_push(self, data: dict) -> bool:
+        """The administration saved its own settings while connected: the school's name and working days go to the server, so every connected teacher has the same. False when it could not be sent."""
+        cfg = self._cloud_cfg()
+        if cfg.get("role") != "admin" or not (cfg.get("url") and cfg.get("key") and cfg.get("mode") == "online"):
+            return True
+        rows = [{"key": k, "value": data[k]} for k in ("school_name", "working_days") if k in data]
+        if not rows:
+            return True
+        try:
+            self._cloud_client().upsert("school_settings", rows, "key")
+            return True
+        except AppError:
+            return False
+
+    def _school_basics_pull(self) -> bool:
+        """Takes the school's name and working days into this computer's settings (a connected teacher). Returns whether anything changed."""
+        try:
+            rows = self._cloud_client().select("school_settings", "select=key,value&key=in.(school_name,working_days)")
+        except AppError as e:
+            if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
+                raise
+            return False
+        got = {r["key"]: r["value"] for r in rows}
+        store = self._need_store()
+        cur = store.load_settings().model_dump(mode="json")
+        patch = {}
+        name = " ".join(str(got.get("school_name") or "").split())[:120]
+        if name:
+            patch["school_name"] = name
+        days = got.get("working_days")
+        if isinstance(days, list) and days and all(isinstance(d, str) for d in days):
+            patch["working_days"] = days
+        patch = {k: v for k, v in patch.items() if cur.get(k) != v}
+        if patch:
+            cur.update(patch)
+            try:
+                store.save_settings(Settings.model_validate(cur))
+            except Exception:                                  # a day the app does not know: the school's value is not used
+                return False
+        return bool(patch)
+
     # ------------------------------------------------------------------ a connected teacher takes them
     def grade_settings_from_school(self) -> dict:
         """Puts the school's settings on the grades of THIS teacher's classes. Only for a teacher working with a school; fields the school left empty are not touched.
@@ -63,12 +105,13 @@ class GradeSettingsMixin:
         cfg = self._cloud_cfg()
         if cfg.get("role") != "teacher" or not self.school_managed():
             return {"grades": 0}
+        school = self._school_basics_pull()
         try:
             rows = self._cloud_client().select("grade_settings", "select=grade_id,subject,period_minutes,textbook,lms_stage_name,age_band&limit=1000")
         except AppError as e:
             if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
                 raise
-            return {"grades": 0}
+            return {"grades": 0, "school": school}
         store = self._need_store()
         mine = " ".join(str(store.load_settings().subject or "").split()).casefold()
         by_grade: dict[str, dict[str, dict]] = {}
@@ -95,4 +138,4 @@ class GradeSettingsMixin:
             changed += before != (st.period_minutes, st.textbook, st.lms_stage_name, st.age_band)
         if changed:
             store.save_structure(s)
-        return {"grades": changed}
+        return {"grades": changed, "school": school}

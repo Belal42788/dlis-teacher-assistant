@@ -33,6 +33,10 @@ $$ select case when exists (select 1 from profiles where id = auth.uid() and dis
 create or replace function my_role() returns text language sql stable security definer set search_path = public as
 $$ select case my_real_role() when 'it' then 'admin' else my_real_role() end $$;
 
+-- is this person an administrator (main role or one of their roles)? IT may not change an administrator's data, roles or password
+create or replace function is_admin_person(p_user uuid) returns boolean language sql stable security definer set search_path = public as
+$$ select exists (select 1 from profiles where id = p_user and role = 'admin') or exists (select 1 from user_roles where user_id = p_user and role = 'admin') $$;
+
 -- the sign-in email, so the administration can find a parent to link to a student (the email itself lives in a table only the server reads)
 alter table profiles add column if not exists email text not null default '';
 update profiles p set email = u.email from auth.users u where u.id = p.id and p.email = '' and u.email is not null;
@@ -141,7 +145,9 @@ $$ select s.class_id from students s join parent_students p on p.student_code = 
    union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() and s.archived_at is null $$;
 
 drop policy if exists p_profiles_self on profiles;   create policy p_profiles_self on profiles for select using (id = (select auth.uid()) or (select my_role()) = 'admin');
-drop policy if exists p_profiles_admin on profiles;  create policy p_profiles_admin on profiles for update using ((select my_role()) = 'admin');
+-- the administration (and IT) change people's rows, but IT never an administrator's (name, data, roles)
+drop policy if exists p_profiles_admin on profiles;
+create policy p_profiles_admin on profiles for update using ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or not is_admin_person(id)));
 
 drop policy if exists p_ann_read on announcements;
 create policy p_ann_read on announcements for select using (
@@ -154,8 +160,10 @@ drop policy if exists p_ann_write on announcements;  create policy p_ann_write o
 -- (who reads the students and the parent links, and who writes grades, files and plans for a class: see the last section of this file)
 drop policy if exists p_students_write on students;  create policy p_students_write on students for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 drop policy if exists p_sa_read on student_accounts;  create policy p_sa_read on student_accounts for select using (user_id = (select auth.uid()) or (select my_role()) = 'admin');
-drop policy if exists p_sa_write on student_accounts; create policy p_sa_write on student_accounts for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
-drop policy if exists p_ps_write on parent_students; create policy p_ps_write on parent_students for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+drop policy if exists p_sa_write on student_accounts; create policy p_sa_write on student_accounts for all using ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or user_id <> (select auth.uid())))
+  with check ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or user_id <> (select auth.uid())));     -- IT may link a family, never itself (that would open the conversations)
+drop policy if exists p_ps_write on parent_students; create policy p_ps_write on parent_students for all using ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or parent_id <> (select auth.uid())))
+  with check ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or parent_id <> (select auth.uid())));
 
 drop policy if exists p_pub_read on publications;
 create policy p_pub_read on publications for select using (
@@ -346,8 +354,8 @@ drop policy if exists p_thr_read on threads;
 create policy p_thr_read on threads for select using (
   teacher_id = (select auth.uid())
   or (select my_real_role()) = 'admin'
-  or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
-  or (kind = 'student_teacher' and student_code in (select student_code from student_accounts where user_id = (select auth.uid()))));
+  or ((select my_real_role()) <> 'it' and student_code in (select student_code from parent_students where parent_id = (select auth.uid())))      -- a link opens a conversation for everyone but IT acting as IT (it holds a parent role only through the parent door, where it acts as a parent)
+  or ((select my_real_role()) <> 'it' and kind = 'student_teacher' and student_code in (select student_code from student_accounts where user_id = (select auth.uid()))));
 drop function if exists thread_can_see(uuid, text);               -- the first version did not look at the kind of talk
 drop policy if exists p_thr_new on threads;
 create policy p_thr_new on threads for insert with check (
@@ -732,7 +740,9 @@ alter table user_roles enable row level security;
 drop policy if exists p_roles_read on user_roles;
 create policy p_roles_read on user_roles for select using (user_id = (select auth.uid()) or (select my_role()) = 'admin');
 drop policy if exists p_roles_write on user_roles;
-create policy p_roles_write on user_roles for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+create policy p_roles_write on user_roles for all
+  using ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or (user_id <> (select auth.uid()) and not is_admin_person(user_id))))
+  with check ((select my_role()) = 'admin' and ((select my_real_role()) = 'admin' or (user_id <> (select auth.uid()) and not is_admin_person(user_id))));      -- IT gives no role to itself and changes none of an administrator's
 
 create or replace function guard_admin_role() returns trigger language plpgsql security definer set search_path = public as
 $$ begin
@@ -943,6 +953,55 @@ drop policy if exists p_map_write on school_map;
 create policy p_map_write on school_map for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 revoke all on school_map from anon;
 
+-- ============================================================ a new password for someone who cannot get in (the administration for anyone, IT for anyone but an administrator)
+-- The server makes a one-time password and shows it to the person who asked; the account's sessions end. Never one's own account (that is done in the account's own settings).
+-- Every use is a line in the log and counts in the other administrators' «new changes» number, because whoever knows the password can sign in as that person.
+create extension if not exists pgcrypto;
+create or replace function admin_reset_password(p_user uuid) returns text language plpgsql security definer set search_path = public, extensions as
+$$
+declare pw text; target text;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if p_user = auth.uid() then raise exception 'you cannot reset your own password here' using errcode = '42501'; end if;
+  select role into target from profiles where id = p_user;
+  if target is null then raise exception 'this account is not on the school server' using errcode = 'P0002'; end if;
+  if is_admin_person(p_user) and my_real_role() <> 'admin' then raise exception 'IT cannot reset an administrator''s password' using errcode = '42501'; end if;
+  pw := substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
+  update auth.users set encrypted_password = crypt(pw, gen_salt('bf', 10)) where id = p_user;
+  delete from auth.sessions where user_id = p_user;
+  perform audit_event('reset_password', 'profiles', p_user::text, '{}'::jsonb);
+  return pw;
+end $$;
+revoke all on function admin_reset_password(uuid) from public, anon;
+grant execute on function admin_reset_password(uuid) to authenticated;
+
+-- the log lines the administration is told about: who linked or unlinked a family, gave a role, took or gave back an account, reset a password, printed codes
+create table if not exists audit_seen (user_id uuid primary key references auth.users on delete cascade, seen_id bigint not null default 0);
+alter table audit_seen enable row level security;
+revoke all on audit_seen from public, anon, authenticated;
+create or replace function audit_unseen() returns integer language plpgsql stable security definer set search_path = public as
+$$ begin
+  if my_role() is distinct from 'admin' then return 0; end if;
+  return (select count(*)::int from audit_log l
+          where l.id > coalesce((select seen_id from audit_seen where user_id = auth.uid()), 0) and l.actor is distinct from auth.uid()
+            and (l.action in ('reset_password', 'disable_account', 'enable_account', 'issue_codes', 'reissue_code') or l.target in ('parent_students', 'student_accounts', 'user_roles')));
+end $$;
+create or replace function audit_mark_seen() returns void language plpgsql security definer set search_path = public as
+$$ begin
+  if my_role() is distinct from 'admin' then return; end if;
+  insert into audit_seen (user_id, seen_id) select auth.uid(), coalesce(max(id), 0) from audit_log
+    on conflict (user_id) do update set seen_id = excluded.seen_id;
+end $$;
+-- the teacher app writes one line when it prints or reissues activation codes (the codes themselves are many rows and are not each a line)
+create or replace function note_audit(p_action text, p_target text, p_key text, p_detail jsonb) returns void language plpgsql security definer set search_path = public as
+$$ begin
+  if my_role() is distinct from 'admin' then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if p_action not in ('issue_codes', 'reissue_code') then raise exception 'unknown action' using errcode = '22023'; end if;
+  perform audit_event(p_action, left(coalesce(p_target, ''), 60), left(coalesce(p_key, ''), 60), coalesce(p_detail, '{}'::jsonb));
+end $$;
+revoke all on function audit_unseen(), audit_mark_seen(), note_audit(text, text, text, jsonb) from public, anon;
+grant execute on function audit_unseen(), audit_mark_seen(), note_audit(text, text, text, jsonb) to authenticated;
+
 -- one trigger function for every audited table; the arguments are the key columns (joined with /). An update writes only the columns that changed: {column: [before, after]}.
 -- who may silence the per-row lines: only a function that can write this private table (nobody signed in can: no rights, row security on, no policy). A setting anyone could change would not be safe.
 create table if not exists audit_quiet (txid bigint primary key);
@@ -973,7 +1032,7 @@ do $$
 declare t record; args text;
 begin
   for t in select * from (values ('user_roles', 'user_id,role'), ('classes', 'id'), ('subjects', 'id'), ('staff', 'id'), ('school_years', 'label'), ('students', 'code'),
-                                 ('class_timetable', 'class_id,day,period'), ('announcements', 'id'), ('school_settings', 'key'), ('teacher_classes', 'teacher_id,class_id,subject'), ('grade_settings', 'grade_id,subject'), ('school_map', 'id')) v(tbl, keys)
+                                 ('class_timetable', 'class_id,day,period'), ('announcements', 'id'), ('school_settings', 'key'), ('teacher_classes', 'teacher_id,class_id,subject'), ('grade_settings', 'grade_id,subject'), ('school_map', 'id'), ('parent_students', 'parent_id,student_code'), ('student_accounts', 'user_id,student_code')) v(tbl, keys)
   loop
     args := array_to_string(array(select quote_literal(x) from unnest(string_to_array(t.keys, ',')) x), ', ');
     execute format('drop trigger if exists t_audit_i on %I', t.tbl);
@@ -1077,12 +1136,12 @@ grant execute on function run_year_end(text, text[]) to authenticated;
 create table if not exists school_changes (
   id bigserial primary key,
   at timestamptz not null default now(),
-  kind text not null check (kind in ('timetable','calendar','students','year_end','grades')),
+  kind text not null check (kind in ('timetable','calendar','students','year_end','grades','school')),
   txid bigint not null default txid_current()
 );
 create index if not exists i_school_changes_tx on school_changes (txid, kind);
 alter table school_changes drop constraint if exists school_changes_kind_check;
-alter table school_changes add constraint school_changes_kind_check check (kind in ('timetable','calendar','students','year_end','grades'));
+alter table school_changes add constraint school_changes_kind_check check (kind in ('timetable','calendar','students','year_end','grades','school'));
 alter table school_changes enable row level security;
 drop policy if exists p_school_changes_read on school_changes;
 create policy p_school_changes_read on school_changes for select using ((select my_role()) in ('admin','teacher'));
@@ -1104,6 +1163,17 @@ drop trigger if exists tg_note_students on students;
 create trigger tg_note_students after insert or update or delete on students for each row execute function note_school_change('students');
 drop trigger if exists tg_note_grades on grade_settings;
 create trigger tg_note_grades after insert or update or delete on grade_settings for each row execute function note_school_change('grades');
+-- the school's name and working days are two rows of school_settings (the other rows there, like the grade scale, are not a notice)
+create or replace function note_school_basics() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if (case when tg_op = 'DELETE' then old.key else new.key end) in ('school_name', 'working_days') then
+    insert into school_changes (kind) select 'school' where not exists (select 1 from school_changes where kind = 'school' and txid = txid_current());
+  end if;
+  return null;
+end $$;
+revoke all on function note_school_basics() from public, anon, authenticated;
+drop trigger if exists tg_note_school on school_settings;
+create trigger tg_note_school after insert or update or delete on school_settings for each row execute function note_school_basics();
 drop trigger if exists tg_note_year_end on year_end_runs;
 create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');
 

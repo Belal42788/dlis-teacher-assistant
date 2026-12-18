@@ -326,6 +326,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
     def _settings_out(self, s) -> dict:
         d = s.model_dump(mode="json")
         d["identity_locked"] = self.identity_locked()          # connected to a school: the name and title are the account's, not typed
+        d["school_locked"] = self.school_managed()             # ... and the school's name and working days are the school's (the administration sets them)
         return d
 
     def get_settings(self) -> dict:
@@ -337,10 +338,15 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
         data = dict(data or {})
         if self.identity_locked():                             # the name (and any title Ms/Mr) belongs to the school account: nothing typed here changes it
             data.pop("teacher_name", None); data.pop("title", None)
+        if self.school_managed():                              # a teacher working with a school: its name and working days come from the administration
+            data.pop("school_name", None); data.pop("working_days", None)
         current.update({k: v for k, v in data.items() if k in current})
         s = _validate(Settings, current)
         store.save_settings(s)
-        return self._settings_out(s)
+        out = self._settings_out(s)
+        if ("school_name" in data or "working_days" in data) and not self.school_basics_push({"school_name": s.school_name, "working_days": s.working_days}):
+            out["school_pushed"] = False                       # saved here, but the school server did not get it (the administration sees a message)
+        return out
 
     def finish_setup(self) -> dict:
         return self.put_settings({"setup_done": True})

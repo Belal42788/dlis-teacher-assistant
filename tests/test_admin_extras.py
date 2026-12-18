@@ -21,7 +21,10 @@ class Server:
             raise AppError("cloud_offline", "down", status=503)
         if table == "profiles":
             return [r for r in self.tables.get("profiles", []) if f"id=eq.{r['id']}" in query] if "id=eq." in query else self.tables.get("profiles", [])
-        return list(self.tables.get(table, []))
+        rows = list(self.tables.get(table, []))
+        if "user_id=eq." in query:
+            rows = [r for r in rows if r.get("user_id") == query.split("user_id=eq.")[1].split("&")[0]]
+        return rows
 
     def upsert(self, table, rows, on_conflict=""):
         if self.down:
@@ -36,6 +39,9 @@ class Server:
                 have.append(dict(r))
         return rows
 
+    def update(self, table, query, row):
+        self.calls.append(("update", table, query, row))
+
     def delete(self, table, query):
         self.calls.append(("delete", table, query))
         gid = query.split("grade_id=eq.")[1].split("&")[0]
@@ -44,7 +50,7 @@ class Server:
 
     def rpc(self, name, params=None):
         self.calls.append(("rpc", name, params))
-        return None
+        return getattr(self, "rpc_result", {}).get(name)
 
 
 def _svc(cfg=None, srv=None, subject="ICT"):
@@ -88,7 +94,7 @@ class TestGradeSettings(unittest.TestCase):
             {"grade_id": "g4", "subject": "", "period_minutes": 45, "textbook": "All book", "lms_stage_name": "G4", "age_band": "UPPER_PRIMARY"},
             {"grade_id": "g4", "subject": "ict", "period_minutes": None, "textbook": "ICT book", "lms_stage_name": "", "age_band": None}]
         svc = _svc(CONNECTED, srv)
-        self.assertEqual(svc.grade_settings_from_school(), {"grades": 1})
+        self.assertEqual(svc.grade_settings_from_school()["grades"], 1)
         st = _grade(svc, "g4")
         self.assertEqual((st["textbook"], st["period_minutes"], st["lms_stage_name"], st["age_band"]), ("ICT book", 45, "G4", "UPPER_PRIMARY"))
         self.assertEqual(_grade(svc, "g5")["textbook"], "")                       # no row for that grade: untouched
@@ -101,13 +107,13 @@ class TestGradeSettings(unittest.TestCase):
         svc.grade_settings_from_school()
         after = _grade(svc, "g4")
         self.assertEqual((after["period_minutes"], after["textbook"], after["lms_stage_name"]), (50, before["textbook"], before["lms_stage_name"]))
-        self.assertEqual(svc.grade_settings_from_school(), {"grades": 0})           # nothing new: nothing changed
+        self.assertEqual(svc.grade_settings_from_school()["grades"], 0)             # nothing new: nothing changed
 
     def test_a_teacher_alone_and_an_old_server_are_left_alone(self):
         alone = _svc(None, Server())
         self.assertEqual(alone.grade_settings_from_school(), {"grades": 0})
         srv = Server(); srv.select = lambda t, q="": (_ for _ in ()).throw(AppError("cloud_error", "no table", status=502, http=404))
-        self.assertEqual(_svc(CONNECTED, srv).grade_settings_from_school(), {"grades": 0})
+        self.assertEqual(_svc(CONNECTED, srv).grade_settings_from_school()["grades"], 0)
         srv.select = lambda t, q="": (_ for _ in ()).throw(AppError("cloud_offline", "down", status=502))
         with self.assertRaises(AppError):
             _svc(CONNECTED, srv).grade_settings_from_school()
@@ -179,6 +185,91 @@ class TestDisable(unittest.TestCase):
         srv.tables["user_roles"] = []
         people = _svc(ADMIN, srv).admin_people()["people"]
         self.assertEqual({p["id"]: p["disabled"] for p in people}, {"t9": True, "a2": False})
+
+
+class TestResetAndNumber(unittest.TestCase):
+    def _srv(self):
+        srv = Server()
+        srv.tables["profiles"] = [{"id": "t9", "role": "teacher", "full_name": "Tea", "email": "t@x", "disabled_at": None},
+                                  {"id": "a2", "role": "admin", "full_name": "Boss", "email": "b@x", "disabled_at": None}]
+        srv.tables["user_roles"] = [{"user_id": "t9", "role": "teacher"}, {"user_id": "a2", "role": "admin"}]
+        srv.rpc_result = {"admin_reset_password": "abcdef012345", "audit_unseen": 3}
+        return srv
+
+    def test_a_new_password_the_administration_anyone_it_not_an_administrator(self):
+        srv = self._srv()
+        self.assertEqual(_svc(ADMIN, srv).admin_person_reset_password({"id": "a2"}), {"id": "a2", "password": "abcdef012345"})      # the administration: anyone
+        self.assertEqual(_svc(IT, srv).admin_person_reset_password({"id": "t9"})["password"], "abcdef012345")                        # IT: a teacher
+        self.assertEqual(srv.calls[-1], ("rpc", "admin_reset_password", {"p_user": "t9"}))
+        calls = len(srv.calls)
+        with self.assertRaises(AppError) as e:
+            _svc(IT, srv).admin_person_reset_password({"id": "a2"})
+        self.assertEqual((e.exception.code, e.exception.status), ("it_cannot_reset_admin", 403))
+        with self.assertRaises(AppError) as e:
+            _svc(ADMIN, srv).admin_person_reset_password({"id": "a1"})                       # one's own
+        self.assertEqual(e.exception.code, "admin_self_reset")
+        with self.assertRaises(AppError):
+            _svc(CONNECTED, srv).admin_person_reset_password({"id": "t9"})                   # a teacher cannot
+        self.assertEqual(len(srv.calls), calls)                                              # none of the refusals reached the server
+
+    def test_the_number_and_seeing_it(self):
+        srv = self._srv(); svc = _svc(ADMIN, srv)
+        self.assertEqual(svc.admin_unseen(), {"n": 3})
+        svc.admin_seen()
+        self.assertEqual(srv.calls[-1][1], "audit_mark_seen")
+        old = Server(); old.rpc = lambda n, p=None: (_ for _ in ()).throw(AppError("cloud_error", "no function", status=502, http=404))
+        self.assertEqual(_svc(ADMIN, old).admin_unseen(), {"n": 0})                          # an older school server just has no number
+
+    def test_the_log_marks_what_the_administration_is_told_about(self):
+        srv = self._srv()
+        srv.tables["audit_log"] = [{"id": 1, "action": "reset_password", "target": "profiles"}, {"id": 2, "action": "insert", "target": "parent_students"}, {"id": 3, "action": "update", "target": "classes"}]
+        rows = _svc(ADMIN, srv).admin_audit()["rows"]
+        self.assertEqual([r["sensitive"] for r in rows], [True, True, False])
+
+    def test_it_does_not_edit_an_administrator(self):
+        srv = self._srv()
+        with self.assertRaises(AppError) as e:
+            _svc(IT, srv).admin_person_save({"id": "a2", "name": "Hacked"})
+        self.assertEqual((e.exception.code, e.exception.status), ("it_cannot_edit_admin", 403))
+        self.assertFalse([c for c in srv.calls if c[0] == "update"])
+        _svc(IT, srv).admin_person_save({"id": "t9", "name": "Tea 2"})                       # a teacher, yes
+        _svc(ADMIN, srv).admin_person_save({"id": "a2", "name": "Boss 2"})                   # the administration edits an administrator
+
+
+class TestSchoolBasics(unittest.TestCase):
+    def test_a_connected_teacher_cannot_change_the_school_name_or_days_and_takes_the_schools(self):
+        srv = Server(); svc = _svc(CONNECTED, srv)
+        mine = svc.get_settings()
+        self.assertTrue(mine["school_locked"])
+        svc.put_settings({"school_name": "My own school", "working_days": ["Sunday"], "subject": "Math"})
+        got = svc.get_settings()
+        self.assertEqual((got["school_name"], got["working_days"], got["subject"]), (mine["school_name"], mine["working_days"], "Math"))      # only what is his own changed
+        srv.tables["school_settings"] = [{"key": "school_name", "value": "Our School"}, {"key": "working_days", "value": ["Sunday", "Monday", "Tuesday"]}, {"key": "grade_scale", "value": []}]
+        self.assertTrue(svc.grade_settings_from_school()["school"])
+        got = svc.get_settings()
+        self.assertEqual((got["school_name"], got["working_days"]), ("Our School", ["Sunday", "Monday", "Tuesday"]))
+        self.assertFalse(svc.grade_settings_from_school()["school"])                          # nothing new
+        srv.tables["school_settings"][1]["value"] = ["Funday"]                                 # a day the app does not know is not taken
+        svc.grade_settings_from_school()
+        self.assertEqual(svc.get_settings()["working_days"], ["Sunday", "Monday", "Tuesday"])
+
+    def test_the_administration_sends_them_and_a_teacher_alone_keeps_his_own(self):
+        srv = Server(); svc = _svc(ADMIN, srv)
+        self.assertFalse(svc.get_settings()["school_locked"])
+        out = svc.put_settings({"school_name": "Our School", "working_days": ["Sunday", "Monday"]})
+        self.assertNotIn("school_pushed", out)
+        rows = {r["key"]: r["value"] for r in srv.tables["school_settings"]}
+        self.assertEqual(rows, {"school_name": "Our School", "working_days": ["Sunday", "Monday"]})
+        svc.put_settings({"subject": "Art"})                                                   # nothing about the school: nothing sent
+        srv.down = True
+        self.assertFalse(svc.put_settings({"school_name": "Other"})["school_pushed"])           # saved here, and it says the server did not get it
+        alone = _svc(None, Server())
+        alone.put_settings({"school_name": "Mine"})
+        self.assertEqual(alone.get_settings()["school_name"], "Mine")
+        self.assertFalse(alone.get_settings()["school_locked"])
+
+    def test_the_notice_knows_the_school_kind(self):
+        self.assertIn("school", Service._CHANGE_KINDS)
 
 
 if __name__ == "__main__":
