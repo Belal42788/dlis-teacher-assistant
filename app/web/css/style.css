@@ -1380,3 +1380,7 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 
 /* the log lines the administration is told about (a family linked, a new password, a role, codes printed) */
 .tasks-table tr.ap-sensitive td { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+
+/* the class's break, drawn between the two lessons it falls between */
+table.grid.ctt th.brk { min-width: 3.4rem; width: 3.4rem; background: color-mix(in srgb, var(--blue) 8%, transparent); font-weight: 600; }
+table.grid.ctt td.brk { background: color-mix(in srgb, var(--blue) 8%, transparent); padding: 0; }

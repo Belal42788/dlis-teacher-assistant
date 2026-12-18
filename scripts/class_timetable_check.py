@@ -42,6 +42,11 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         pg.goto(base + "/#/classtt"); pg.wait_for_selector(".ctt-bar select"); pg.wait_for_timeout(300)
         pg.select_option(".ctt-bar select >> nth=0", "g4-a"); pg.wait_for_selector("table.ctt")
+        # the class's break is drawn between the two lessons it falls between (primary: after lesson 3), and nothing says times are stale on a clean school
+        heads = pg.eval_on_selector_all("table.ctt thead th", "els => els.map(e => e.className + ':' + (e.dataset.p || ''))")
+        check(heads.index("brk:") == heads.index("p:3") + 1, f"the break band sits after period 3 for a primary class: {heads}")
+        check(pg.locator("table.ctt tbody tr").first.locator("td.brk").count() == 1, "every row has the break cell")
+        check(not pg.locator(".banner.warn:visible").count(), "no stale-times banner on a clean school")
         check(pg.locator("table.ctt td.ctt-cell").count() == 5 * 8, "5 days x 8 periods")
         check(pg.is_disabled(".page-head .btn.primary"), "Save waits for a change")
         pg.fill("table.ctt tbody tr:nth-child(1) td:nth-child(2) .ctt-sub", "Math"); pg.fill("table.ctt tbody tr:nth-child(1) td:nth-child(2) .ctt-tch", "Mr A")

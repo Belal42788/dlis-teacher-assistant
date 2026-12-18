@@ -379,6 +379,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/teacher-accounts", lambda m, b: svc.teacher_accounts_create(b)),
             ("GET", r"/api/class-timetables", lambda m, b: svc.class_timetables_overview()),
             ("POST", r"/api/class-timetables/import", lambda m, b: svc.class_timetables_import(b)),
+            ("POST", r"/api/class-timetables/fix-times", lambda m, b: svc.class_timetables_fix_times()),
             ("GET", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_get(m.group(1))),
             ("PUT", r"/api/class-timetables/([a-z0-9_-]{1,64})", lambda m, b: svc.class_timetable_save(m.group(1), b)),
             ("POST", r"/api/students/import-all/preview", lambda m, b: svc.students_all_preview(b)),

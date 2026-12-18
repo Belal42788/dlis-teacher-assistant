@@ -50,12 +50,15 @@ export async function renderClassTimetables(root) {
     return td;
   }
 
-  function drawGrid() {
+  function drawGrid(brk) {
     cells.clear();
-    const head = ov.periods.map((p) => h("th", { class: "p", scope: "col", "data-p": p.name }, h("div", { class: "pn" }, t("period_n", { n: p.name })),
-      h("div", { class: "times" }, h("span", { class: "dir-ltr" }, fmt12(p.start)), h("span", { class: "dir-ltr" }, fmt12(p.end)))));
+    const gap = brk && brk.after && brk.start ? brk : null;       // the class's break: a band between the lessons it falls between (KG after 2, primary after 3, middle and high after 4)
+    const bandHead = () => h("th", { class: "brk", scope: "col" }, h("div", { class: "pn" }, t("ctt_break")), h("div", { class: "times" }, h("span", { class: "dir-ltr" }, fmt12(gap.start)), h("span", { class: "dir-ltr" }, fmt12(gap.end))));
+    const withBand = (items, band) => ov.periods.flatMap((p, i) => (gap && p.name === gap.after ? [items[i], band()] : [items[i]]));
+    const head = withBand(ov.periods.map((p) => h("th", { class: "p", scope: "col", "data-p": p.name }, h("div", { class: "pn" }, t("period_n", { n: p.name })),
+      h("div", { class: "times" }, h("span", { class: "dir-ltr" }, fmt12(p.start)), h("span", { class: "dir-ltr" }, fmt12(p.end))))), bandHead);
     const table = h("table", { class: "grid ctt" }, h("thead", {}, h("tr", {}, h("th", { class: "d" }, t("day")), head)),
-      h("tbody", {}, ov.days.map((d) => h("tr", {}, h("th", { class: "d", scope: "row" }, dayName(d)), ov.periods.map((p) => cell(d, p))))));
+      h("tbody", {}, ov.days.map((d) => h("tr", {}, h("th", { class: "d", scope: "row" }, dayName(d)), withBand(ov.periods.map((p) => cell(d, p)), () => h("td", { class: "brk", "aria-hidden": "true" }))))));
     area.replaceChildren(h("p", { class: "muted small", style: { margin: "0 0 .6rem" } }, icon("clock"), " ", t("ctt_note")), h("div", { class: "tt-wrap ctt-scroll" }, table), subjectList, teacherList);
   }
 
@@ -71,7 +74,7 @@ export async function renderClassTimetables(root) {
       area.replaceChildren(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("ctt_load_failed"))), h("button", { class: "btn", onClick: () => choose(id) }, t("retry")));
       return;
     }
-    drawGrid(); fill(d.grid); version = d.version || "";
+    drawGrid(d.break); fill(d.grid); version = d.version || "";
     // a class that has its own clock times (KG, elementary, middle/high break at different times) shows them in the headings
     for (const th of area.querySelectorAll("th[data-p]")) {
       const own = (d.times || {})[th.dataset.p]; if (!own) continue;
@@ -129,7 +132,7 @@ export async function renderClassTimetables(root) {
     const r = await guarded(() => api.post("/api/class-timetables/import", data));
     if (!r) return;
     toast(t("ctt_import_done", { n: r.classes, m: r.lessons }));
-    if ((r.clashes || []).length || (r.no_teacher || []).length) importReport(r);
+    if ((r.clashes || []).length || (r.no_teacher || []).length || (r.adjusted || []).length) importReport(r);
     renderClassTimetables(root);
   }
   // what the file did wrong without being invalid: a teacher in two classes at the same time, and lessons that have no teacher (the same clash the single-class editor warns about)
@@ -138,11 +141,16 @@ export async function renderClassTimetables(root) {
     const body = [h("p", {}, t("ctt_import_done", { n: r.classes, m: r.lessons }))];
     if ((r.clashes || []).length) body.push(h("h4", {}, t("ctt_import_clashes", { n: r.clash_count })), list(r.clashes.map((x) => t("ctt_import_clash_one", { teacher: x.teacher, day: dayName(x.day), p1: x.period, c1: x.class_name, p2: x.other_period, c2: x.other_name }))), h("p", { class: "muted small" }, t("ctt_import_clash_note")));
     if ((r.no_teacher || []).length) body.push(h("h4", {}, t("ctt_import_noteacher", { n: r.no_teacher_count })), list(r.no_teacher.map((x) => t("ctt_import_noteacher_one", { cls: x.class_name, day: dayName(x.day), period: x.period, subject: x.subject }))));
+    if ((r.adjusted || []).length) body.push(h("h4", {}, t("ctt_import_adjusted", { n: r.adjusted_count })), list(r.adjusted.map((x) => t("ctt_import_adjusted_one", { cls: x.class_name, day: dayName(x.day), period: x.period, given: x.given, own: x.own }))), h("p", { class: "muted small" }, t("ctt_import_adjusted_note")));
     modal({ title: t("ctt_import_report"), body: h("div", {}, body), actions: [{ label: t("close"), kind: "primary" }] });
   }
   const copyBox = h("div", { class: "row", hidden: true }, copyFrom, h("button", { class: "btn", onClick: copy }, icon("copy"), t("ctt_copy_go")));
+  // lessons saved before the times followed the stage still carry another stage's clock: the page only says so (reading never rewrites), the button does it
+  const staleBar = h("div", { class: "banner warn", hidden: !ov.stale_times }, icon("warn"), h("div", { class: "grow" }, t("ctt_stale", { n: ov.stale_times || 0 })),
+    h("button", { class: "btn", onClick: async () => { const r = await guarded(() => api.post("/api/class-timetables/fix-times", {})); if (r) { toast(t("ctt_stale_done", { n: r.fixed })); renderClassTimetables(root); } } }, t("ctt_stale_go")));
   root.replaceChildren(h("div", { class: "page full" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, h("button", { class: "btn", onClick: () => file.click() }, icon("upload"), t("ctt_import")), file, saveBtn)),
+    staleBar,
     h("div", { class: "panel" }, h("div", { class: "row ctt-bar" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ctt_class")), pick), copyBox), area)));
   area.replaceChildren(h("p", { class: "muted" }, ov.classes.length ? t("ctt_pick_first") : t("ctt_no_classes")));
 }

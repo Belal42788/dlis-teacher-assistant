@@ -45,7 +45,7 @@ Feature files (each is a mixin of `Service`):
 | `AdminPanelMixin` | `app/server/admin_panel_service.py` | 261 |
 | `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 141 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 343 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
@@ -321,6 +321,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/teacher-accounts` | `teacher_accounts_create` |
 | GET | `/api/class-timetables` | `class_timetables_overview` |
 | POST | `/api/class-timetables/import` | `class_timetables_import` |
+| POST | `/api/class-timetables/fix-times` | `class_timetables_fix_times` |
 | GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_get` |
 | PUT | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_save` |
 | POST | `/api/students/import-all/preview` | `students_all_preview` |

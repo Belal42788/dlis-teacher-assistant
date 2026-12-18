@@ -101,20 +101,34 @@ class ClassTimetableMixin:
         own = {str(p["name"]): (p.get("start", ""), p.get("end", "")) for p in (self._bell_stages().get(stage) or {}).get("periods", [])}
         return [{**p, "start": own[p["name"]][0], "end": own[p["name"]][1]} if p["name"] in own else p for p in out]
 
-    @staticmethod
-    def _ctt_fix_times(c, rows: list[dict], own_times) -> int:
-        """Lessons saved before the times followed the stage carry the middle-school clock (a KG lesson saved inside the break). Rewrites those rows to the class's
-        own times; returns how many period rows it fixed."""
-        fixed = set()
+    def _ctt_stale_times(self, rows: list[dict]) -> dict[tuple, tuple]:
+        """Lessons saved before the times followed the stage carry the middle-school clock (a KG lesson saved inside the break). Only LOOKS: returns
+        {(class, period): the class's own (start, end)} for each period whose stored times are another. Reading the timetables never rewrites them."""
+        cache: dict[str, dict] = {}
+        stale: dict[tuple, tuple] = {}
         for r in rows:
             if not r.get("subject"):
                 continue
-            want = own_times(r["class_id"]).get(str(r.get("period")))
-            if want and (str(r.get("start_time") or "")[:5], str(r.get("end_time") or "")[:5]) != want and (r["class_id"], r["period"]) not in fixed:
-                q = f"class_id=eq.{urllib.parse.quote(r['class_id'], safe='')}&period=eq.{urllib.parse.quote(str(r['period']), safe='')}"
-                c.update("class_timetable", q, {"start_time": want[0], "end_time": want[1]})
-                fixed.add((r["class_id"], r["period"]))
-        return len(fixed)
+            own = cache.setdefault(r["class_id"], {p["name"]: (p["start"], p["end"]) for p in self._ctt_periods(r["class_id"])})
+            want = own.get(str(r.get("period")))
+            if want and (str(r.get("start_time") or "")[:5], str(r.get("end_time") or "")[:5]) != want:
+                stale[(r["class_id"], str(r["period"]))] = want
+        return stale
+
+    def class_timetables_fix_times(self) -> dict:
+        """The administration pressed «fix the lesson times»: every lesson row that carries another stage's clock gets its class's own times. The one place that rewrites them."""
+        c = self._ctt_admin()
+        stale = self._ctt_stale_times(c.select("class_timetable", "select=class_id,day,period,subject,start_time,end_time&limit=20000"))
+        for (cid, period), want in stale.items():
+            c.update("class_timetable", f"class_id=eq.{urllib.parse.quote(cid, safe='')}&period=eq.{urllib.parse.quote(period, safe='')}", {"start_time": want[0], "end_time": want[1]})
+        return {"fixed": len(stale)}
+
+    def _ctt_break(self, class_id: str = "") -> dict:
+        """Where this class's break sits: after which lesson, and the clock times (KG breaks after lesson 2, primary after 3, middle and high after 4)."""
+        m = _ROOM.fullmatch(class_id or "")
+        stage = (GRADE_PRESET_BY_ID.get(m[1]) or {}).get("stage_id", "") if m else ""
+        brk = (self._bell_stages().get(stage) or {}).get("break") or self._bell().get("break") or {}
+        return {"after": str(brk.get("after") or ""), "start": str(brk.get("start") or ""), "end": str(brk.get("end") or "")}
 
     def class_timetables_overview(self) -> dict:
         """The classes to choose from (the ones in this app plus every class that has students on the server), how many lessons each has, and the lists for suggestions."""
@@ -130,8 +144,7 @@ class ClassTimetableMixin:
             if row.get("subject"):
                 counts[row["class_id"]] = counts.get(row["class_id"], 0) + 1
                 ids.add(row["class_id"])
-        cache: dict[str, dict] = {}
-        fixed = self._ctt_fix_times(c, stored, lambda cid: cache.setdefault(cid, {p["name"]: (p["start"], p["end"]) for p in self._ctt_periods(cid)}))
+        stale = self._ctt_stale_times(stored)
         subjects, teachers = [], []
         for row in c.select("teacher_classes", "select=subject,teacher_name&limit=2000"):
             if row.get("subject") and row["subject"] not in subjects:
@@ -143,7 +156,7 @@ class ClassTimetableMixin:
                 subjects.append(en)
         ids = {i for i in ids if is_safe_id(i)}
         return {"classes": [{"id": i, "name": class_label(i), "lessons": counts.get(i, 0)} for i in sorted(ids, key=_order)],
-                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": unique_names(teachers), "times_fixed": fixed}
+                "periods": self._ctt_periods(), "days": self._need_store().load_settings().working_days, "subjects": subjects, "teachers": unique_names(teachers), "stale_times": len({k[0] for k in stale}), "stale_rows": len(stale)}
 
     def class_timetable_get(self, class_id: str) -> dict:
         c = self._ctt_admin()
@@ -154,7 +167,7 @@ class ClassTimetableMixin:
         stored = c.select("class_timetable", f"select=day,period,subject,teacher&class_id=eq.{urllib.parse.quote(class_id, safe='')}&limit=500")
         for row in stored:
             grid.setdefault(row["day"], {})[row["period"]] = {"subject": row.get("subject", ""), "teacher": row.get("teacher", "")}
-        return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times, "version": _grid_version(stored)}
+        return {"class_id": class_id, "name": class_label(class_id), "grid": grid, "times": times, "break": self._ctt_break(class_id), "version": _grid_version(stored)}
 
     def class_timetable_save(self, class_id: str, b: dict) -> dict:
         """Saves the whole timetable of one class: lessons that were written are saved, lessons that were emptied are removed."""
@@ -225,6 +238,7 @@ class ClassTimetableMixin:
         if not isinstance(classes, dict) or not classes:
             raise AppError("bad_request", "The file has no classes in it.", status=400)
         clean: dict[str, list[dict]] = {}
+        adjusted: list[dict] = []
         periods = {p["name"] for p in self._ctt_periods()}                       # the grid the administration sees: lessons outside it could not be seen, and the next save in the grid would delete them
         days = set(self._need_store().load_settings().working_days)
         for cid, rows in classes.items():
@@ -249,8 +263,10 @@ class ClassTimetableMixin:
                     raise AppError("bad_request", f"{cid} has two lessons at {day} period {period}.", status=400)
                 seen.add((day, period))
                 own = next((p for p in self._ctt_periods(cid) if p["name"] == period), {})
-                if not (start and end):
-                    start, end = own.get("start", ""), own.get("end", "")        # a lesson with no clock takes its stage's times
+                if own.get("start") and own.get("end"):
+                    if (start or end) and (start, end) != (own["start"], own["end"]):
+                        adjusted.append({"class_id": cid, "class_name": class_label(cid), "day": day, "period": period, "given": f"{start}–{end}", "own": f"{own['start']}–{own['end']}"})
+                    start, end = own["start"], own["end"]                       # the class's own clock always: a KG lesson given the middle-school time would sit inside KG's break
                 out.append({"class_id": cid, "day": day, "period": period, "subject": subject, "teacher": _text(r.get("teacher"), 120), "start_time": start, "end_time": end})
             if not out:                                        # an empty class would wipe the real lessons of that class: a damaged file, not a wish
                 raise AppError("bad_request", f"{cid} has no lessons in the file, so it was not changed. Remove the class from the file if it should stay as it is.", status=400)
@@ -269,7 +285,8 @@ class ClassTimetableMixin:
                 if (row["day"], row["period"]) not in keep:
                     c.delete("class_timetable", f"class_id=eq.{q}&day=eq.{urllib.parse.quote(row['day'], safe='')}&period=eq.{urllib.parse.quote(row['period'], safe='')}")
             lessons += len(rows)
-        return {"classes": len(clean), "lessons": lessons, "clashes": clashes[:50], "clash_count": len(clashes), "no_teacher": no_teacher[:50], "no_teacher_count": len(no_teacher)}
+        return {"classes": len(clean), "lessons": lessons, "clashes": clashes[:50], "clash_count": len(clashes), "no_teacher": no_teacher[:50], "no_teacher_count": len(no_teacher),
+                "adjusted": adjusted[:50], "adjusted_count": len(adjusted)}
 
     # ------------------------------------------------------------ a teacher's own timetable, taken from the classes' timetables
     def _school_name(self, c) -> str:
