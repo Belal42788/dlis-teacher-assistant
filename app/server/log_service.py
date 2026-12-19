@@ -41,14 +41,16 @@ class LogMixin:
             last[e["room_id"]] = e
         return {"last": last}
 
-    def log_list(self, room: str = "", day: str = "") -> dict:
+    def log_list(self, room: str = "", day: str = "", limit: int = 200) -> dict:
+        """Newest first. `limit` entries are returned (the page asks for more with «show older»); `total` says how many there are, so nothing is silently left out."""
         items = self._log_data()["entries"]
         if room:
             items = [e for e in items if e["room_id"] == room]
         if day:
             items = [e for e in items if e["date"] == day]
         items = sorted(items, key=self._log_key, reverse=True)
-        return {"entries": items[:200]}
+        limit = _int(limit, 1, 5000) or 200                       # a wrong or missing number: the usual page
+        return {"entries": items[:limit], "total": len(items)}
 
     def log_save(self, b: dict) -> dict:
         room = str(b.get("room_id", ""))

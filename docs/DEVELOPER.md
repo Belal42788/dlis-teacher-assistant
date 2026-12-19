@@ -74,7 +74,7 @@ Feature files (each is a mixin of `Service`):
 | `ChatsMixin` | `app/server/chats_service.py` | 62 |
 | `AlarmsMixin` | `app/server/alarms_service.py` | 88 |
 | `ChangesMixin` | `app/server/changes_service.py` | 99 |
-| `LogMixin` | `app/server/log_service.py` | 86 |
+| `LogMixin` | `app/server/log_service.py` | 88 |
 | `SlidesMixin` | `app/server/slides_service.py` | 373 |
 | `RevisionMixin` | `app/server/revision_service.py` | 104 |
 | `MapMixin` | `app/server/map_service.py` | 136 |

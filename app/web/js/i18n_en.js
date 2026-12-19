@@ -482,4 +482,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   ap_add_subject_marks: "Add a subject", ap_marks_custom: "These marks are set on the school server; every connected teacher takes them with the next school changes.", ap_marks_code: "No marks are set on the school server yet: the numbers written in the program are used. Save to set the school's own.",
   ap_marks_warn: "Change them before the term starts. A mark already typed above a part's new maximum stays as typed; a part taken away stops counting for the teachers who marked it.", ap_marks_reset: "Back to the program's marks", ap_marks_reset_confirm: "Remove the school's marks from the server? Teachers go back to the numbers written in the program.",
   gp_locked: "The parts of the weekly sheet are set by your school's administration:",
+  log_shown: "Showing the latest {n} of {total} lessons", log_older: "Show older lessons",
 };

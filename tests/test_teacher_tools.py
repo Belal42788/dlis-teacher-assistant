@@ -223,6 +223,25 @@ class TestLessonLog(unittest.TestCase):
         self.assertEqual(svc.log_last()["last"]["g4-a"]["slide"], 12)
         d.cleanup()
 
+    def test_the_lesson_log_shows_every_lesson_page_by_page(self):
+        import datetime
+        import tempfile
+
+        from app.core.store import DataStore
+        from app.server.service import Service
+        d = tempfile.TemporaryDirectory()
+        svc = Service(); svc.store = DataStore(d.name)
+        svc.put_settings({"teacher_name": "T", "subject": "ICT"}); svc.build_structure({"g4": ["A"]})
+        start = datetime.date(2026, 1, 1)
+        for i in range(250):
+            svc.log_save({"room_id": "g4-a", "date": (start + datetime.timedelta(days=i)).isoformat(), "period": "1", "topic": f"L{i}"})
+        out = svc.log_list("g4-a")
+        self.assertEqual((len(out["entries"]), out["total"], out["entries"][0]["topic"]), (200, 250, "L249"))          # newest first, and it says there are more
+        self.assertEqual(len(svc.log_list("g4-a", limit=400)["entries"]), 250)
+        self.assertEqual(len(svc.log_list("g4-a", limit="nonsense")["entries"]), 200)
+        self.assertEqual(len(svc.log_list("g4-a", limit=0)["entries"]), 200)
+        d.cleanup()
+
 
 class TestReminders(unittest.TestCase):
     def test_prefs(self):

@@ -401,7 +401,7 @@ class Handler(BaseHTTPRequestHandler):
             ("PUT", r"/api/calendar", lambda m, b: svc.put_calendar(b)),
             ("POST", r"/api/today/change", lambda m, b: svc.change_today(b)),
             ("GET", r"/api/log/last", lambda m, b: svc.log_last()),
-            ("GET", r"/api/log", lambda m, b: svc.log_list(q.get("room", ""), q.get("date", ""))),
+            ("GET", r"/api/log", lambda m, b: svc.log_list(q.get("room", ""), q.get("date", ""), q.get("limit", 200))),
             ("POST", r"/api/log", lambda m, b: svc.log_save(b)),
             ("POST", r"/api/log/([a-z0-9_-]+)/delete", lambda m, b: svc.log_delete(m.group(1))),
             ("GET", r"/api/overview", lambda m, b: svc.overview()),

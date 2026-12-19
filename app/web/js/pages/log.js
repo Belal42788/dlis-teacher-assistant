@@ -16,13 +16,14 @@ export async function renderLog(root) {
   // open on the class asked for, else the class logged most recently
   const lastAll = Object.values((await api.get("/api/log/last")).last).sort((a, b) => `${b.date}${b.created}`.localeCompare(`${a.date}${a.created}`));
   let room = (structure.rooms.find((r) => r.id === q.get("room")) || structure.rooms.find((r) => r.id === lastAll[0]?.room_id) || structure.rooms[0]).id;
-  const sel = h("select", { "aria-label": t("d_class"), onChange: (e) => { room = e.target.value; draw(); } },
+  const sel = h("select", { "aria-label": t("d_class"), onChange: (e) => { room = e.target.value; limit = 200; draw(); } },
     structure.rooms.map((r) => h("option", { value: r.id }, roomLabel(r, structure))));
   sel.value = room;
   const body = h("div", {});
 
+  let limit = 200;                                           // «show older» asks for 200 more
   async function draw() {
-    const { entries } = await guarded(() => api.get(`/api/log?room=${room}`)) || { entries: [] };
+    const { entries, total } = await guarded(() => api.get(`/api/log?room=${room}&limit=${limit}`)) || { entries: [], total: 0 };
     body.replaceChildren(
       entries.length ? lastLine(entries[0]) : null,
       !entries.length ? null : h("div", { class: "row", style: { margin: ".6rem 0" } },
@@ -37,7 +38,9 @@ export async function renderLog(root) {
           h("td", { class: "c-act" },
             h("button", { class: "btn small ghost", onClick: () => logDialog({ room_id: room, date: e.date, period: e.period, entry: e, onSaved: draw }) }, t("edit")),
             h("button", { class: "btn icon ghost", "aria-label": t("remove"), onClick: async () => { if (await confirmBox(t("log_delete_confirm"), { okLabel: t("remove") })) { await guarded(() => api.post(`/api/log/${e.id}/delete`, {})); draw(); } } }, icon("trash")))))))) :
-        emptyState({ icon: "list", title: t("log_none"), text: t("es_log_text"), action: { label: t("log_add"), icon: "plus", onClick: () => logDialog({ room_id: room, date: new Date().toISOString().slice(0, 10), period: "", last: null, onSaved: draw }) } }));
+        emptyState({ icon: "list", title: t("log_none"), text: t("es_log_text"), action: { label: t("log_add"), icon: "plus", onClick: () => logDialog({ room_id: room, date: new Date().toISOString().slice(0, 10), period: "", last: null, onSaved: draw }) } }),
+      total > entries.length ? h("div", { class: "row", style: { margin: ".6rem 0", alignItems: "center", gap: ".6rem" } }, h("span", { class: "muted small" }, t("log_shown", { n: entries.length, total })),
+        h("button", { class: "btn small", onClick: () => { limit += 200; draw(); } }, t("log_older"))) : null);
   }
   root.replaceChildren(h("div", { class: "page" }, hubTabs("classes", "log"),
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_log")), h("p", {}, t("log_lead")))),
