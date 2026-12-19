@@ -43,7 +43,7 @@ Feature files (each is a mixin of `Service`):
 | Mixin | File | Lines |
 |---|---|---|
 | `AdminPanelMixin` | `app/server/admin_panel_service.py` | 261 |
-| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 141 |
+| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 210 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
@@ -53,8 +53,8 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 350 |
-| `GradesMixin` | `app/server/grades_service.py` | 350 |
+| `InsightsMixin` | `app/server/grades_service.py` | 353 |
+| `GradesMixin` | `app/server/grades_service.py` | 353 |
 | `ResultsMixin` | `app/server/results_service.py` | 210 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 128 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
@@ -92,7 +92,7 @@ Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), 
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
-`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
+`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `school_numbers.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
 <!-- /AUTO:datafiles -->
 
 ## Keeping the code healthy
@@ -307,6 +307,8 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/admin/people` | `admin_people` |
 | POST | `/api/admin/people/disable` | `admin_person_disable` |
 | POST | `/api/admin/people/reset-password` | `admin_person_reset_password` |
+| GET | `/api/admin/grade-setup` | `admin_grade_setup` |
+| POST | `/api/admin/grade-setup` | `admin_grade_setup_save` |
 | GET | `/api/admin/unseen` | `admin_unseen` |
 | POST | `/api/admin/seen` | `admin_seen` |
 | POST | `/api/admin/people` | `admin_person_save` |

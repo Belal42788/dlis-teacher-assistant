@@ -117,6 +117,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
             out.update(has_data=self.store.has_data(), setup_done=settings.setup_done,
                        settings=settings.model_dump(mode="json"), conflicts=self.store.detect_conflicts())
             self._start_auto_backup()
+            self.school_numbers_apply()                  # a teacher with a school (or its administration) works with the school's marks; one working alone with the ones written in school_config
             from ..core.translit import to_arabic, to_english
             # the greeting uses the language of the app: Arabic letters in Arabic, Latin letters in English
             out["teacher_name_ar"] = to_arabic(settings.teacher_name or "")

@@ -14,6 +14,7 @@ call("POST", "/api/whats-new/seen", {})
 call("PUT", "/api/prefs", {"language": "en"})
 STATE = {"role": "admin", "it": False}
 POSTED = []
+MARKS = {"parts": [{"key": "quiz", "en": "Quiz", "ar": "اختبار", "max": 10}, {"key": "homework", "en": "Homework", "ar": "واجب", "max": 5}], "term_max": 40, "final_max": 60, "subject_max": {}}
 PEOPLE = [{"id": "a1", "name": "Mona Admin", "email": "mona@dlis.school", "role": "admin", "roles": ["admin"]},
           {"id": "t1", "name": "Sara Emad", "email": "sara@dlis.school", "role": "teacher", "roles": ["teacher", "parent"]}]
 
@@ -29,6 +30,10 @@ def handler(route):
         return reply(route, {"role": STATE["role"], "it": STATE["it"], "signed_in": True, "state": "ok", "email": "a@x", "url": "https://x", "mode": "online"})
     if u.startswith("/api/admin/people") and r.method == "GET":
         return reply(route, {"people": PEOPLE, "searched": "?q=" in u})
+    if u.startswith("/api/admin/grade-settings") and r.method == "GET":
+        return reply(route, {"rows": [], "grades": [{"id": "g4", "name": "Grade 4", "name_en": "Grade 4"}], "bands": ["UPPER_PRIMARY"]})
+    if u.startswith("/api/admin/grade-setup") and r.method == "GET":
+        return reply(route, {"setup": MARKS, "custom": False, "code": MARKS, "max_parts": 10})
     if u.startswith("/api/admin/unseen"):
         return reply(route, {"n": 2})
     if r.method == "POST" and u.startswith("/api/admin/people/reset-password"):
@@ -94,6 +99,18 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     if not any(u == "/api/admin/classes" and d.get("id") == "g4-a" and d.get("name_en") == "Grade 4 A" and d.get("archived") is False for u, d in POSTED):
         bad.append(f"saving a class reached the server wrongly: {POSTED}")
+    # the school's marks: the parts, the term and final maximum; one change is saved in the shape the server expects
+    pg.get_by_role("tab", name="Grade settings", exact=True).click()
+    pg.get_by_text("Marks of the weekly sheet").wait_for(timeout=5000)
+    if pg.locator(".marks-box table tbody tr").count() != 2:
+        bad.append("the marks editor should list the school's parts")
+    POSTED.clear()
+    pg.locator(".marks-box table tbody tr").nth(1).locator("input[type=number]").fill("8")
+    pg.get_by_role("button", name="Save", exact=True).last.click()
+    pg.wait_for_timeout(600)
+    got = [d for u, d in POSTED if u == "/api/admin/grade-setup"]
+    if not got or [str(p["max"]) for p in got[0]["parts"]] != ["10", "8"] or got[0]["final_max"] != "60":
+        bad.append(f"saving the marks reached the server wrongly: {POSTED}")
     # IT is the administration but cannot hand out the administrator role
     STATE["it"] = True
     pg.reload(); pg.wait_for_selector("#main:not(.busy) .page", timeout=20000)

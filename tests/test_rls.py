@@ -1109,6 +1109,21 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, "insert into school_settings (key, value) values ('school_name', '\"Mine\"') on conflict (key) do update set value = excluded.value;")
         self.run_sql("delete from school_settings where key in ('school_name', 'grade_scale');")
 
+    def test_38_the_schools_marks_are_the_administrations_and_teachers_get_a_notice(self):
+        IT38 = "00000000-0000-0000-0000-0000000003c1"
+        self.run_sql(f"insert into auth.users (id, email) values ('{IT38}','it38'); update profiles set role = 'it' where id = '{IT38}';")
+        setup = "'{\"parts\": [{\"key\": \"quiz\", \"en\": \"Quiz\", \"ar\": \"q\", \"max\": 10}], \"term_max\": 40, \"final_max\": 60, \"subject_max\": {}}'"
+        n0 = self.count(T1, "school_changes", "kind = 'grades'")
+        self.no(T1, f"insert into school_settings (key, value) values ('grade_setup', {setup});")
+        self.no(P1, f"insert into school_settings (key, value) values ('grade_setup', {setup});")
+        self.ok(IT38, f"insert into school_settings (key, value) values ('grade_setup', {setup});")                   # IT is the administration for the school's numbers
+        self.assertEqual(self.count(T1, "school_changes", "kind = 'grades'"), n0 + 1)                                  # connected teachers are told
+        self.assertEqual(self.count(T1, "school_settings", "key = 'grade_setup'"), 1)                                  # and may read them
+        self.untouched(T1, "update school_settings set value = '{}' where key = 'grade_setup';")
+        self.untouched(T1, "delete from school_settings where key = 'grade_setup';")
+        self.ok(ADMIN, "delete from school_settings where key = 'grade_setup';")                                        # going back to the program's is a notice too
+        self.assertEqual(self.count(T1, "school_changes", "kind = 'grades'"), n0 + 2)
+
 
 if __name__ == "__main__":
     unittest.main()

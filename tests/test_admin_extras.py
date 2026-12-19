@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 import helpers  # noqa: F401  (sets the import path and blocks the real internet)
+import app.core.school_config as SC
 from app.core.errors import AppError
 from app.core.store import DataStore
 from app.server.service import Service
@@ -22,6 +23,8 @@ class Server:
         if table == "profiles":
             return [r for r in self.tables.get("profiles", []) if f"id=eq.{r['id']}" in query] if "id=eq." in query else self.tables.get("profiles", [])
         rows = list(self.tables.get(table, []))
+        if "key=eq." in query:
+            rows = [r for r in rows if r.get("key") == query.split("key=eq.")[1].split("&")[0]]
         if "user_id=eq." in query:
             rows = [r for r in rows if r.get("user_id") == query.split("user_id=eq.")[1].split("&")[0]]
         return rows
@@ -44,6 +47,9 @@ class Server:
 
     def delete(self, table, query):
         self.calls.append(("delete", table, query))
+        if "key=eq." in query:
+            self.tables[table] = [r for r in self.tables.get(table, []) if r.get("key") != query.split("key=eq.")[1].split("&")[0]]
+            return
         gid = query.split("grade_id=eq.")[1].split("&")[0]
         sub = query.split("subject=eq.")[1] if "subject=eq." in query else ""
         self.tables[table] = [r for r in self.tables.get(table, []) if not (r["grade_id"] == gid and r["subject"] == sub)]
@@ -270,6 +276,77 @@ class TestSchoolBasics(unittest.TestCase):
 
     def test_the_notice_knows_the_school_kind(self):
         self.assertIn("school", Service._CHANGE_KINDS)
+
+
+SETUP = {"parts": [{"en": "Quiz", "ar": "اختبار قصير", "max": 10}, {"en": "Homework", "ar": "واجب", "max": 5}], "term_max": 40, "final_max": 60, "subject_max": {"Art": {"term_max": 30, "final_max": 30}}}
+
+
+class TestSchoolMarks(unittest.TestCase):
+    def tearDown(self):
+        SC.apply_setup(None)
+
+    def test_the_administration_saves_the_marks_and_they_are_checked(self):
+        srv = Server(); svc = _svc(ADMIN, srv)
+        first = svc.admin_grade_setup()
+        self.assertFalse(first["custom"])
+        self.assertEqual(first["setup"], first["code"])
+        out = svc.admin_grade_setup_save(SETUP)
+        self.assertTrue(out["custom"])
+        self.assertEqual([p["key"] for p in SC.PARTS], ["quiz", "homework"])
+        self.assertEqual((SC.TERM_MAX, SC.FINAL_MAX, SC.SUBJECT_MAX["Art"]["final_max"]), (40, 60, 30))
+        self.assertEqual(srv.tables["school_settings"][0]["key"], "grade_setup")
+        for bad in ({**SETUP, "parts": []}, {**SETUP, "parts": [{"en": "", "max": 5}]}, {**SETUP, "parts": [{"en": "A", "max": 0}]}, {**SETUP, "parts": [{"en": "A", "max": 101}]},
+                    {**SETUP, "parts": [{"en": "A", "max": 5}, {"en": "a", "max": 5}]}, {**SETUP, "final_max": ""}, {**SETUP, "parts": [{"en": f"P{i}", "max": 5} for i in range(11)]}):
+            with self.assertRaises(AppError) as e:
+                svc.admin_grade_setup_save(bad)
+            self.assertEqual(e.exception.status, 400)
+        self.assertEqual(len(SC.PARTS), 2)                                                    # a refused save changes nothing
+        svc.admin_grade_setup_save({"term_max": "", "final_max": 50, "parts": [{"en": "Test", "max": 20}]})
+        self.assertIsNone(SC.TERM_MAX)                                                        # blank = no conversion
+
+    def test_going_back_to_the_programs_marks(self):
+        srv = Server(); svc = _svc(ADMIN, srv)
+        code = SC.code_setup()
+        svc.admin_grade_setup_save(SETUP)
+        out = svc.admin_grade_setup_save({"reset": True})
+        self.assertFalse(out["custom"])
+        self.assertEqual(SC.current_setup(), code)
+        self.assertEqual(srv.tables["school_settings"], [])
+
+    def test_a_connected_teacher_takes_them_and_cannot_change_the_parts(self):
+        srv = Server(); svc = _svc(CONNECTED, srv)
+        srv.tables["school_settings"] = [{"key": "grade_setup", "value": SETUP}]
+        self.assertTrue(svc.grade_settings_from_school()["numbers"])
+        self.assertEqual([p["key"] for p in SC.PARTS], ["quiz", "homework"])
+        self.assertFalse(svc.grade_settings_from_school()["numbers"])                          # nothing new
+        with self.assertRaises(AppError) as e:
+            svc.grade_parts_put({"parts": [{"key": "x", "en": "X", "ar": "x", "max": 5}]})
+        self.assertEqual(e.exception.code, "school_managed")
+        srv.tables["school_settings"] = []                                                     # the administration went back to the program's
+        self.assertTrue(svc.grade_settings_from_school()["numbers"])
+        self.assertEqual(SC.current_setup(), SC.code_setup())
+
+    def test_a_restart_keeps_the_copy_and_a_teacher_alone_never_uses_it(self):
+        srv = Server(); svc = _svc(CONNECTED, srv)
+        srv.tables["school_settings"] = [{"key": "grade_setup", "value": SETUP}]
+        svc.grade_settings_from_school()
+        SC.apply_setup(None)
+        svc.school_numbers_apply()                                                             # as on starting the program
+        self.assertEqual(len(SC.PARTS), 2)
+        alone = _svc(None, Server())
+        alone.store.write_json(alone._numbers_path(), SETUP)
+        alone.school_numbers_apply()
+        self.assertEqual(SC.current_setup(), SC.code_setup())
+        damaged = _svc(CONNECTED, srv)
+        damaged.store.write_json(damaged._numbers_path(), {"parts": "bad"})
+        damaged.school_numbers_apply()                                                         # a damaged copy: the program's own
+        self.assertEqual(SC.current_setup(), SC.code_setup())
+
+    def test_a_teacher_cannot_write_them_and_the_notice_knows_the_kind(self):
+        srv = Server(); svc = _svc(CONNECTED, srv)
+        with self.assertRaises(AppError):
+            svc.admin_grade_setup_save(SETUP)
+        self.assertIn("grades", Service._CHANGE_KINDS)
 
 
 if __name__ == "__main__":

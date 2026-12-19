@@ -10,6 +10,10 @@ export const partLabel = (p) => `${partName(p)} (${p.max})`;
 export async function openPartsEditor(onSaved) {
   const cur = await guarded(() => api.get("/api/grades/parts"));
   if (!cur) return;
+  if (cur.locked) {      // a teacher with a school: the parts are the administration's, shown only
+    modal({ title: t("gp_title"), body: h("div", {}, h("p", { class: "muted small" }, t("gp_locked")), h("ul", {}, cur.parts.map((p) => h("li", {}, partLabel(p))))), actions: [{ label: t("close"), kind: "primary" }] });
+    return;
+  }
   let rows = cur.parts.map((p) => ({ ...p }));
   const list = h("div", {});
   const draw = () => list.replaceChildren(...rows.map((p, i) => h("div", { class: "row", style: { alignItems: "end", marginBottom: ".5rem" } },

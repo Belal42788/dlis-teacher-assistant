@@ -5,6 +5,7 @@ from __future__ import annotations
 import urllib.parse
 
 from ..core.errors import AppError
+from ..core import school_config as SC
 from ..core.models import AgeBand, Settings
 from ..core.presets import GRADE_PRESETS
 
@@ -56,6 +57,73 @@ class GradeSettingsMixin:
             raise self._ap_old_server(e) from e
         return {"saved": True}
 
+    # ------------------------------------------------------------------ the school's marks (parts of the weekly sheet, term and final maximum, subjects with their own)
+    def _numbers_path(self):
+        return self._need_store().root / "school_numbers.json"
+
+    def school_numbers_apply(self) -> None:
+        """Puts in force the marks this computer should use: the school's (the last copy taken from the school server, kept in the data folder) for the administration and for a
+        teacher connected to a school; the ones written in school_config for everybody else. Never raises: a damaged copy means the program's own numbers."""
+        try:
+            cfg = self._cloud_cfg()
+            if self.store and (cfg.get("role") == "admin" or self.school_managed()):
+                raw = self.store.read_json(self._numbers_path(), None)
+                if raw:
+                    SC.apply_setup(SC.clean_setup(raw))
+                    return
+        except Exception:                                      # a damaged copy or a cloud setting that cannot be read: the program's own numbers
+            pass
+        SC.apply_setup(None)
+
+    def _school_numbers_pull(self) -> bool:
+        """A connected teacher takes the administration's marks (or goes back to the program's own when the administration has none). Returns whether they changed."""
+        before = SC.current_setup()
+        try:
+            rows = self._cloud_client().select("school_settings", "select=value&key=eq.grade_setup")
+        except AppError as e:
+            if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
+                raise
+            return False
+        path = self._numbers_path()
+        try:
+            if rows:
+                self._need_store().write_json(path, SC.clean_setup(rows[0].get("value")))
+            elif path.exists():
+                path.unlink()
+        except (ValueError, OSError):                          # a setup that does not pass the checks is not used; the last good copy stays
+            return False
+        self.school_numbers_apply()
+        return SC.current_setup() != before
+
+    def admin_grade_setup(self) -> dict:
+        """What the administration sees on its screen: the marks the school server holds (or, when it holds none yet, the ones written in school_config)."""
+        c = self._ap()
+        rows = c.select("school_settings", "select=value&key=eq.grade_setup")
+        try:
+            setup = SC.clean_setup(rows[0].get("value")) if rows else None
+        except ValueError:
+            setup = None
+        return {"setup": setup or SC.code_setup(), "custom": bool(setup), "code": SC.code_setup(), "max_parts": SC.CERT_MAX_PARTS}
+
+    def admin_grade_setup_save(self, b: dict) -> dict:
+        """Saves the school's marks on the server (every connected teacher takes them with the next school changes), or, with reset, goes back to the program's own."""
+        c = self._ap()
+        b = b or {}
+        if b.get("reset"):
+            c.delete("school_settings", "key=eq.grade_setup")
+            path = self._numbers_path()
+            if path.exists():
+                path.unlink()
+        else:
+            try:
+                clean = SC.clean_setup(b)
+            except ValueError as e:
+                raise AppError("bad_value", str(e), status=400) from e
+            c.upsert("school_settings", [{"key": "grade_setup", "value": clean}], "key")
+            self._need_store().write_json(self._numbers_path(), clean)
+        self.school_numbers_apply()
+        return self.admin_grade_setup()
+
     # ------------------------------------------------------------------ the school's name and working days (two rows of school_settings)
     def school_basics_push(self, data: dict) -> bool:
         """The administration saved its own settings while connected: the school's name and working days go to the server, so every connected teacher has the same. False when it could not be sent."""
@@ -106,12 +174,13 @@ class GradeSettingsMixin:
         if cfg.get("role") != "teacher" or not self.school_managed():
             return {"grades": 0}
         school = self._school_basics_pull()
+        numbers = self._school_numbers_pull()
         try:
             rows = self._cloud_client().select("grade_settings", "select=grade_id,subject,period_minutes,textbook,lms_stage_name,age_band&limit=1000")
         except AppError as e:
             if e.code in ("cloud_offline", "cloud_session_expired", "cloud_signed_out"):
                 raise
-            return {"grades": 0, "school": school}
+            return {"grades": 0, "school": school, "numbers": numbers}
         store = self._need_store()
         mine = " ".join(str(store.load_settings().subject or "").split()).casefold()
         by_grade: dict[str, dict[str, dict]] = {}
@@ -138,4 +207,4 @@ class GradeSettingsMixin:
             changed += before != (st.period_minutes, st.textbook, st.lms_stage_name, st.age_band)
         if changed:
             store.save_structure(s)
-        return {"grades": changed, "school": school}
+        return {"grades": changed, "school": school, "numbers": numbers}

@@ -1168,6 +1168,8 @@ create or replace function note_school_basics() returns trigger language plpgsql
 $$ begin
   if (case when tg_op = 'DELETE' then old.key else new.key end) in ('school_name', 'working_days') then
     insert into school_changes (kind) select 'school' where not exists (select 1 from school_changes where kind = 'school' and txid = txid_current());
+  elsif (case when tg_op = 'DELETE' then old.key else new.key end) = 'grade_setup' then          -- the school's marks (parts, term and final maximum) travel with the grade settings
+    insert into school_changes (kind) select 'grades' where not exists (select 1 from school_changes where kind = 'grades' and txid = txid_current());
   end if;
   return null;
 end $$;

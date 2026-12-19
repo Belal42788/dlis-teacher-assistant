@@ -95,6 +95,8 @@ class GradesMixin:
 
     def _parts(self) -> list[dict]:
         """The parts of the weekly sheet: the school's five plus the teacher's own, with their marks."""
+        if self.school_managed():                  # a teacher with a school uses the school's parts (a part he added himself earlier stops counting)
+            return GP.default_parts()
         raw = self._need_store().read_json(self._parts_path(), None, check=lambda x: isinstance(x, list) or (_ for _ in ()).throw(ValueError("bad")))
         try:
             return GP.clean_parts(raw) if raw else GP.default_parts()
@@ -104,6 +106,7 @@ class GradesMixin:
     def grade_parts_put(self, b: dict) -> dict:
         """Saves the parts typed in the settings box. A mark already written must still fit: a part cannot be made smaller than the biggest mark in it.
         A part that is taken away while weeks already have marks in it is only taken away after the teacher confirms ("confirm_drop"): those marks stop counting."""
+        self.need_free_hand()
         old = self._parts()
         new = GP.clean_parts(b.get("parts"), old)
         biggest: dict[str, float] = {}

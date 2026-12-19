@@ -121,8 +121,42 @@ export async function renderAdmin(root) {
       };
       gsets.replaceChildren(h("p", { class: "muted small" }, t("ap_grades_note")),
         h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_grade"), t("ap_subject"), t("period_minutes"), t("textbook"), t("lms_stage"), t("age_band"), ""].map((x) => h("th", {}, x)))),
-          h("tbody", {}, d.rows.map((r) => line(r, false)), line({ grade_id: d.grades[0]?.id || "" }, true))));
+          h("tbody", {}, d.rows.map((r) => line(r, false)), line({ grade_id: d.grades[0]?.id || "" }, true))),
+        h("h3", { style: "margin-top:1.6rem" }, t("ap_marks")), marks);
+      loadMarks();
     } catch (e) { fail(gsets, e); }
+  }
+
+  // ---------------------------------------------------------- the school's marks: the parts of the weekly sheet, the term and final maximum, the subjects with their own
+  const marks = h("div", { class: "marks-box" });
+  async function loadMarks() {
+    try {
+      const d = await api.get("/api/admin/grade-setup");
+      const st = d.setup;
+      const rows = st.parts.map((p) => ({ ...p }));
+      const subj = Object.entries(st.subject_max || {}).map(([name, v]) => ({ name, term_max: v.term_max ?? "", final_max: v.final_max ?? "" }));
+      const num = (v, attrs = {}) => h("input", { type: "number", min: 0, step: 0.5, value: v ?? "", style: "max-width:6rem", ...attrs });
+      const term = num(st.term_max, { "aria-label": t("ap_term_max") }), fin = num(st.final_max, { "aria-label": t("ap_final_max") });
+      const partsBox = h("div", {}), subjBox = h("div", {});
+      const drawParts = () => partsBox.replaceChildren(h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_part_en"), t("ap_part_ar"), t("gp_max"), ""].map((x) => h("th", {}, x)))),
+        h("tbody", {}, rows.map((p, i) => h("tr", {}, h("td", {}, field(p.en, { maxlength: 30, dir: "ltr", onInput: (e) => { p.en = e.target.value; } })), h("td", {}, field(p.ar, { maxlength: 30, onInput: (e) => { p.ar = e.target.value; } })),
+          h("td", {}, num(p.max, { onInput: (e) => { p.max = e.target.value; } })), h("td", {}, h("button", { class: "btn danger", disabled: rows.length < 2, onClick: () => { rows.splice(i, 1); drawParts(); } }, t("ap_remove"))))))),
+        h("button", { class: "btn", style: "margin-top:.5rem", disabled: rows.length >= d.max_parts, onClick: () => { rows.push({ key: "", en: "", ar: "", max: 10 }); drawParts(); } }, icon("plus"), t("ap_add")));
+      const drawSubj = () => subjBox.replaceChildren(...subj.map((x, i) => h("div", { class: "row", style: "margin-bottom:.4rem" },
+        field(x.name, { placeholder: t("ap_subject"), onInput: (e) => { x.name = e.target.value; } }), num(x.term_max, { placeholder: t("ap_term_max"), onInput: (e) => { x.term_max = e.target.value; } }),
+        num(x.final_max, { placeholder: t("ap_final_max"), onInput: (e) => { x.final_max = e.target.value; } }), h("button", { class: "btn danger", onClick: () => { subj.splice(i, 1); drawSubj(); } }, t("ap_remove")))),
+        h("button", { class: "btn", onClick: () => { subj.push({ name: "", term_max: "", final_max: "" }); drawSubj(); } }, icon("plus"), t("ap_add_subject_marks")));
+      drawParts(); drawSubj();
+      const save = () => guarded(async () => {
+        await api.post("/api/admin/grade-setup", { parts: rows, term_max: term.value, final_max: fin.value, subject_max: Object.fromEntries(subj.filter((x) => x.name.trim()).map((x) => [x.name.trim(), { term_max: x.term_max, final_max: x.final_max }])) });
+        toast(t("ap_saved")); loadMarks();
+      });
+      const reset = async () => { if (await confirmBox(t("ap_marks_reset_confirm"), { okLabel: t("ap_marks_reset"), danger: true })) guarded(async () => { await api.post("/api/admin/grade-setup", { reset: true }); toast(t("ap_saved")); loadMarks(); }); };
+      marks.replaceChildren(h("p", { class: "muted small" }, d.custom ? t("ap_marks_custom") : t("ap_marks_code")), h("p", { class: "banner warn small" }, icon("warn"), h("span", {}, t("ap_marks_warn"))), partsBox,
+        h("div", { class: "row", style: "margin:.8rem 0" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ap_term_max")), term), h("label", { class: "field" }, h("span", { class: "label" }, t("ap_final_max")), fin)),
+        h("p", { class: "muted small" }, t("ap_term_hint")), h("h4", {}, t("ap_subject_marks")), h("p", { class: "muted small" }, t("ap_subject_marks_hint")), subjBox,
+        h("div", { class: "row", style: "margin-top:1rem" }, h("button", { class: "btn primary", onClick: save }, t("save")), d.custom ? h("button", { class: "btn ghost", onClick: reset }, t("ap_marks_reset")) : null));
+    } catch (e) { fail(marks, e); }
   }
 
   // ---------------------------------------------------------- the log
