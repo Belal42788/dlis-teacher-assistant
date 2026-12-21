@@ -5,7 +5,7 @@ import { t, getLang } from "../i18n.js";
 import { asciiDigits, markBox } from "../numerals.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
-import { partLabel, openPartsEditor } from "../components/grade_parts_editor.js";
+import { partLabel, partName, openPartsEditor } from "../components/grade_parts_editor.js";
 
 const memo = { room: "", tri: null, week: null, fullParts: {} };
 // which parts the "full mark" button fills: what the teacher ticked, and until then every part except the quiz
@@ -78,7 +78,8 @@ export async function renderGrades(root) {
     let sum = 0, n = 0;
     inputs.forEach((r) => {
       const tot = Object.values(r.parts).reduce((a, el) => a + (num(el.value) || 0), 0);
-      r.total.textContent = r.abs.checked ? "—" : String(Math.round(tot * 100) / 100);
+      const typed = Object.values(r.parts).some((el) => el.value !== "");
+      r.total.textContent = r.abs.checked || !typed ? "—" : String(Math.round(tot * 100) / 100);       // nothing marked yet is a dash, not a zero score (the Results page does the same)
       r.row.classList.toggle("abs", r.abs.checked);
       Object.values(r.parts).forEach((el) => { el.disabled = r.abs.checked; }); if (r.lms) r.lms.disabled = r.abs.checked;
       if (!r.abs.checked && Object.values(r.parts).some((el) => el.value !== "")) { sum += tot; n++; }
@@ -104,7 +105,9 @@ export async function renderGrades(root) {
         h("details", { class: "fold", open: true }, h("summary", {}, t("gr_tools")),
           h("div", { class: "row small", style: { flexWrap: "wrap", margin: ".4rem 0" } }, h("span", {}, t("gr_full_parts")), data.parts.map((p) => h("label", { class: "row" }, partBoxes[p.key], plabel(p)))),
           h("div", { class: "row", style: { flexWrap: "wrap" } },
-            h("button", { class: "btn primary", onClick: () => { inputs.forEach((r) => { if (r.abs.checked) return; data.parts.forEach((p) => { if (wantFull(p)) r.parts[p.key].value = p.max; }); }); later(); recompute(); toast(t("gr_filled")); } }, icon("check"), t("gr_full")),
+            h("button", { class: "btn primary", onClick: () => { inputs.forEach((r) => { if (r.abs.checked) return; data.parts.forEach((p) => { if (wantFull(p)) r.parts[p.key].value = p.max; }); }); later(); recompute();
+              const left = data.parts.filter((p) => !wantFull(p)).map(partName);
+              toast(left.length ? t("gr_filled_left", { parts: left.join("، ") }) : t("gr_filled")); } }, icon("check"), t("gr_full")),
             h("button", { class: "btn", onClick: async () => { if (!(await confirmBox(t("gr_clear_confirm"), { okLabel: t("gr_clear") }))) return; inputs.forEach((r) => { Object.values(r.parts).forEach((el) => { el.value = ""; }); if (r.lms) r.lms.value = ""; }); later(); recompute(); } }, icon("trash"), t("gr_clear")),
             h("label", { class: "btn" }, icon("download"), t("gr_import"), h("input", { type: "file", accept: ".xlsx,.csv,.txt", hidden: true, onChange: async (e) => {
               const f = e.target.files[0]; if (!f) return; e.target.value = "";

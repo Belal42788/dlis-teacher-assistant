@@ -102,6 +102,7 @@ export async function renderClasses(root) {
     const status = h("span", { class: "saved" });
     const list = h("ul", { class: "students" });
     const countEl = h("span", { class: "count" }, names.length);
+    const none = h("div", { class: "banner info" }, icon("info"), h("div", {}, managed ? t("sc_no_list") : t("no_students_yet")));        // shown only while the class has no students
     const save = debounce(async () => {
       status.textContent = t("saving");
       const r = await guarded(() => api.put(`/api/rooms/${room.id}/students`, { names, english }));
@@ -111,6 +112,7 @@ export async function renderClasses(root) {
 
     // two spellings per student: Arabic and English. The one in the app's language comes first.
     function drawList() {
+      none.hidden = names.length > 0;
       const ar = getLang() === "ar";
       const arBox = (i) => h("input", { type: "text", dir: "rtl", value: names[i], placeholder: t("student_ar"), "aria-label": t("student_n", { n: i + 1 }),
         onInput: (e) => { names[i] = e.target.value; touch(); } });
@@ -135,7 +137,7 @@ export async function renderClasses(root) {
       h("div", { class: "row between", style: { marginBottom: ".9rem" } },
         h("div", {}, h("h2", {}, roomLabel(room, structure)), h("div", { class: "muted" }, gradeName(grade), " · ", countEl, " ", t("students"))),
         h("div", { class: "row" }, status, names.length ? h("button", { class: "btn", onClick: () => exportNames(room.id) }, icon("file"), t("export_class")) : null, managed ? null : h("button", { class: "btn", onClick: () => importDialog(room, names, (merged, given) => { const keep = new Map(names.map((n, i) => [n, english[i]])); names = merged; english = merged.map((n) => given.get(n) || keep.get(n) || ""); auto = merged.map(() => ""); drawList(); touch(); }) }, icon("upload"), t("paste_or_import")))),
-      names.length ? null : h("div", { class: "banner info" }, icon("info"), h("div", {}, managed ? t("sc_no_list") : t("no_students_yet"))),
+      none,
       managed ? h("fieldset", { disabled: true, style: "border:0;padding:0;margin:0;min-width:0" }, list) : list,
       managed ? null : h("div", { class: "row", "data-form": "", style: { marginTop: ".8rem" } }, add, h("button", { class: "btn", "data-check": "", onClick: addOne }, icon("plus"), t("add"))));
   }

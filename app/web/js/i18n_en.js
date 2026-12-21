@@ -484,4 +484,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gp_locked: "The parts of the weekly sheet are set by your school's administration:",
   log_shown: "Showing the latest {n} of {total} lessons", log_older: "Show older lessons",
   ra_scale_kept: "This class was published with other labels ({labels}), and its families still see those. To use the new labels, take the results back and publish them again.",
+  gr_filled_left: "Filled with the full mark. Not filled (not ticked above): {parts}.",
 };
