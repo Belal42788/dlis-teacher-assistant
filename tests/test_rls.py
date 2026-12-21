@@ -895,6 +895,31 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(P3, "results", "student_code = 'rs1'"), 1)             # and when it comes back the family sees its published result again
         self.assertEqual(self.run_sql("select released_class from results where student_code = 'rs1';"), "c1")
 
+    def test_39_a_published_result_keeps_the_labels_it_was_published_under(self):
+        old, new = '[{"min": 85, "ar": "ممتاز", "en": "Excellent"}, {"min": 0, "ar": "ضعيف", "en": "Weak"}]', '[{"min": 90, "ar": "ممتاز", "en": "Excellent"}, {"min": 0, "ar": "ضعيف", "en": "Weak"}]'
+        self.run_sql(f"""delete from results; delete from results_release; delete from grades;
+            insert into students (code, class_id, grade_id, display_name) values ('sk1','c1','g4','Scale Child') on conflict (code) do nothing;
+            insert into parent_students (parent_id, student_code) values ('{P3}','sk1') on conflict do nothing;
+            insert into school_settings (key, value) values ('grade_scale', '{old}') on conflict (key) do update set value = excluded.value;
+            insert into results (student_code, trimester, subject, avg_score, final_score, teacher_id) values ('sk1',1,'ICT',70,12,'{T1}');""")
+        scale = lambda who: self.ok(who, "select released_scale -> 0 ->> 'min' from results where student_code = 'sk1';").strip()
+        self.assertEqual(self.run_sql("select released_scale is null from results where student_code = 'sk1';"), "t")           # not published: no labels yet
+        self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1', 1);")
+        self.assertEqual(scale(P3), "85")                                                                                       # the family reads the labels of the day it was published
+        self.ok(ADMIN, f"update school_settings set value = '{new}' where key = 'grade_scale';")                              # the school changes its scale later
+        self.assertEqual(scale(P3), "85")                                                                                       # ...the published result does not move
+        self.assertEqual(self.run_sql("select scale -> 0 ->> 'min' from results_release where class_id = 'c1';"), "85")
+        self.untouched(T1, "update results set released_scale = null where student_code = 'sk1';")                              # nobody but the administration's publishing sets them (a teacher cannot edit a published row)
+        self.ok(ADMIN, "delete from results_release where class_id = 'c1' and trimester = 1;")                                  # taken back
+        self.assertEqual(self.run_sql("select released_scale is null and released_class is null from results where student_code = 'sk1';"), "t")
+        self.ok(ADMIN, "insert into results_release (class_id, trimester) values ('c1', 1);")                                   # published again: the labels of that day
+        self.assertEqual(scale(P3), "90")
+        self.ok(ADMIN, "select archive_school_year('2031-2032');")
+        self.assertEqual(self.ok(P3, "select released_scale -> 0 ->> 'min' from my_past_results('sk1');").strip(), "90")       # the closed year keeps them too
+        self.ok(ADMIN, "select restore_school_year('2031-2032');")
+        self.assertEqual(scale(P3), "90")
+        self.run_sql("delete from results; delete from results_release; delete from school_settings where key = 'grade_scale';")
+
     def test_31_the_administration_changes_leave_a_notice_only_staff_can_read(self):
         self.run_sql("delete from school_changes;")
         self.ok(ADMIN, "insert into class_timetable (class_id, day, period, subject) values ('c1','mon','1','ICT') on conflict (class_id, day, period) do update set subject = excluded.subject;")

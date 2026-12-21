@@ -49,6 +49,7 @@ export async function renderResultsAdmin(root) {
             }) }, icon("trash"), t("ra_remove_subject")))))))) : h("p", { class: "muted" }, t("ra_no_subjects")),
         d.missing.length ? h("div", { class: "banner warn", style: { marginTop: ".6rem" } }, icon("warn"), h("div", {}, t("ra_missing", { list: d.missing.join("، ") }))) : null,
         h("div", { class: `banner ${d.released ? "ok" : "info"}`, style: { marginTop: ".8rem" } }, icon(d.released ? "check" : "info"), h("div", {}, d.released ? t("ra_published") : t("ra_hidden"))),
+        d.scale_differs ? h("div", { class: "banner warn", style: { marginTop: ".5rem" } }, icon("warn"), h("div", {}, t("ra_scale_kept", { labels: d.published_scale.map((r) => (getLang() === "en" ? r.en : r.ar)).join(" / ") }))) : null,
         h("div", { class: "row", style: { marginTop: ".6rem" } },
           d.released
             ? h("button", { class: "btn", onClick: () => guarded(async () => { if (await confirmBox(t("ra_unpublish_confirm"))) { box.dataset.stale = "1"; draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: false })); toast(t("ra_taken_back")); } }) }, icon("close"), t("ra_unpublish"))

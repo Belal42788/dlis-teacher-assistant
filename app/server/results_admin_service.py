@@ -37,6 +37,24 @@ class ResultsAdminMixin:
         ids = sorted({r["class_id"] for r in rows if r.get("class_id")})
         return {"classes": ids}
 
+    def _release_row(self, c, class_id: str, tri: int) -> list:
+        """The release row of a class and trimester, with the scale it was published under (a server that has not got that column yet answers without it)."""
+        q = urllib.parse.quote
+        where = f"class_id=eq.{q(class_id, safe='')}&trimester=eq.{tri}"
+        try:
+            return c.select("results_release", f"select=released_at,scale&{where}")
+        except AppError as e:
+            if e.details.get("http") != 400:
+                raise
+            return c.select("results_release", f"select=released_at&{where}")
+
+    def _release_scale(self, c, class_id: str, tri: int) -> list:
+        """The grade labels a published class keeps (what the families were told); the school's scale of today for a class that is not published, or one published before this was kept."""
+        rel = self._release_row(c, class_id, tri)
+        if rel and rel[0].get("scale"):
+            return R.clean_scale(rel[0]["scale"])
+        return self._grade_scale()
+
     def results_admin_overview(self, class_id: str, tri: int) -> dict:
         _admin(self)
         c = self._cloud_client()
@@ -52,7 +70,7 @@ class ResultsAdminMixin:
             s = subjects.setdefault(r["subject"], {"subject": r["subject"], "students": 0, "complete": 0})
             s["students"] += 1
             s["complete"] += 1 if r.get("avg_score") is not None and r.get("final_score") is not None else 0
-        rel = c.select("results_release", f"select=released_at&class_id=eq.{q(class_id, safe='')}&trimester=eq.{tri}")
+        rel = self._release_row(c, class_id, tri)
         want: dict[str, str] = {}                  # the subjects this class has in its timetable: each must have sent before the families see anything
         for r in c.select("class_timetable", f"select=subject&class_id=eq.{q(class_id, safe='')}&limit=500"):
             name = " ".join(str(r.get("subject", "")).split())
@@ -60,10 +78,12 @@ class ResultsAdminMixin:
                 want.setdefault(R.subject_key(name), name)
         have = {R.subject_key(s) for s in subjects}
         listed = sorted(subjects.values(), key=lambda s: s["subject"])
+        now_scale = self._grade_scale()
+        kept = R.clean_scale(rel[0]["scale"]) if rel and rel[0].get("scale") else None          # what the families of a published class keep seeing
         return {"class_id": class_id, "trimester": tri, "students": len(codes), "subjects": listed,
                 "expected": sorted(want.values()), "missing": sorted(v for k, v in want.items() if k not in have),
                 "short": [{"subject": s["subject"], "students": s["students"], "complete": s["complete"], "of": len(codes)} for s in listed if s["complete"] < len(codes)],
-                "released": bool(rel), "released_at": (rel[0]["released_at"] if rel else ""), "scale": self._grade_scale()}
+                "released": bool(rel), "released_at": (rel[0]["released_at"] if rel else ""), "scale": now_scale, "published_scale": kept, "scale_differs": bool(kept) and kept != now_scale}
 
     def results_release(self, b: dict) -> dict:
         """Publishes a class's results for a trimester to the families, or takes them back."""
@@ -78,7 +98,15 @@ class ResultsAdminMixin:
                 raise AppError("results_none", "No teacher has sent results for this class yet.", status=409)
             if (ov["missing"] or ov["short"]) and not b.get("confirm_incomplete"):
                 raise AppError("results_incomplete", "Some subjects or students are not complete yet. Check, then publish again to confirm.", status=409, missing=ov["missing"], short=ov["short"])
-            c.upsert("results_release", [{"class_id": class_id, "trimester": tri}], "class_id,trimester")
+            row = {"class_id": class_id, "trimester": tri}
+            if not ov["released"]:
+                row["scale"] = self._grade_scale()      # the labels the families are told now stay with these results, whatever the school changes later
+            try:
+                c.upsert("results_release", [row], "class_id,trimester")
+            except AppError as e:
+                if "scale" not in row or e.details.get("http") != 400:
+                    raise
+                c.upsert("results_release", [{"class_id": class_id, "trimester": tri}], "class_id,trimester")       # a server that has not got the column yet
         else:
             c.delete("results_release", f"class_id=eq.{urllib.parse.quote(class_id, safe='')}&trimester=eq.{tri}")
         _cloud_log("results-released" if b.get("release") else "results-taken-back", f"{class_id} T{tri}")
@@ -120,7 +148,7 @@ class ResultsAdminMixin:
             raise AppError("year_not_set", "The academic year is not set in the calendar yet. Set it first: it is part of every certificate number.", status=409)
         tri_name = cal.trimesters[tri].name if 0 <= tri < len(cal.trimesters) else f"T{tri + 1}"
         html_text = RC.build(class_label=class_label(class_id, lang), trimester=str(tri_name), tri_index=tri, year=cal.academic_year, students=people, subjects=subjects,
-                             rows=rows, scale=self._grade_scale(), lang=lang, resources=resources_dir(), class_id=class_id)
+                             rows=rows, scale=self._release_scale(c, class_id, tri), lang=lang, resources=resources_dir(), class_id=class_id)
         out = self._need_store().exports_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / f"Certificates_{re.sub(r'[^A-Za-z0-9_-]+', '_', class_id)}_T{tri + 1}_{lang}.html"

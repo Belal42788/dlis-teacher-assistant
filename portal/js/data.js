@@ -42,10 +42,12 @@ export const grades = (k) => cached("grades" + k.code, () => apiAll(`/rest/v1/gr
 // The final results: only what the administration has published for the child's class (the server hides the rest).
 export const results = (k) => cached("res" + k.code, async () => {
   const get = (cols) => api("GET", `/rest/v1/results?select=${cols}&student_code=eq.${q(k.code)}&order=trimester,subject&limit=300`);
-  try { return await get("trimester,subject,avg_score,final_score,avg_max,final_max"); }
+  try { return await get("trimester,subject,avg_score,final_score,avg_max,final_max,released_scale"); }
   catch (e) {
     if (e.status === 404) return [];                                                    // the school has not set the results up yet
     if (e.status !== 400) throw e;
+    try { return await get("trimester,subject,avg_score,final_score,avg_max,final_max"); }          // a server that does not keep the labels with the results yet
+    catch (e1) { if (e1.status !== 400) throw e1; }
     try { return await get("trimester,subject,avg_score,final_score"); }               // a server that has not been updated for per-subject marks: they were out of 85 and 15
     catch (e2) { if (e2.status === 404 || e2.status === 400) return []; throw e2; }
   }
@@ -56,13 +58,16 @@ export const pastResults = (k) => cached("past" + k.code, async () => {
   catch (e) { if (e.status === 404 || e.status === 400) return []; throw e; }          // a server that has not been updated yet: nothing to show
 });
 const SCALE = [{ min: 85, ar: "ممتاز", en: "Excellent" }, { min: 75, ar: "جيد جدًا", en: "Very good" }, { min: 65, ar: "جيد", en: "Good" }, { min: 50, ar: "مقبول", en: "Pass" }, { min: 0, ar: "ضعيف", en: "Needs work" }];
+// a scale from the server, made safe: bad rows dropped, highest first, and one that starts at 0 (null when nothing usable)
+export const cleanScale = (raw) => {
+  const ok = (Array.isArray(raw) ? raw : []).filter((r) => r && Number.isFinite(+r.min) && +r.min >= 0 && +r.min <= 100 && (r.ar || r.en)).map((r) => ({ min: +r.min, ar: r.ar || r.en, en: r.en || r.ar })).sort((a, b) => b.min - a.min);
+  return ok.length && ok[ok.length - 1].min === 0 ? ok : null;
+};
 export const gradeScale = () => cached("scale", async () => {
-  try {
-    const raw = (await api("GET", "/rest/v1/school_settings?select=value&key=eq.grade_scale"))[0]?.value;
-    const ok = (Array.isArray(raw) ? raw : []).filter((r) => r && Number.isFinite(+r.min) && +r.min >= 0 && +r.min <= 100 && (r.ar || r.en)).map((r) => ({ min: +r.min, ar: r.ar || r.en, en: r.en || r.ar })).sort((a, b) => b.min - a.min);
-    return ok.length && ok[ok.length - 1].min === 0 ? ok : SCALE;
-  } catch { return SCALE; }
+  try { return cleanScale((await api("GET", "/rest/v1/school_settings?select=value&key=eq.grade_scale"))[0]?.value) || SCALE; } catch { return SCALE; }
 }, 300000);
+// the labels a published result keeps (the ones it was published under); the school's scale of today when it has none of its own
+export const scaleOf = (rows, now) => cleanScale(rows.find((r) => Array.isArray(r.released_scale) && r.released_scale.length)?.released_scale) || now;
 export const labelFor = (total, scale) => { const r = total === null ? null : scale.find((x) => total >= x.min); return r ? (state.lang === "en" ? r.en : r.ar) : "—"; };
 // the class timetable (written by the administration); a school that has not set up the table yet simply has none
 export const classTimetable = (k) => cached("tt" + k.code, async () => {

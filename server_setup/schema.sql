@@ -521,6 +521,8 @@ alter table results add column if not exists final_max numeric not null default 
 alter table results add column if not exists parts jsonb;
 -- the class the result was published under: the family keeps seeing its child's published result when the child later moves to another class (release is decided per class, visibility follows the result)
 alter table results add column if not exists released_class text;
+-- the grade labels the result was published under (a copy of the school's scale at that moment)
+alter table results add column if not exists released_scale jsonb;
 alter table results drop constraint if exists results_avg_score_check;
 alter table results drop constraint if exists results_final_score_check;
 alter table results drop constraint if exists results_marks_fit;
@@ -534,6 +536,7 @@ create table if not exists results_release (
   released_at timestamptz not null default now(), released_by uuid references auth.users default auth.uid(),
   primary key (class_id, trimester)
 );
+alter table results_release add column if not exists scale jsonb;
 -- small settings for the whole school, written by the administration (for now: "grade_scale", the labels Excellent / Very good / ...)
 create table if not exists school_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
 create index if not exists i_results_teacher on results (teacher_id);
@@ -542,9 +545,14 @@ alter table results enable row level security;  alter table results_release enab
 create or replace function mark_results_released() returns trigger language plpgsql security definer set search_path = public as
 $$ begin
   if tg_op = 'INSERT' then
-    update results set released_class = new.class_id where trimester = new.trimester and released_class is null and student_code in (select code from students where class_id = new.class_id);
+    -- a result keeps the grade labels (Excellent, Very good ...) the class was published under: changing the school's scale later does not relabel what families were already told
+    update results set released_class = new.class_id,
+           released_scale = coalesce(new.scale, (select value from school_settings where key = 'grade_scale'))
+     where trimester = new.trimester and released_class is null and student_code in (select code from students where class_id = new.class_id);
+    update results_release set scale = (select value from school_settings where key = 'grade_scale')
+     where class_id = new.class_id and trimester = new.trimester and scale is null;                    -- a publishing that did not carry the labels gets the ones of today
   else
-    update results set released_class = null where released_class = old.class_id and trimester = old.trimester;
+    update results set released_class = null, released_scale = null where released_class = old.class_id and trimester = old.trimester;
   end if;
   return null;
 end $$;
@@ -553,6 +561,11 @@ drop trigger if exists t_mark_released on results_release;
 create trigger t_mark_released after insert or delete on results_release for each row execute function mark_results_released();
 -- results that were published before this column existed
 update results r set released_class = rr.class_id from students s join results_release rr on rr.class_id = s.class_id where s.code = r.student_code and rr.trimester = r.trimester and r.released_class is null;
+-- results published before the scale was kept with them: the school's scale of today becomes the one they were published under
+update results_release set scale = (select value from school_settings where key = 'grade_scale') where scale is null;
+update results r set released_scale = coalesce(rr.scale, (select value from school_settings where key = 'grade_scale'))
+  from students s join results_release rr on rr.class_id = s.class_id
+ where s.code = r.student_code and rr.trimester = r.trimester and r.released_class is not null and r.released_scale is null;
 drop trigger if exists t_own_results on results;
 create trigger t_own_results before insert or update on results for each row execute function own_the_row();
 
@@ -659,11 +672,12 @@ end $$;
 
 -- The family keeps its own child's published results of the years that were closed (the live results table holds only the current year). Only the parent or the student of THAT child,
 -- only results that were published (released_class is set when the administration publishes), and nothing else of the archive.
+drop function if exists my_past_results(text);
 create or replace function my_past_results(p_student text)
-returns table (year_label text, trimester int, subject text, avg_score numeric, final_score numeric, avg_max numeric, final_max numeric)
+returns table (year_label text, trimester int, subject text, avg_score numeric, final_score numeric, avg_max numeric, final_max numeric, released_scale jsonb)
 language sql stable security definer set search_path = public as
 $$ select a.year_label, (a.row ->> 'trimester')::int, a.row ->> 'subject', (a.row ->> 'avg_score')::numeric, (a.row ->> 'final_score')::numeric,
-          coalesce((a.row ->> 'avg_max')::numeric, 85), coalesce((a.row ->> 'final_max')::numeric, 15)
+          coalesce((a.row ->> 'avg_max')::numeric, 85), coalesce((a.row ->> 'final_max')::numeric, 15), a.row -> 'released_scale'
    from year_archive a
    where a.source = 'results' and a.row ->> 'student_code' = p_student and a.row ->> 'released_class' is not null
      and (is_parent_of(p_student) or is_student_account(p_student))

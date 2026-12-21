@@ -226,7 +226,9 @@ class TestResultsAdmin(AiCase):
         f = AdminFake()
         o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": True, "confirm_incomplete": True}))     # s2's ICT is not complete: the administration confirms
         self.assertTrue(o["released"])
-        self.assertEqual(next(c for c in f.calls if c[0] == "upsert")[2], [{"class_id": "g4-a", "trimester": 0}])
+        sent = next(c for c in f.calls if c[0] == "upsert")[2]
+        self.assertEqual([{k: v for k, v in r.items() if k != "scale"} for r in sent], [{"class_id": "g4-a", "trimester": 0}])
+        self.assertEqual(sent[0]["scale"][0]["min"], 85)                                       # the labels of the day it is published stay with the class
         o = self.run_with(f, lambda: self.svc.results_release({"class_id": "g4-a", "trimester": 0, "release": False}))
         self.assertFalse(o["released"])
 
