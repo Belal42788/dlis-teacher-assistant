@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { state } from "../state.js";
 import { fmtShort, fmtDay, triName, localName, fmt12 } from "../labels.js";
 import { annPick } from "./announce_list.js";
+import { needBanner } from "./needs.js";
 
 // Pieces of the Today page that do not depend on which day is shown.
 
@@ -58,8 +59,7 @@ export function notices(d, structure) {
   const out = [msgBanner()];
   if (d.holiday) out.push(h("div", { class: "banner holiday" }, icon("calendar"), h("div", {}, h("b", {}, localName(d.holiday.name) || t("holiday")), h("div", {}, d.holiday.end && d.holiday.end !== d.holiday.start ? `${fmtDay(d.holiday.start)} → ${fmtDay(d.holiday.end)}` : fmtDay(d.holiday.start)), h("div", {}, t("no_school_today")))));
   for (const e of d.events) out.push(h("div", { class: "banner warn" }, icon("info"), h("b", {}, e)));
-  if (d.position.state === "no_calendar") out.push(h("div", { class: "banner warn" }, icon("warn"),
-    h("div", {}, t("calendar_missing"), " ", h("a", { href: "#/calendar" }, t("set_calendar")))));
+  if (d.position.state === "no_calendar") out.push(needBanner(true));      // the same notice as the marks pages: a connected teacher is offered the school's calendar
   if (!structure.rooms.length) out.push(h("div", { class: "banner warn" }, icon("warn"),
     h("div", {}, t("no_classes_yet"), " ", h("a", { href: "#/classes" }, t("add_classes")))));
   return out;

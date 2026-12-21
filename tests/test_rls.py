@@ -920,6 +920,16 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(scale(P3), "90")
         self.run_sql("delete from results; delete from results_release; delete from school_settings where key = 'grade_scale';")
 
+    def test_40_a_teacher_link_always_has_a_subject(self):
+        self.no(ADMIN, f"insert into teacher_classes (teacher_id, class_id, subject) values ('{T1}', 'c7', '');")
+        self.no(T1, "insert into teacher_classes (teacher_id, class_id, subject) values (auth.uid(), 'c7', '   ');")
+        # a database that already holds the duplicate (a filled row and an empty one): running the schema again removes the empty one and keeps the filled one
+        self.run_sql("alter table teacher_classes drop constraint tc_subject_filled;")
+        self.run_sql(f"insert into teacher_classes (teacher_id, class_id, subject) values ('{T1}', 'c7', 'ICT'), ('{T1}', 'c7', ''), ('{T1}', 'c8', '');")
+        self.run_sql(SCHEMA.read_text(encoding="utf-8"))
+        self.assertEqual(self.run_sql("select string_agg(class_id || ':' || subject, ',' order by class_id) from teacher_classes where class_id in ('c7','c8');"), "c7:ICT,c8:")      # c8 has no filled twin: left for the administration
+        self.run_sql("delete from teacher_classes where class_id in ('c7','c8');")
+
     def test_31_the_administration_changes_leave_a_notice_only_staff_can_read(self):
         self.run_sql("delete from school_changes;")
         self.ok(ADMIN, "insert into class_timetable (class_id, day, period, subject) values ('c1','mon','1','ICT') on conflict (class_id, day, period) do update set subject = excluded.subject;")

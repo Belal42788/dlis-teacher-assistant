@@ -124,6 +124,7 @@ export function cloudPanel() {
       return;
     }
     box.replaceChildren(h("h3", {}, t("cl_title")), h("p", { class: `cl-state${c.signed_in ? " on" : ""}`, role: "status" }, c.signed_in ? `● ${t("net_online")}` : `○ ${t("net_offline")}`), c.school ? h("p", {}, icon("user"), " ", h("b", {}, c.school)) : null,
+      c.host ? h("p", { class: "muted", dir: "ltr" }, `${t("cl_url")}: ${c.host}`) : null,
       c.signed_in
         ? h("div", {}, h("p", {}, icon("user"), " ", h("b", {}, c.email), " · ", roleName(c.role)),
             h("div", { class: "row" },

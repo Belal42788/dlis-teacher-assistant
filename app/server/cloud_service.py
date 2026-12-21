@@ -259,7 +259,7 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         admin = cfg["role"] == "admin"
         # the address and key are the administration's business: teachers only ever see the school's name
-        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "managed": self.school_managed(), "mode": cfg["mode"],
+        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "host": urllib.parse.urlparse(cfg["url"]).netloc if cfg["url"] else "", "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "managed": self.school_managed(), "mode": cfg["mode"],
                 "state": (getattr(getattr(self, "_cloud_live", None), "state", "") or "") if cfg["refresh"] else ""}
 
     def put_cloud(self, b: dict) -> dict:
@@ -487,10 +487,13 @@ class CloudMixin:
         rooms &= known
         st = store.load_settings()
         uid, c = cfg["uid"], self._cloud_client()
-        mine = {(r, st.subject) for r in rooms}
+        subject = (st.subject or "").strip()
+        mine = {(r, subject) for r in rooms}
         if cfg["role"] == "admin":                                          # the administration may link itself to anything
-            c.upsert("teacher_classes", [{"teacher_id": uid, "class_id": r, "subject": sub, "teacher_name": st.teacher_name} for r, sub in sorted(mine)], "teacher_id,class_id,subject")
+            c.upsert("teacher_classes", [{"teacher_id": uid, "class_id": r, "subject": sub, "teacher_name": st.teacher_name} for r, sub in sorted(mine) if sub], "teacher_id,class_id,subject")
             return {"classes": len(mine), "added": len(mine), "skipped": []}
+        if not subject:                                                     # a link with an empty subject would be a second row for the same teacher and class
+            return {"classes": 0, "added": 0, "skipped": [], "no_subject": True}
         # A teacher only ADDS the links the school's class timetable allows (the server checks the name on the lessons). Nothing is ever removed from here:
         # an empty or half-filled local timetable must not unlink the teacher from the families (the administration unlinks).
         have = {(r["class_id"], r["subject"]) for r in c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{uid}")}

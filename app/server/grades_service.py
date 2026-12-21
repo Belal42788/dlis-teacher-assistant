@@ -243,6 +243,19 @@ class GradesMixin:
             self._need_store().write_json(self._grades_path(), data)
         return {**self.grades_get(room, tri, week), "imported": done, "unmatched": unmatched, "ambiguous": ambiguous, "invalid": invalid}
 
+    def _missing_students_error(self, c, room: str) -> AppError:
+        """The server shows a teacher the students of the classes the teacher is linked to, so an empty answer has two causes: the class is not on the server,
+        or this teacher is not linked to it yet. Say which one, because the fix is different."""
+        cfg = self._cloud_cfg()
+        if cfg.get("role") == "teacher" and cfg.get("uid"):
+            try:
+                linked = c.select("teacher_classes", f"select=class_id&teacher_id=eq.{cfg['uid']}&class_id=eq.{urllib.parse.quote(room, safe='')}")
+            except AppError:
+                linked = [1]                                          # cannot tell: keep the general message
+            if not linked:
+                return AppError("class_not_linked", "You are not linked to this class on the school server yet. Open Timetable and press «Take my timetable from the school», or ask the administration to add you to the class.", status=409)
+        return AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
+
     def grades_upload(self, b: dict) -> dict:
         """Send this sheet to the parents' portal. Students are found on the school server by name (the administration made their codes)."""
         cfg = self._cloud_cfg()
@@ -257,7 +270,7 @@ class GradesMixin:
         c = self._cloud_client()
         theirs = c.select("students", f"select=code,display_name&class_id=eq.{room}")
         if not theirs:
-            raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
+            raise self._missing_students_error(c, room)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
         rows, gone, missing, ambiguous, kept, name_of = [], [], [], [], {}, {}

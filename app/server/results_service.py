@@ -127,7 +127,7 @@ class ResultsMixin:
             raise AppError("results_released", "These results are already published to the families. Ask the administration to take them back before changing.", status=409)
         theirs = c.select("students", f"select=code,display_name&class_id=eq.{urllib.parse.quote(room, safe='')}")
         if not theirs:
-            raise AppError("no_server_students", "This class is not on the school server yet. Ask the administration to prepare the parents' codes first.", status=409)
+            raise self._missing_students_error(c, room)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
         rows, gone, missing, ambiguous, no_average, names_by_code = [], [], [], [], [], {}

@@ -485,4 +485,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   log_shown: "Showing the latest {n} of {total} lessons", log_older: "Show older lessons",
   ra_scale_kept: "This class was published with other labels ({labels}), and its families still see those. To use the new labels, take the results back and publish them again.",
   gr_filled_left: "Filled with the full mark. Not filled (not ticked above): {parts}.",
+ err_class_not_linked: "You are not linked to this class on the school server yet. Open Timetable and press «Take my timetable from the school», or ask the administration to add you to the class.",
 };

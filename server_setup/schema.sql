@@ -452,6 +452,10 @@ drop policy if exists p_tc_ins on teacher_classes;
 create policy p_tc_ins on teacher_classes for insert with check ((select my_role()) = 'teacher' and teacher_id = (select auth.uid()) and class_id in (select my_timetable_classes()));
 drop policy if exists p_tc_admin on teacher_classes;
 create policy p_tc_admin on teacher_classes for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
+-- One link per teacher, class and subject: an empty-subject row next to a filled one is a duplicate (the family would see the teacher twice). Clean up, then refuse new ones.
+delete from teacher_classes t where btrim(t.subject) = '' and exists (select 1 from teacher_classes o where o.teacher_id = t.teacher_id and o.class_id = t.class_id and btrim(o.subject) <> '');
+alter table teacher_classes drop constraint if exists tc_subject_filled;
+alter table teacher_classes add constraint tc_subject_filled check (btrim(subject) <> '') not valid;   -- "not valid": rows that were already there are not checked, new ones are
 
 drop policy if exists p_students_read on students;
 create policy p_students_read on students for select using ((select my_role()) = 'admin' or (archived_at is null and (
