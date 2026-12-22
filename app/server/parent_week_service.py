@@ -34,6 +34,13 @@ def _alerts(v):
     return out
 
 
+def _plain(v, name: str):
+    """Homework, links and quiz alerts are written as text, one per line. Anything else (a list of objects, a number) used to be turned into garbled text; now it is refused."""
+    if v is None or isinstance(v, str) or (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+        return v
+    raise AppError("bad_week_plan", f"“{name}” must be text, one item per line (or a list of texts).", status=400, field=name)
+
+
 class ParentWeekMixin:
     def _pw_path(self):
         return self._need_store().root / "parent_week.json"
@@ -61,6 +68,8 @@ class ParentWeekMixin:
         self._room(room)
         data = self._pw()
         old = data.get(f"{room}|{tri}|{week}", {})
+        for name in ("homework", "material", "quiz_alerts"):
+            _plain(b.get(name), name)
         item = {"homework": _lines(b.get("homework")), "material": _links(b["material"]) if "material" in b else old.get("material", []), "quiz_alerts": _alerts(b.get("quiz_alerts")),
                 "approved": data.get(f"{room}|{tri}|{week}", {}).get("approved", False)}
         if publish is not None:

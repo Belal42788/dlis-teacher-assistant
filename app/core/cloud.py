@@ -205,11 +205,24 @@ class Cloud:
                  "teacher_classes": "teacher_id,class_id,subject", "parent_students": "parent_id,student_code", "student_accounts": "user_id", "profiles": "id",
                  "activation_codes": "code", "publications": "id", "threads": "id", "messages": "id", "announcements": "id", "year_archive": "id"}
 
+    def _read(self, table: str, query: str):
+        """A read changes nothing, so a connection that dropped is simply asked again: up to three tries when the answer was cut off, one more when nothing came back in time.
+        (A write is never repeated here: it may already have landed.)"""
+        tries = 3
+        for n in range(1, tries + 1):
+            try:
+                return self._call("GET", f"/rest/v1/{table}?{query}", token=self._token()) or []
+            except AppError as e:
+                if e.code != "cloud_offline" or n == tries or (e.details.get("timeout") and n >= 2):
+                    raise
+                self._event("read-retry", f"{table}: try {n + 1}")
+                time.sleep(self.retry_wait / 2)
+
     def select(self, table: str, query: str = "select=*") -> list:
         m = re.search(r"(?:^|&)limit=(\d+)", query)
         want = int(m.group(1)) if m else 0
         if want <= self.PAGE or "offset=" in query:
-            return self._call("GET", f"/rest/v1/{table}?{query}", token=self._token()) or []
+            return self._read(table, query)
         parts = [x for x in query.split("&") if not x.startswith("limit=")]
         key = self.PAGE_KEYS.get(table, "")
         if key:
@@ -223,7 +236,7 @@ class Cloud:
         rows: list = []
         for _ in range(500):
             n = min(self.PAGE, want - len(rows))
-            got = self._call("GET", f"/rest/v1/{table}?{'&'.join(parts)}&limit={n}&offset={len(rows)}", token=self._token()) or []
+            got = self._read(table, f"{'&'.join(parts)}&limit={n}&offset={len(rows)}")
             rows += got
             if len(got) < n or len(rows) >= want:
                 return rows

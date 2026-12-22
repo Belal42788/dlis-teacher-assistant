@@ -97,7 +97,11 @@ async function boot(forceWizardStep) {
     if (c.signed_in) api.post("/api/cloud/check", {}).then(paintNet).catch(() => {});
     if (c.signed_in && c.role && !c.it) watchUnread();
     const today = new Date().toISOString().slice(0, 10);
-    if (c.signed_in && (c.role === "teacher" || c.role === "admin") && localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); api.post("/api/status/push", {}).catch(() => {}); }
+    if (c.signed_in && (c.role === "teacher" || c.role === "admin")) {
+      const push = () => api.post("/api/status/push", {}).catch(() => {});
+      if (localStorage.getItem("pushed") !== today) { localStorage.setItem("pushed", today); push(); }
+      setInterval(push, 20 * 60 * 1000);      // what was done today reaches the administration while the program is open, not only at the next start
+    }
   }).catch(() => {});
   startReminders();
   checkForUpdate();
