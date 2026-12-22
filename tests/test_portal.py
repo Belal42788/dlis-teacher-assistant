@@ -80,6 +80,10 @@ class TestGradesPage(unittest.TestCase):
     def test_grades_sheet_and_class_list_in_a_browser(self):
         run_check(self, "grades_check.py", "grades ok")
 
+    @unittest.skipUnless(HAVE, "playwright is not installed")
+    def test_grades_grid_keys_absent_marks_and_side_panel_in_a_browser(self):
+        run_check(self, "grades_design_check.py", "grades design ok")
+
 
 class TestYearEndPage(unittest.TestCase):
     @unittest.skipUnless(HAVE, "playwright is not installed")

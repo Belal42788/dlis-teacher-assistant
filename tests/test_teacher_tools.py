@@ -142,15 +142,15 @@ class TestGrades(AiCase):
         base = {"room_id": "g4-a", "trimester": 0, "week": 3}
         out = self.svc.grades_put({**base, "rows": [{"name": names[0], "marks": {"behavior": 10, "attendance": "10", "quiz": 18.5}}, {"name": names[1], "absent": True, "marks": {"behavior": 5}}, {"name": "nobody"}]})
         self.assertEqual(out["students"][0]["marks"], {"behavior": 10, "attendance": 10, "quiz": 18.5})
-        self.assertTrue(out["students"][1]["absent"]); self.assertEqual(out["students"][1]["marks"], {})
+        self.assertTrue(out["students"][1]["absent"]); self.assertEqual(out["students"][1]["marks"], {"behavior": 5})      # an absent student's marks are kept
         with self.assertRaises(AppError):
             self.svc.grades_put({**base, "rows": [{"name": names[0], "marks": {"behavior": 11}}]})
         self.assertEqual(self.svc.grades_get("g4-a", 0, 3)["students"][0]["marks"]["quiz"], 18.5)   # the bad save changed nothing
         csv_text = "Student Name,Grade (50)\nSara Ali Hassan,45\nOmar Samy,40\nSomeone Else,10\n"
         r = self.svc.grades_import({**base, "filename": "lms.csv", "data_b64": base64.b64encode(csv_text.encode()).decode()})
         self.assertEqual(r["imported"], 2); self.assertEqual(r["unmatched"], ["Someone Else"]); self.assertEqual(r["lms_max"], 50)
-        self.assertEqual([s["marks"].get("lms") for s in r["students"]], [45, 40]); self.assertFalse(r["students"][1]["absent"])
-        # upload: students are found on the school server by name; absent ones are cleared there
+        self.assertEqual([s["marks"].get("lms") for s in r["students"]], [45, 40]); self.assertTrue(r["students"][1]["absent"])      # the file does not clear the absence
+        # upload: students are found on the school server by name; an absent student with marks is sent like the others
         calls = []
         class Fake:
             def select(self, table, q): calls.append(("select", table, q)); return [{"code": "s1", "display_name": names[0]}, {"code": "s2", "display_name": names[1]}]
@@ -160,12 +160,21 @@ class TestGrades(AiCase):
             res = self.svc.grades_upload(base)
         up = [c for c in calls if c[0] == "upsert"][0]
         self.assertEqual(res["sent"], 2); self.assertEqual({r["item"] for r in up[2]}, {"Behavior", "Attendance", "Quiz", "Total"})
+        self.assertEqual({r["student_code"] for r in up[2]}, {"s1", "s2"})                   # s2 is absent and is sent
+        self.assertEqual([c for c in calls if c[0] == "delete" and "student_code=eq." in c[2]], [])
         self.assertTrue(all(r["subject"] == "ICT" and r["trimester"] == 0 and r["week"] == 3 for r in up[2]))
         self.assertEqual(up[3], "student_code,trimester,week,subject,item")
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "parent"}):
             with self.assertRaises(AppError):
                 self.svc.grades_upload(base)
         self.assertTrue(self.svc.grades_get("g4-a", 0, 3)["uploaded"])
+        # an absent student with nothing typed shows nothing for the week
+        self.svc.grades_put({**base, "rows": [{"name": names[0], "marks": {"behavior": 10}}, {"name": names[1], "absent": True, "marks": {}}]})
+        calls.clear()
+        with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "teacher"}), mock.patch.object(self.svc, "_cloud_client", return_value=Fake()):
+            res = self.svc.grades_upload(base)
+        self.assertEqual(res["sent"], 1)
+        self.assertTrue(any(c[0] == "delete" and "student_code=eq.s2" in c[2] for c in calls))
 
 
 class TestInsights(AiCase):
@@ -183,6 +192,14 @@ class TestInsights(AiCase):
         self.assertEqual(a["avg"], 100); self.assertFalse(a["attention"])
         self.assertEqual((b["avg"], b["absent"]), (20, 2)); self.assertTrue(b["attention"])
         self.assertEqual(self.svc.insights_get("g4-a", 1)["weeks"], [])
+
+    def test_an_absent_students_marks_count_in_the_average_and_in_results(self):
+        names = self.svc.get_students("g4-a")["names"]
+        self.svc.grades_put({"room_id": "g4-a", "trimester": 0, "week": 2, "rows": [{"name": names[0], "marks": {"behavior": 10}}, {"name": names[1], "absent": True, "marks": {"behavior": 4}}]})
+        r = self.svc.insights_get("g4-a", 0)
+        self.assertEqual(r["weeks"][0]["avg"], 70); self.assertEqual(r["weeks"][0]["marked"], 2)      # (100 + 40) / 2
+        self.assertEqual((r["rows"][1]["avg"], r["rows"][1]["absent"]), (40, 1))
+        self.assertEqual(self.svc.results_get("g4-a", 0)["students"][1]["parts"]["behavior"], 4)
 
 
 class TestSchemeUnits(AiCase):

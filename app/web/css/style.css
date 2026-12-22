@@ -1384,3 +1384,38 @@ table.grid.ctt th.d { min-width: 4.8rem; white-space: nowrap; }
 /* the class's break, drawn between the two lessons it falls between */
 table.grid.ctt th.brk { min-width: 3.4rem; width: 3.4rem; background: color-mix(in srgb, var(--blue) 8%, transparent); font-weight: 600; }
 table.grid.ctt td.brk { background: color-mix(in srgb, var(--blue) 8%, transparent); padding: 0; }
+
+/* Weekly marks: the grid and its side panel */
+.gr-layout { display: flex; gap: 1rem; align-items: flex-start; }
+.gr-gridwrap { flex: 1 1 auto; min-width: 0; overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--radius); }
+.gr-table { min-width: 34rem; }
+.gr-table th.gr-h { text-align: center; white-space: nowrap; color: var(--ink); }
+.gr-table th small { display: block; font-weight: 500; color: var(--muted); }
+.gr-table td { padding-block: .3rem; }
+.gr-table td:has(.gr-in) { text-align: center; }
+.gr-table .gr-in { width: 4.4rem; min-height: 2.3rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gr-table .gr-in:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); background: var(--sheet); box-shadow: 0 0 0 4px var(--blue-wash); }
+.gr-table .gr-tot { text-align: center; background: #f6fafd; font-variant-numeric: tabular-nums; min-width: 4.6rem; }
+.gr-table .gr-name { font-weight: 600; white-space: nowrap; }
+.gr-table tr.abs td { background: var(--margin-wash); }
+.gr-table tr.abs .gr-name { color: var(--margin); }
+.gr-tag { display: inline-block; margin-inline-start: .35rem; padding: .02rem .5rem; border: 1px solid color-mix(in srgb, var(--margin) 45%, transparent); border-radius: 99px; background: var(--sheet); color: var(--margin); font-size: .72rem; font-weight: 700; }
+.gr-tag[hidden] { display: none; }
+.gr-side { flex: 0 0 17rem; display: grid; gap: .6rem; position: sticky; top: 4.5rem; }
+.gr-side h3 { margin: 0; }
+.gr-card { display: grid; gap: .15rem; padding: .6rem .8rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); }
+.gr-num { display: flex; align-items: baseline; gap: .4rem; }
+.gr-big { font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.gr-two { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.gr-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-bar { height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.gr-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pencil), var(--blue)); }
+.gr-empty { background: #fff8ea; border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.gr-empty .gr-bar i { background: var(--amber); }
+.gr-empty.done { background: var(--green-wash); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+.gr-empty.done .gr-bar i { background: var(--green); }
+.gr-ok { margin: .1rem 0 0; color: var(--green); }
+.gr-ok[hidden] { display: none; }
+.gr-keys kbd { padding: .05rem .4rem; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--sheet); font-size: .75rem; }
+.gr-send { width: 100%; justify-content: center; }
+@media (max-width: 1000px) { .gr-layout { flex-direction: column; } .gr-side { position: static; flex-basis: auto; width: 100%; } }

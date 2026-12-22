@@ -7,6 +7,8 @@ import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
 import { partLabel, partName, openPartsEditor } from "../components/grade_parts_editor.js";
 
+// Whether the "cells still empty" counter also counts the empty boxes of absent students. Their marks are optional, so the default counts only the cells that need filling; set true to count every box.
+const COUNT_ABSENT_EMPTY = false;
 const memo = { room: "", tri: null, week: null, fullParts: {} };
 // which parts the "full mark" button fills: what the teacher ticked, and until then every part except the quiz
 const wantFull = (p) => (p.key in memo.fullParts ? memo.fullParts[p.key] : p.key !== "quiz");
@@ -37,7 +39,7 @@ export async function renderGrades(root) {
   roomSel.value = memo.room; triSel.value = memo.tri; drawWeeks();
 
   const plabel = partLabel;   // e.g. "Behavior (10)" / "السلوك (10)": the number is the part's own mark
-  const box = h("div", {}), status = h("span", { class: "muted small" });
+  const box = h("div", {}), status = h("span", { class: "muted small" }), uploaded = h("span", { class: "muted small" });
   let data = null, inputs = [];
 
   const num = (v) => { v = asciiDigits(v).replace(",", "."); return v === "" || isNaN(+v) ? null : +v; };
@@ -74,31 +76,65 @@ export async function renderGrades(root) {
   }
   const lmsMax = markBox(h, { style: { width: "5em" }, "aria-label": t("gr_lms_max"), onChange: later });
 
+  // The side panel and the totals. An absent student's marks are kept and counted like everybody else's.
   function recompute() {
-    let sum = 0, n = 0;
+    const full = data.parts.reduce((a, p) => a + p.max, 0);
+    let sum = 0, n = 0, empty = 0, cells = 0, absent = 0, hi = null, lo = null;
     inputs.forEach((r) => {
-      const tot = Object.values(r.parts).reduce((a, el) => a + (num(el.value) || 0), 0);
-      const typed = Object.values(r.parts).some((el) => el.value !== "");
-      r.total.textContent = r.abs.checked || !typed ? "—" : String(Math.round(tot * 100) / 100);       // nothing marked yet is a dash, not a zero score (the Results page does the same)
+      const boxes = Object.values(r.parts);
+      const typed = boxes.some((el) => el.value !== "");
+      const tot = Math.round(boxes.reduce((a, el) => a + (num(el.value) || 0), 0) * 100) / 100;
+      r.total.textContent = typed ? String(tot) : "—";        // nothing marked yet is a dash, not a zero score (the Results page does the same)
       r.row.classList.toggle("abs", r.abs.checked);
-      Object.values(r.parts).forEach((el) => { el.disabled = r.abs.checked; }); if (r.lms) r.lms.disabled = r.abs.checked;
-      if (!r.abs.checked && Object.values(r.parts).some((el) => el.value !== "")) { sum += tot; n++; }
+      r.tag.hidden = !r.abs.checked;
+      if (r.abs.checked) absent++;
+      if (typed) { sum += tot; n++; if (!hi || tot > hi.v) hi = { v: tot, who: r.shown }; if (!lo || tot < lo.v) lo = { v: tot, who: r.shown }; }
+      if (!r.abs.checked || COUNT_ABSENT_EMPTY) { cells += boxes.length; empty += boxes.filter((el) => el.value === "").length; }
     });
-    avg.textContent = n ? t("gr_avg", { v: Math.round((sum / n) * 10) / 10, max: data.parts.reduce((a, p) => a + p.max, 0) }) : "";
+    const mean = n ? Math.round((sum / n) * 10) / 10 : null;
+    side.avg.textContent = mean === null ? "—" : String(mean);
+    side.avgOf.textContent = t("gr_of", { n: full });
+    side.avgBar.style.width = mean === null || !full ? "0" : `${Math.min(100, (mean / full) * 100)}%`;
+    side.hi.textContent = hi ? String(hi.v) : "—"; side.hiWho.textContent = hi ? hi.who : "";
+    side.lo.textContent = lo ? String(lo.v) : "—"; side.loWho.textContent = lo ? lo.who : "";
+    side.abs.textContent = String(absent); side.absOf.textContent = t("gr_of", { n: inputs.length });
+    side.absNote.hidden = !absent;
+    side.empty.textContent = String(empty); side.emptyOf.textContent = t("gr_of", { n: cells });
+    side.emptyBar.style.width = cells ? `${((cells - empty) / cells) * 100}%` : "0";
+    side.emptyCard.classList.toggle("done", cells > 0 && empty === 0);
+    side.emptyLabel.textContent = cells > 0 && empty === 0 ? t("gr_all_filled") : t("gr_empty_cells");
   }
-  const avg = h("span", { class: "muted small" });
+  const stat = (cls) => h("b", { class: cls });
+  const side = { avg: stat("gr-big"), avgOf: h("span", { class: "muted small" }), avgBar: h("i", {}), hi: stat("gr-big"), hiWho: h("span", { class: "muted small gr-who" }),
+    lo: stat("gr-big"), loWho: h("span", { class: "muted small gr-who" }), abs: stat("gr-big"), absOf: h("span", { class: "muted small" }), absNote: h("p", { class: "gr-ok small" }, icon("check"), " ", t("gr_absent_kept")),
+    empty: stat("gr-big"), emptyOf: h("span", { class: "muted small" }), emptyBar: h("i", {}), emptyLabel: h("span", { class: "muted small" }) };
+  side.emptyCard = h("div", { class: "gr-card gr-empty" }, side.emptyLabel, h("div", { class: "gr-num" }, side.empty, side.emptyOf), h("div", { class: "gr-bar" }, side.emptyBar));
 
   function draw() {
     const hasLms = data.students.some((s) => s.marks.lms !== undefined) || data.lms_max;
     lmsMax.value = data.lms_max || "";
     inputs = data.students.map((s) => {
+      const shown = getLang() === "en" && s.en ? s.en : s.name;
       const parts = Object.fromEntries(data.parts.map((p) => [p.key, markBox(h, { value: s.marks[p.key] ?? "", class: "gr-in", "aria-label": plabel(p), onInput: later })]));
-      const abs = h("input", { type: "checkbox", checked: s.absent, "aria-label": t("gr_absent"), onChange: () => { if (abs.checked) Object.values(parts).forEach((el) => { el.value = ""; }); if (lms) lms.value = ""; later(); recompute(); } });
+      const abs = h("input", { type: "checkbox", checked: s.absent, tabindex: "-1", "aria-label": t("gr_absent"), onChange: () => { later(); recompute(); } });      // out of the Tab order: Tab moves from mark to mark
       const lms = hasLms ? markBox(h, { value: s.marks.lms ?? "", class: "gr-in", "aria-label": t("gr_lms"), onInput: later }) : null;
       const total = h("b", {});
-      const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", {}, getLang() === "en" && s.en ? s.en : s.name), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", {}, total));
-      return { name: s.name, abs, parts, lms, total, row };
+      const tag = h("span", { class: "gr-tag", hidden: true }, t("gr_absent"));
+      const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", { class: "gr-name" }, shown, " ", tag), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", { class: "gr-tot" }, total));
+      return { name: s.name, shown, abs, parts, lms, total, tag, row };
     });
+    // Enter goes down the same column, Tab goes across (the browser's own order); a box is selected when it is entered, so typing replaces what was there
+    const keys = [...data.parts.map((p) => p.key), ...(hasLms ? ["lms"] : [])];
+    inputs.forEach((r, i) => keys.forEach((k) => {
+      const el = k === "lms" ? r.lms : r.parts[k];
+      el.addEventListener("focus", () => el.select());
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const next = inputs[i + 1], to = next && (k === "lms" ? next.lms : next.parts[k]);
+        if (to) to.focus();
+      });
+    }));
     const partBoxes = Object.fromEntries(data.parts.map((p) => [p.key, h("input", { type: "checkbox", checked: wantFull(p), onChange: (e) => { memo.fullParts[p.key] = e.target.checked; } })]));
     box.replaceChildren(
       h("div", { class: "panel" },
@@ -117,21 +153,33 @@ export async function renderGrades(root) {
             } })),
             h("label", { class: "row small" }, t("gr_lms_max"), lmsMax)),
           h("p", { class: "muted small" }, t("gr_lms_hint")))),
-      h("div", { class: "panel", style: { overflowX: "auto" } },
-        h("table", { class: "tasks-table gr-table" },
-          h("thead", {}, h("tr", {}, h("th", {}, t("gr_absent")), h("th", {}, t("students")), ...data.parts.map((p) => h("th", {}, plabel(p))), hasLms ? h("th", {}, t("gr_lms")) : null, h("th", {}, t("gr_total")))),
-          h("tbody", {}, inputs.map((r) => r.row))),
-        h("div", { class: "row", style: { marginTop: ".5rem" } }, status, h("span", { class: "grow" }), avg)),
-      h("div", { class: "panel" }, h("h3", {}, t("gr_portal")),
-        data.role === "teacher" || data.role === "admin"
-          ? h("div", {}, h("p", { class: "muted small" }, t("gr_portal_lead")),
-              h("button", { class: "btn primary", onClick: () => guarded(async () => {
+      h("div", { class: "panel" },
+        h("div", { class: "gr-layout" },
+          h("div", { class: "gr-gridwrap" },
+            h("table", { class: "tasks-table gr-table" },
+              h("thead", {}, h("tr", {}, h("th", { class: "c-chk" }, t("gr_absent")), h("th", {}, t("students")),
+                ...data.parts.map((p) => h("th", { class: "gr-h" }, partName(p), h("small", {}, t("gr_of", { n: p.max })))),
+                hasLms ? h("th", { class: "gr-h" }, t("gr_lms")) : null,
+                h("th", { class: "gr-h gr-tot" }, t("gr_total"), h("small", {}, t("gr_of", { n: data.parts.reduce((a, p) => a + p.max, 0) }))))),
+              h("tbody", {}, inputs.map((r) => r.row)))),
+          h("aside", { class: "gr-side", "aria-label": t("gr_summary") },
+            h("div", { class: "row" }, h("h3", { class: "grow" }, t("gr_summary")), h("span", { class: "muted small" }, t("gr_n_students", { n: inputs.length }))),
+            h("div", { class: "gr-card" }, h("span", { class: "muted small" }, t("gr_avg_class")), h("div", { class: "gr-num" }, side.avg, side.avgOf), h("div", { class: "gr-bar" }, side.avgBar)),
+            h("div", { class: "gr-two" },
+              h("div", { class: "gr-card" }, h("span", { class: "muted small" }, t("gr_highest")), side.hi, side.hiWho),
+              h("div", { class: "gr-card" }, h("span", { class: "muted small" }, t("gr_lowest")), side.lo, side.loWho)),
+            h("div", { class: "gr-card" }, h("span", { class: "muted small" }, t("gr_absences")), h("div", { class: "gr-num" }, side.abs, side.absOf), side.absNote),
+            side.emptyCard,
+            h("p", { class: "muted small gr-keys" }, h("kbd", {}, "Tab"), " ", t("gr_next_box"), " · ", h("kbd", {}, "Enter"), " ", t("gr_box_below")),
+            data.role === "teacher" || data.role === "admin"
+              ? h("button", { class: "btn primary gr-send", onClick: () => guarded(async () => {
                 if (!(await save())) { toast(t("gr_fix_first"), "error"); return; }      // never send older marks than the ones on the screen
                 const r = await api.post("/api/grades/upload", { room_id: memo.room, trimester: memo.tri, week: memo.week });
-                toast(t("gr_sent", { n: r.sent })); if (r.refused?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_refused", { n: r.refused.length }), ": ", r.refused.slice(0, 8).join("، ")))); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، "))));
-              }) }, icon("send"), t("gr_upload")),
-              data.uploaded ? h("span", { class: "muted small", style: { marginInlineStart: ".6rem" } }, t("gr_uploaded_on", { d: data.uploaded })) : null)
-          : h("p", { class: "muted small" }, t("gr_need_login"), " ", h("a", { href: "#/settings" }, t("nav_settings")))));
+                toast(t("gr_sent", { n: r.sent })); if (r.refused?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_refused", { n: r.refused.length }), ": ", r.refused.slice(0, 8).join("، ")))); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، ")))); data.uploaded = new Date().toISOString().slice(0, 10); uploaded.textContent = t("gr_uploaded_on", { d: data.uploaded });
+              }) }, icon("send"), t("gr_upload"))
+              : h("p", { class: "muted small" }, t("gr_need_login"), " ", h("a", { href: "#/settings" }, t("nav_settings"))))),
+        h("div", { class: "row", style: { marginTop: ".6rem" } }, status, h("span", { class: "grow" }), uploaded)));
+    uploaded.textContent = data.uploaded ? t("gr_uploaded_on", { d: data.uploaded }) : "";
     recompute();
   }
   async function load() {
@@ -139,7 +187,7 @@ export async function renderGrades(root) {
     const r = await guarded(() => api.get(`/api/grades?room=${memo.room}&tri=${memo.tri}&week=${memo.week}`));
     if (r && mine === loadSeq) { data = r; status.textContent = ""; draw(); }
   }
-  root.replaceChildren(h("div", { class: "page" }, tabs,
+  root.replaceChildren(h("div", { class: "page wide" }, tabs,
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("gr_title")), h("p", {}, t("gr_lead"))),
       h("button", { class: "btn", onClick: async () => { await save(); openPartsEditor(() => load()); } }, icon("edit"), t("gp_open"))),
     h("div", { class: "panel sticky-pick" }, h("div", { class: "pick-row" }, h("label", {}, h("span", { class: "label" }, t("d_class")), roomSel),

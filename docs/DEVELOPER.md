@@ -53,8 +53,8 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 366 |
-| `GradesMixin` | `app/server/grades_service.py` | 366 |
+| `InsightsMixin` | `app/server/grades_service.py` | 363 |
+| `GradesMixin` | `app/server/grades_service.py` | 363 |
 | `ResultsMixin` | `app/server/results_service.py` | 210 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 156 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |

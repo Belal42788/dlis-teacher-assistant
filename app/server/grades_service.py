@@ -158,7 +158,7 @@ class GradesMixin:
             if name not in valid:
                 continue
             if r.get("absent"):
-                absent.append(name); continue
+                absent.append(name)                               # the absence is recorded and the marks typed for this student are kept (they count everywhere)
             keep = {}
             for p in parts:
                 k = p["key"]
@@ -234,8 +234,6 @@ class GradesMixin:
             if i is None:
                 unmatched.append(r[name_c].strip()); continue
             sheet["marks"].setdefault(names[i], {})["lms"] = score
-            if names[i] in sheet["absent"]:
-                sheet["absent"].remove(names[i])
             done += 1
         if done:
             sheet["lms_max"] = mx or sheet.get("lms_max") or 0
@@ -280,8 +278,8 @@ class GradesMixin:
                 ambiguous.append(s["name"]); continue             # two students on the server fit: nothing is sent for this one
             if not code:
                 missing.append(s["name"]); continue
-            if s["absent"] or not s["marks"]:
-                gone.append(code); continue
+            if not s["marks"]:
+                gone.append(code); continue                       # nothing marked: nothing shows for the week (an absent student with marks is sent like the others)
             mine = []
             for p in sheet["parts"]:
                 if p["key"] in s["marks"]:
@@ -299,7 +297,7 @@ class GradesMixin:
             refused_codes = set(upsert_by_student(c, "grades", rows, "student_code,trimester,week,subject,item"))    # a refused child is named, the rest of the class still goes
             rows = [r for r in rows if r["student_code"] not in refused_codes]
             kept = {k: [x for x in v if x not in refused_codes] for k, v in kept.items()}
-        for code in gone:        # an absent student shows nothing for that week
+        for code in gone:        # a student with nothing marked shows nothing for that week
             c.delete("grades", f"student_code=eq.{q(code, safe='')}&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}")
         for items, codes in kept.items():       # a mark the teacher cleared must disappear from the portal too: students with the same items share one delete
             have = q(",".join('"' + i + '"' for i in items), safe='(),"')
@@ -340,8 +338,7 @@ class InsightsMixin:
             pcts = []
             for n in names:
                 if n in sh.get("absent", []):
-                    per[n]["absent"] += 1
-                    continue
+                    per[n]["absent"] += 1                       # counted as an absence, and the marks that were typed still count in the average
                 p = _pct(sh.get("marks", {}).get(n, {}), sh.get("lms_max"), maxes)
                 if p is not None:
                     pcts.append(p); per[n]["pcts"].append(p); per[n]["last"] = round(p)
