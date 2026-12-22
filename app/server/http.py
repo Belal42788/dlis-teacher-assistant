@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import mimetypes
 import re
@@ -205,7 +206,8 @@ class Handler(BaseHTTPRequestHandler):
             data = data.replace(b"__TOKEN__", self.server.token.encode()).replace(b"<!--PRELOAD-->", self._preload_links())
         if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml", "application/json"):
             ctype += "; charset=utf-8"
-        etag = f'"{f.stat().st_mtime_ns:x}-{len(data):x}"' if f.name != "index.html" else ""
+        # The tag comes from the content itself. It used to be built from the modification time and the size, and two different files of the same size written in the same clock tick got the same tag, so the compressed copy of one was served for the other.
+        etag = f'"{hashlib.sha1(data).hexdigest()[:20]}"' if f.name != "index.html" else ""
         if etag and self.headers.get("If-None-Match") == etag:
             return self._send(304, b"", ctype, {"ETag": etag, "Cache-Control": "no-cache"})
         extra = {"ETag": etag, "Cache-Control": "no-cache"} if etag else {}

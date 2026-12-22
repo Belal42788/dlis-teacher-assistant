@@ -337,7 +337,7 @@ function warmPages() {
   idle(async () => {
     for (const p of PAGES) {
       if (p.render || !p.load) continue;
-      try { p.render = await p.load(); } catch { /* it will be tried again when the teacher opens it */ }
+      try { p.render = await p.load(); } catch (e) { console.warn("page file did not load:", p.id, e); /* it is tried again when the teacher opens it, and a message is shown then if it still fails */ }
       await new Promise((r) => setTimeout(r, 120));
     }
   });
@@ -396,7 +396,9 @@ async function showRoute() {
     const watch = new MutationObserver(() => { drawn = true; });
     watch.observe(main, { childList: true });
     const skel = setTimeout(() => { if (main.classList.contains("busy") && !drawn && !watch.takeRecords().length) main.replaceChildren(skeleton()); }, 450);   // still loading after almost half a second and nothing new drawn yet: grey blocks, not the old page
-    try { if (!page.render) page.render = await page.load(); await page.render(main, { reloadApp }); } finally { watch.disconnect(); clearTimeout(slow); clearTimeout(skel); document.body.classList.remove("slow-nav"); main.classList.remove("busy"); main.removeEventListener("input", mark, true); main.removeEventListener("change", mark, true); }
+    // a page that has not appeared after 20 seconds says so, with a button, instead of leaving an empty screen
+    const stuck = setTimeout(() => { if (main.classList.contains("busy")) main.replaceChildren(h("div", { class: "page" }, h("div", { class: "banner holiday" }, icon("warn"), h("div", { class: "grow" }, h("b", {}, t("err_page")), h("div", {}, t("page_stuck"))), h("button", { class: "btn small", onClick: () => route() }, t("retry"))))); }, 20000);
+    try { if (!page.render) page.render = await page.load(); await page.render(main, { reloadApp }); } finally { clearTimeout(stuck); watch.disconnect(); clearTimeout(slow); clearTimeout(skel); document.body.classList.remove("slow-nav"); main.classList.remove("busy"); main.removeEventListener("input", mark, true); main.removeEventListener("change", mark, true); }
     if (shownPage !== page.id) { main.scrollTop = 0; play(main, "page-in", 260); } // a new tab starts at the top, not where the last one was scrolled to, and fades in
     shownPage = page.id;
     showAiBall(page.id);

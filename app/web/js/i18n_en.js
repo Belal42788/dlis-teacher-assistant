@@ -487,4 +487,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gr_filled_left: "Filled with the full mark. Not filled (not ticked above): {parts}.",
  err_class_not_linked: "You are not linked to this class on the school server yet. Open Timetable and press «Take my timetable from the school», or ask the administration to add you to the class.",
  err_bad_week_plan: "Homework, links and quiz alerts must be written as text, one item per line.",
+ page_stuck: "It is taking too long. Check the connection, then try again. If it keeps happening, close the program and open it again.",
 };

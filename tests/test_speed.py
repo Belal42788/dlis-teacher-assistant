@@ -75,5 +75,22 @@ class SpeedTests(unittest.TestCase):
         self.assertTrue(pic.startswith(b"\x89PNG"))
 
 
+    def test_two_files_of_the_same_size_and_time_never_swap_their_compressed_copy(self):
+        from unittest import mock
+
+        from app.core import paths
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d, "a.js"), Path(d, "b.js")
+            a.write_text("export const one = 1;\n" + "// a\n" * 300, encoding="utf-8")
+            b.write_text("export const two = 2;\n" + "// b\n" * 300, encoding="utf-8")
+            self.assertEqual(a.stat().st_size, b.stat().st_size)
+            os.utime(a, ns=(1_700_000_000_000_000_000,) * 2); os.utime(b, ns=(1_700_000_000_000_000_000,) * 2)   # the same size and the same clock tick
+            with mock.patch.object(paths, "web_dir", return_value=Path(d)):
+                pa, ha = self.get("/a.js", gz=True)
+                pb, hb = self.get("/b.js", gz=True)
+            self.assertIn(b"one", gzip.decompress(pa))
+            self.assertIn(b"two", gzip.decompress(pb))
+            self.assertNotEqual(ha.get("ETag"), hb.get("ETag"))
+
 if __name__ == "__main__":
     unittest.main()
