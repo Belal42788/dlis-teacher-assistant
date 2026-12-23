@@ -174,7 +174,9 @@ class YearEndMixin:
                 raise AppError("server_not_updated", "The school server has not been updated for the end of the year yet. Run schema.sql, then try again.", status=409) from e
             if "already done on the server" in e.message:
                 raise AppError("yearend_done", "The school server already did the end of this year.", status=409) from e
-            raise
+            # Any other refusal: the server does the whole step in one transaction, so it rolled back completely and nothing there changed. Say so, and say what state the two sides are in.
+            raise AppError("yearend_server_failed", "The school server stopped the end of the year and undid everything: its data is exactly as it was. This computer is already in the new year; the server is still in the old one. After the problem is fixed, press the button again: running it again is safe.",
+                           status=502, server_message=str(e.message)[:300]) from e
         paths_ = [p for p in (r.get("paths") or []) if p]
         failed = 0
         for p in paths_:                                                               # 3. the old files leave the storage (the records are already gone: a failure here only leaves a stray file)

@@ -123,9 +123,16 @@ class ResultsMixin:
         res = self.results_get(room, tri)
         c = self._cloud_client()
         subject = self._server_subject(c, room, res["subject"] or "Subject")
-        if c.select("results_release", f"select=class_id&class_id=eq.{urllib.parse.quote(room, safe='')}&trimester=eq.{tri}"):
-            raise AppError("results_released", "These results are already published to the families. Ask the administration to take them back before changing.", status=409)
         theirs = c.select("students", f"select=code,display_name&class_id=eq.{urllib.parse.quote(room, safe='')}")
+        if c.select("results_release", f"select=class_id&class_id=eq.{urllib.parse.quote(room, safe='')}&trimester=eq.{tri}"):
+            # published: say exactly why this subject cannot go. A subject that was never sent is blocked too (the server keeps a published class closed), but the teacher is told what to do about it.
+            sent_before = False
+            for part in self._chunks([x["code"] for x in theirs]):
+                if c.select("results", f"select=student_code&trimester=eq.{tri}&subject=eq.{urllib.parse.quote(subject, safe='')}&student_code=in.({part})&limit=1"):
+                    sent_before = True; break
+            if sent_before:
+                raise AppError("results_released", "These results are already published to the families. Ask the administration to take them back before changing.", status=409)
+            raise AppError("results_released_new", "The administration already published this class's results, and your subject was not sent before that, so it cannot be added now. Ask the administration to take the publishing back, send your subject, then ask them to publish again.", status=409)
         if not theirs:
             raise self._missing_students_error(c, room)
         st = self.get_students(room)

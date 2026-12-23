@@ -47,13 +47,15 @@ class TestResultArithmetic(AiCase):
 
 
 class Fake:
-    def __init__(self, released=False):
-        self.released, self.calls = released, []
+    def __init__(self, released=False, sent_before=True):
+        self.released, self.sent_before, self.calls = released, sent_before, []
 
     def select(self, table, q):
         if table == "results_release":
             return [{"class_id": "g4-a"}] if self.released else []
-        if table in ("school_settings", "class_timetable", "results"):
+        if table == "results":
+            return [{"student_code": "s1"}] if (self.released and self.sent_before) else []
+        if table in ("school_settings", "class_timetable"):
             return []
         return [{"code": "s1", "display_name": "Sara Ali Hassan"}, {"code": "s2", "display_name": "Omar Samy"}]
 
@@ -99,6 +101,14 @@ class TestResultsService(AiCase):
             self.upload(fake)
         self.assertEqual(e.exception.code, "results_released")
         self.assertFalse(fake.calls)
+
+    def test_a_subject_that_was_never_sent_gets_its_own_clear_message_when_the_class_is_already_published(self):
+        fake = Fake(released=True, sent_before=False)
+        with self.assertRaises(AppError) as e:
+            self.upload(fake)
+        self.assertEqual((e.exception.code, e.exception.status), ("results_released_new", 409))
+        self.assertIn("not sent before", e.exception.message)
+        self.assertFalse(fake.calls)                                   # nothing was written
 
 
 class TestGradeParts(AiCase):

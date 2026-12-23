@@ -20,7 +20,8 @@ class Fake:
     def select(self, table, q):
         if table == "students":
             code = re.search(r"code=eq\.([^&]+)", q)
-            return [s for s in self.students if not code or s["code"] == code.group(1)]
+            live = "archived_at=is.null" in q                       # the real server hides the students who left
+            return [s for s in self.students if (not code or s["code"] == code.group(1)) and not (live and s.get("archived_at"))]
         if table == "parent_students":
             return list(self.parents)
         if table == "student_accounts":
@@ -53,6 +54,12 @@ class TestLinks(AiCase):
         s1, s2 = d["students"]
         self.assertEqual([p["email"] for p in s1["parents"]], ["mum@x.com"]); self.assertIsNone(s1["account"])
         self.assertEqual(s2["parents"], []); self.assertEqual(s2["account"]["email"], "omar@x.com")
+
+    def test_a_student_who_left_is_not_listed_as_if_current(self):
+        fake = Fake()
+        fake.students.append({"code": "s9", "class_id": "g4-a", "display_name": "ليلى", "archived_at": "2026-06-30"})
+        d, _ = self.run_with(lambda: self.svc.links_get("g4-a"), fake=fake)
+        self.assertEqual([x["code"] for x in d["students"]], ["s1", "s2"])
 
     def test_a_parent_is_linked_by_the_email_they_signed_up_with(self):
         d, f = self.run_with(lambda: self.svc.link_add({"student_code": "s2", "email": " MUM@x.com "}))

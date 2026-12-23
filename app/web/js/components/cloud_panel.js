@@ -69,7 +69,7 @@ function linksBox() {
     const mail = h("input", { type: "email", dir: "ltr", placeholder: t("lk_email"), "aria-label": `${s.name} — ${t("lk_email")}`, style: { minWidth: "14rem" } });
     const done = (r) => { draw(r); };
     const who = (p, account) => h("span", { class: "chip on", style: { marginInlineEnd: ".3rem" } }, p.email || p.id.slice(0, 8), " ",
-      h("button", { class: "linklike", "aria-label": t("remove"), onClick: () => guarded(async () => { if (await confirmBox(t("lk_remove_confirm", { name: s.name, who: p.email || p.id.slice(0, 8) }), { danger: true })) done(await api.post("/api/links/remove", { student_code: s.code, user_id: p.id, account })); }) }, "✕"));
+      h("button", { class: "linklike", "aria-label": t("remove"), onClick: () => guarded(async () => { if (await confirmBox(t("lk_remove_confirm", { name: s.name, who: p.email || p.id.slice(0, 8) }), { danger: true, okLabel: t("remove") })) done(await api.post("/api/links/remove", { student_code: s.code, user_id: p.id, account })); }) }, "✕"));
     return h("div", { class: "panel", style: { marginBottom: ".5rem" } }, h("b", {}, s.name),
       h("div", { class: "small" }, s.parents.length ? s.parents.map((p) => who(p, false)) : h("span", { class: "muted" }, t("lk_no_parents")),
         s.account ? [" · ", t("lk_student_acct"), " ", who(s.account, true)] : null),

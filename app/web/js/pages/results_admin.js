@@ -52,7 +52,7 @@ export async function renderResultsAdmin(root) {
         d.scale_differs ? h("div", { class: "banner warn", style: { marginTop: ".5rem" } }, icon("warn"), h("div", {}, t("ra_scale_kept", { labels: d.published_scale.map((r) => (getLang() === "en" ? r.en : r.ar)).join(" / ") }))) : null,
         h("div", { class: "row", style: { marginTop: ".6rem" } },
           d.released
-            ? h("button", { class: "btn", onClick: () => guarded(async () => { if (await confirmBox(t("ra_unpublish_confirm"))) { box.dataset.stale = "1"; draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: false })); toast(t("ra_taken_back")); } }) }, icon("close"), t("ra_unpublish"))
+            ? h("button", { class: "btn", onClick: () => guarded(async () => { if (await confirmBox(t("ra_unpublish_confirm"), { okLabel: t("ra_unpublish") })) { box.dataset.stale = "1"; draw(await api.post("/api/results/release", { class_id: memo.cls, trimester: memo.tri, release: false })); toast(t("ra_taken_back")); } }) }, icon("close"), t("ra_unpublish"))
             : h("button", { class: "btn primary", disabled: !d.subjects.length, onClick: () => guarded(async () => {
               const what = [d.missing.length ? t("ra_missing", { list: d.missing.join("، ") }) : "", ...d.short.map((x) => t("ra_short_one", x))].filter(Boolean).join("\n");
               const incomplete = !!what;

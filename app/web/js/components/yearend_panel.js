@@ -53,6 +53,7 @@ export function yearEndPanel({ reloadApp }) {
           if (!ok.checked) return toast(t("ye_tick"), "error");
           if (!(await confirmBox(t("ye_srv_sure"), { okLabel: t("ye_srv_start") }))) return;
           const r = await guarded(() => api.post("/api/yearend/server", { confirm: true }));
+          if (!r) { card.querySelector(".ye-fail")?.remove(); card.append(h("div", { class: "banner warn ye-fail", role: "alert" }, icon("warn"), h("div", {}, t("ye_srv_failed")))); return; }
           if (r) show(h("div", { class: "banner ok" }, icon("check"), h("div", {}, h("b", {}, t("ye_srv_done")),
             h("ul", { class: "small" }, h("li", {}, t("ye_srv_r_moved", { n: r.moved })), h("li", {}, t("ye_srv_r_removed", { n: r.removed })), h("li", {}, t("ye_srv_r_files", { n: r.files })), h("li", {}, t("ye_srv_r_marks", { n: r.marks_archived })),
               r.stayed ? h("li", {}, t("ye_srv_r_stayed", { n: r.stayed, classes: (r.stayed_classes || []).map((c) => (getLang() === "ar" ? c.name_ar : c.name)).join(getLang() === "ar" ? "، " : ", ") })) : null,

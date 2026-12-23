@@ -663,11 +663,11 @@ begin
   if exists (select 1 from year_archive where year_label = p_label) and (exists (select 1 from grades) or exists (select 1 from results) or exists (select 1 from results_release)) then
     raise exception 'the year % is already archived and new marks were written since: give the new year its own name', p_label;
   end if;
-  with moved as (delete from grades returning *) insert into year_archive (year_label, source, row) select p_label, 'grades', to_jsonb(moved) from moved;
+  with moved as (delete from grades where true returning *) insert into year_archive (year_label, source, row) select p_label, 'grades', to_jsonb(moved) from moved;
   get diagnostics g = row_count;
-  with moved as (delete from results returning *) insert into year_archive (year_label, source, row) select p_label, 'results', to_jsonb(moved) from moved;
+  with moved as (delete from results where true returning *) insert into year_archive (year_label, source, row) select p_label, 'results', to_jsonb(moved) from moved;
   get diagnostics r = row_count;
-  with moved as (delete from results_release returning *) insert into year_archive (year_label, source, row) select p_label, 'results_release', to_jsonb(moved) from moved;
+  with moved as (delete from results_release where true returning *) insert into year_archive (year_label, source, row) select p_label, 'results_release', to_jsonb(moved) from moved;
   get diagnostics rr = row_count;
   update school_years set closed_at = coalesce(closed_at, now()) where label = p_label;
   perform audit_event('archive_school_year', 'school_years', p_label, jsonb_build_object('grades', g, 'results', r, 'results_release', rr));

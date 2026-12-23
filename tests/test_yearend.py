@@ -193,6 +193,20 @@ class TestYearEnd(helpers.AiCase):
             self.svc.yearend_server_run({"confirm": True})
         self.assertEqual(c.exception.code, "server_not_updated")
 
+    def test_any_other_server_refusal_says_it_rolled_back_and_that_trying_again_is_safe(self):
+        self.svc.yearend_run({"confirm": True})
+        self._admin()
+        def boom(name, params=None):
+            raise AppError("cloud_error", "The server said no (400). DELETE requires a WHERE clause", status=502, http=400)
+        self.fake.rpc = boom
+        with self.assertRaises(AppError) as c:
+            self.svc.yearend_server_run({"confirm": True})
+        self.assertEqual((c.exception.code, c.exception.status), ("yearend_server_failed", 502))
+        self.assertIn("undid everything", c.exception.message)
+        self.assertIn("safe", c.exception.message)
+        self.assertIn("WHERE clause", c.exception.details["server_message"])                                        # the technical text is kept for whoever fixes it
+        self.assertFalse(self.svc.yearend_preview()["last"]["server"]["done"])                                      # still pending: pressing again is allowed
+
     def test_a_file_that_cannot_be_removed_does_not_undo_the_year(self):
         self.svc.yearend_run({"confirm": True})
         self._admin()

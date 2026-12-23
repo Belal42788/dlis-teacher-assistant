@@ -21,7 +21,7 @@ class LinksMixin:
         _admin(self)
         c = self._cloud_client()
         q = urllib.parse.quote
-        students = c.select("students", f"select=code,display_name&class_id=eq.{q(class_id, safe='')}&order=display_name&limit=2000")
+        students = c.select("students", f"select=code,display_name&class_id=eq.{q(class_id, safe='')}&archived_at=is.null&order=display_name&limit=2000")
         if not students:
             return {"class_id": class_id, "students": []}
         codes = ",".join(q(s["code"], safe="") for s in students)

@@ -64,7 +64,7 @@ export async function renderLibrary(root) {
     return h("label", { class: "fx-tg", title: online ? "" : t("lb_offline") }, input, h("span", { class: "trk" }), h("span", {}, t("lf_for_students")));
   };
   async function setVisible(f, p, on) {
-    if (!on) { if (await confirmBox(t("lb_unshare_confirm"))) await post("/api/library/visible", { rel: f.rel, pid: p.id, on: false }); else draw(); return; }
+    if (!on) { if (await confirmBox(t("lb_unshare_confirm"), { okLabel: t("lb_unshare") })) await post("/api/library/visible", { rel: f.rel, pid: p.id, on: false }); else draw(); return; }
     let g = p.g;
     if (!g) {   // no grade yet: ask once, the file stays there
       g = await askGrade(f);
@@ -104,7 +104,7 @@ export async function renderLibrary(root) {
   const alsoChips = (f, p) => f.places.filter((q) => q.id !== p.id).map((q) => h("span", { class: "fx-also" }, t("fx_also", { where: whereLabel(q) })));
   const openFile = (f, folder) => guarded(() => api.post("/api/open", { path: lib.root + "/" + f.rel, folder }));
   const readPics = (f) => (f.source && f.source.pending ? h("button", { class: "btn small primary", onClick: () => tools.run(() => tools.process(f.source.id)) }, icon("spark"), t("src_read_pics", { n: f.source.pending })) : null);
-  const takeOut = (f, p) => async () => { if (p.shared && !(await confirmBox(t("lb_unshare_confirm")))) return; await post("/api/library/place/delete", { rel: f.rel, pid: p.id }); };
+  const takeOut = (f, p) => async () => { if (p.shared && !(await confirmBox(t("lb_unshare_confirm"), { okLabel: t("lb_unshare") }))) return; await post("/api/library/place/delete", { rel: f.rel, pid: p.id }); };
   const whereItem = (f) => menuItem(t("fx_where_btn"), () => whereDialog(f), { icon: "calendar" });
   const removeItem = (f, p) => menuItem(t("lf_week_remove"), takeOut(f, p), { icon: "close" });
 
@@ -151,7 +151,7 @@ export async function renderLibrary(root) {
           h("select", { class: "grow", "aria-label": t("lf_weeks_title"), onChange: async (e) => { await guarded(() => api.post("/api/library/place", { rel: cur.rel, pid: p.id, ...parseKey(e.target.value) })); await refresh(); } }, weekOpts(wkKey(p.t, p.w))),
           isOn(p) ? h("span", { class: "chip small on" }, t("lf_live")) : null,
           h("button", { class: "btn small ghost", title: t("lf_week_remove"), "aria-label": t("lf_week_remove"), disabled: cur.places.length === 1 && !p.g && wkKey(p.t, p.w) === "none",
-            onClick: async () => { if (p.shared && !(await confirmBox(t("lb_unshare_confirm")))) return; await guarded(() => api.post("/api/library/place/delete", { rel: cur.rel, pid: p.id })); await refresh(); } }, icon("trash")))),
+            onClick: async () => { if (p.shared && !(await confirmBox(t("lb_unshare_confirm"), { okLabel: t("lb_unshare") }))) return; await guarded(() => api.post("/api/library/place/delete", { rel: cur.rel, pid: p.id })); await refresh(); } }, icon("trash")))),
         h("div", { class: "row where-row", style: { marginTop: ".8rem" } }, h("b", {}, t("lf_week_add")), addG, addW,
           h("button", { class: "btn small", onClick: async () => { await guarded(() => api.post("/api/library/place/add", { rel: cur.rel, g: addG.value || null, ...parseKey(addW.value) })); await refresh(); } }, icon("plus"), t("lf_week_add_btn"))));
     };

@@ -55,7 +55,7 @@ export async function renderAdmin(root) {
       saved(r.changed.length); loadPeople();
     }) }, t("save"));
     const off = h("button", { class: p.disabled ? "btn" : "btn danger", disabled: me ? true : null, onClick: () => guarded(async () => {
-      if (!p.disabled && !await confirmBox(t("ap_disable_confirm", { name: p.name || p.email }))) return;
+      if (!p.disabled && !await confirmBox(t("ap_disable_confirm", { name: p.name || p.email }), { okLabel: t("ap_disable") })) return;
       await api.post("/api/admin/people/disable", { id: p.id, disabled: !p.disabled }); toast(t(p.disabled ? "ap_enabled" : "ap_disabled_done")); loadPeople();
     }) }, t(p.disabled ? "ap_enable" : "ap_disable"));
     const mine = c.it && (p.role === "admin" || p.roles.includes("admin"));      // IT never changes an administrator (the school server refuses it too)
