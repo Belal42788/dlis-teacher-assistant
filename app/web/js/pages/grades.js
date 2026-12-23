@@ -40,6 +40,10 @@ export async function renderGrades(root) {
 
   const plabel = partLabel;   // e.g. "Behavior (10)" / "السلوك (10)": the number is the part's own mark
   const box = h("div", {}), badBanner = h("div", { class: "banner bad", role: "alert", hidden: true }), status = h("span", { class: "muted small" }), uploaded = h("span", { class: "muted small" });
+  // «not sent yet»: stays on screen after a failed send (no internet, server said no) and goes only when a send of this very sheet lands
+  const unsent = h("div", { class: "banner warn", role: "alert", hidden: true }, icon("warn"), h("div", {}, t("gr_not_sent")));
+  let unsentFor = "";
+  const sheetKey = () => `${memo.room}|${memo.tri}|${memo.week}`;
   let data = null, inputs = [];
 
   const num = (v) => { v = asciiDigits(v).replace(",", "."); return v === "" || isNaN(+v) ? null : +v; };
@@ -156,7 +160,7 @@ export async function renderGrades(root) {
             } })),
             h("label", { class: "row small" }, t("gr_lms_max"), lmsMax)),
           h("p", { class: "muted small" }, t("gr_lms_hint")))),
-      badBanner,
+      badBanner, unsent,
       h("div", { class: "panel" },
         h("div", { class: "gr-layout" },
           h("div", { class: "gr-gridwrap" },
@@ -178,12 +182,16 @@ export async function renderGrades(root) {
             data.role === "teacher" || data.role === "admin"
               ? h("button", { class: "btn primary gr-send", onClick: () => guarded(async () => {
                 if (!(await save())) { toast(t("gr_fix_first"), "error"); return; }      // never send older marks than the ones on the screen
-                const r = await api.post("/api/grades/upload", { room_id: memo.room, trimester: memo.tri, week: memo.week });
+                let r;
+                try { r = await api.post("/api/grades/upload", { room_id: memo.room, trimester: memo.tri, week: memo.week }); }
+                catch (e) { unsentFor = sheetKey(); unsent.hidden = false; throw e; }      // guarded shows the reason; the banner stays until a send lands
+                unsentFor = ""; unsent.hidden = true;
                 toast(t("gr_sent", { n: r.sent })); if (r.refused?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_refused", { n: r.refused.length }), ": ", r.refused.slice(0, 8).join("، ")))); if (r.missing.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_missing", { n: r.missing.length }), ": ", r.missing.slice(0, 8).join("، ")))); if (r.ambiguous?.length) box.prepend(h("div", { class: "banner warn" }, icon("warn"), h("div", {}, t("gr_ambiguous", { n: r.ambiguous.length }), ": ", r.ambiguous.slice(0, 8).join("، ")))); data.uploaded = new Date().toISOString().slice(0, 10); uploaded.textContent = t("gr_uploaded_on", { d: data.uploaded });
               }) }, icon("send"), t("gr_upload"))
               : h("p", { class: "muted small" }, t("gr_need_login"), " ", h("a", { href: "#/settings" }, t("nav_settings"))))),
         h("div", { class: "row", style: { marginTop: ".6rem" } }, status, h("span", { class: "grow" }), uploaded)));
     uploaded.textContent = data.uploaded ? t("gr_uploaded_on", { d: data.uploaded }) : "";
+    unsent.hidden = unsentFor !== sheetKey();
     recompute();
   }
   async function load() {

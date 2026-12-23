@@ -1,6 +1,6 @@
 "use strict";
 // The family portal: sign in, then Home / Study / Talk. One page, no build step.
-import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, errText, say, toast, CFG, getSize, setSize, lastEmail, lsWipe } from "./core.js";
+import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, ended, errText, say, toast, CFG, getSize, setSize, lastEmail, lsWipe } from "./core.js";
 import "./i18n.js";
 import { S, kid, kidName, kidShort, loadAccount, forget, refreshUnread } from "./data.js";
 import { viewHome, viewWeek, viewFiles, viewGrades, viewResults, viewNews } from "./study.js";
@@ -190,15 +190,17 @@ async function render() {
     const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, results: viewResults, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
     await view(body, ctx); paintNew();
   } catch (e) {
-    if (e.message === "signedout") return landingScreen();
+    if (e.message === "signedout") return signedOut();
     clear(body, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: () => { forget(); render(); } }, t("retry")));
   }
 }
 
+// a session the server ended says so on the login screen; a person who was never signed in (or signed out on purpose) sees the school page
+function signedOut() { if (ended.v) { ended.v = false; return loginScreen(false, t("sessionEnded")); } return landingScreen(); }
 const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("span", {}, "DLIS"), h("i", {}));
 async function boot() {
   clear(app, bootScreen());
-  try { await loadAccount(); } catch (e) { if (e.message === "signedout") return landingScreen(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
+  try { await loadAccount(); } catch (e) { if (e.message === "signedout") return signedOut(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
   route.tab = "home"; trail.length = 0;
   render();

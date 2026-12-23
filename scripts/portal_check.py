@@ -304,6 +304,14 @@ with sync_playwright() as p:
     back(); pg.wait_for_function("(w) => document.querySelector('.sub [aria-current=page]').innerText === w", arg=week); back(); pg.wait_for_selector(".hero h1"); assert exited() == 1
     back(); assert exited() == 2, "from Home the app closes"
     assert not errs, errs; pg.context.close()
+    # ------------------------------------------------ a session the server really ended says so; signing out on purpose does not
+    ROLE.update(v="parent", nokids=False); pg, errs = fresh(b, 390)
+    pg.wait_for_selector("#em"); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1")
+    ROT.update(on=True, valid=set(), n=0)                                                    # from now on every refresh token is refused
+    pg.context.clock.set_fixed_time("2026-11-30T14:00:00"); pg.reload()
+    pg.wait_for_selector("#em"); pg.wait_for_selector("text=الجلسة خلصت"), "the sign-in screen says the session ended"
+    ROT.update(on=False)
+    assert not errs, errs; pg.context.close()
     b.close()
 import time
 print(f"portal ok ({time.perf_counter() - T0:.0f}s)")

@@ -39,6 +39,34 @@ def _svc(srv, **cloud):
     return svc
 
 
+class LinkedServer(FakeServer):
+    """A teacher the administration linked to g5-a directly (teacher_classes), whose name is written in no lesson of the class timetable."""
+    def select(self, table, query="select=*"):
+        if table == "teacher_classes":
+            return [{"class_id": "g5-a"}, {"class_id": "not a class"}]
+        return super().select(table, query)
+
+
+class TestLinkedOnly(unittest.TestCase):
+    def test_the_direct_class_link_alone_is_enough_for_the_students(self):
+        srv = LinkedServer({"g5-a": ["علي", "منى"]})
+        svc = _svc(srv, **CONNECTED)
+        svc._school_name = lambda c: "Linked Only"
+        look = svc.school_classes_pull()
+        self.assertFalse(look.get("mismatch"))
+        self.assertTrue(look["linked"])
+        self.assertEqual([(c["id"], c["server"]) for c in look["classes"]], [("g5-a", 2)])
+        done = svc.school_classes_pull({"apply": True})
+        self.assertTrue(done["applied"])
+        self.assertEqual([r["id"] for r in svc.get_structure()["rooms"]], ["g5-a"])                 # only the linked class, no timetable was invented
+        self.assertEqual(svc.get_students("g5-a")["names"], ["علي", "منى"])
+
+    def test_without_a_link_the_old_name_mismatch_message_stays(self):
+        svc = _svc(FakeServer({"g5-a": ["علي"]}), **CONNECTED)
+        svc._school_name = lambda c: "Nobody Known"
+        self.assertTrue(svc.school_classes_pull()["mismatch"])
+
+
 class TestSchoolClasses(unittest.TestCase):
     def test_a_connected_teacher_cannot_type_students_or_add_classes(self):
         svc = _svc(FakeServer({}), **CONNECTED)
@@ -204,3 +232,21 @@ class TestNameFromTheSchoolAccount(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdminServer(FakeServer):
+    def select(self, table, query="select=*"):
+        if table == "classes":
+            return [{"id": "g5-a"}, {"id": "g6-a"}]
+        return super().select(table, query)
+
+
+class TestAdministrationBringsTheWholeSchool(unittest.TestCase):
+    def test_an_administration_account_gets_every_school_class_not_a_hand_picked_list(self):
+        svc = _svc(AdminServer({"g5-a": ["علي"], "g6-a": ["منى"]}), **{**CONNECTED, "role": "admin"})
+        svc._school_name = lambda c: "Head Office"
+        look = svc.school_classes_pull()
+        self.assertTrue(look["linked"] and not look.get("mismatch"))
+        self.assertEqual([c["id"] for c in look["classes"]], ["g5-a", "g6-a"])
+        svc.school_classes_pull({"apply": True})
+        self.assertEqual([r["id"] for r in svc.get_structure()["rooms"]], ["g5-a", "g6-a"])

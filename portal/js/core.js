@@ -118,13 +118,14 @@ export async function auth(path, body) {
 // One refresh at a time. The server gives a NEW refresh token every time the old one is used, so when the site opens with an old access token and several
 // requests ask at once, the second one would use a token that is already spent and the family would be signed out for nothing.
 let refreshing = null;
+export const ended = { v: false };                                                                      // true after the server refused the refresh token: the screen says the session ended instead of just showing the school page
 async function refreshNow(s) {
   try { await auth("token?grant_type=refresh_token", { refresh_token: s.refresh }); }
   catch (e) {
     if (e instanceof NetErr || !e.status || e.status >= 500 || e.status === 429) throw new NetErr();   // the server is busy or unreachable: stay signed in and try again later
     const now = store.get();
     if (now && now.refresh !== s.refresh && Date.now() < now.exp) return now.access;                    // another tab already made a new one
-    store.set(null); throw new Error("signedout");                                                    // only a refused refresh token ends the sign-in
+    store.set(null); ended.v = true; throw new Error("signedout");                                                    // only a refused refresh token ends the sign-in
   }
   return store.get().access;
 }

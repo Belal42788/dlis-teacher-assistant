@@ -27,6 +27,19 @@ class TestStageTimes(unittest.TestCase):
         old = {s["period"]: s for s in sessions_on(date(2026, 11, 29), tt, cal, structure)}
         self.assertEqual(old["4"]["start"], "10:15")
 
+    def test_a_lesson_at_another_time_is_shown_as_the_period_of_that_time_with_the_class_number_as_a_note(self):
+        """A KG lesson that is lesson 3 for the class but happens at 10:15 is the teacher's period 4: the screen shows 4 and says «for them 3»."""
+        bell = paths.bell_schedule()
+        structure = Structure(stages=[Stage(id="kg", name="KG"), Stage(id="high_school", name="High")],
+                              grades=[Grade(id="kg1", name="KG1", stage_id="kg"), Grade(id="g10", name="G10", stage_id="high_school")],
+                              rooms=[Room(id="kg1-a", grade_id="kg1", name="KG1 A"), Room(id="g10-a", grade_id="g10", name="G10 A")])
+        tt = Timetable(periods=[Period(**p) for p in bell["periods"]], grid={"Sunday": {"3": "kg1-a", "1": "g10-a"}})
+        cal = AcademicCalendar(Calendar(trimesters=[Trimester(name="T1", start="2026-09-01", end="2026-12-31")]), ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"])
+        sun = {s["period"]: s for s in sessions_on(date(2026, 11, 29), tt, cal, structure, bell["stages"])}
+        self.assertEqual((sun["3"]["shown_period"], sun["3"]["class_period"]), ("4", "3"))
+        self.assertNotIn("shown_period", sun["1"])                                                   # a lesson at the main time says nothing extra
+        self.assertNotIn("shown_period", {s["period"]: s for s in sessions_on(date(2026, 11, 29), tt, cal, structure)}["3"])      # no own bell given: no note
+
     def test_the_school_times_match_the_real_class_timetables(self):
         """The stage lists have 8 lessons like the main one, in order, never overlapping, and the break sits where it says."""
         bell = paths.bell_schedule()

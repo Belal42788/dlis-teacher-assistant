@@ -15,7 +15,7 @@ function confirmList(f, structure) {
       c.new_class ? h("span", { class: "muted small" }, " · ", t("sc_new")) : null);
     modal({
       title: t("sc_title"), wide: true, onClose: () => finish(false),
-      body: h("div", {}, h("p", {}, t("sc_confirm", { n: f.lessons, name: f.matched[0] || f.name, c: f.classes.length })), h("ul", { class: "sc-list" }, f.classes.map(line)),
+      body: h("div", {}, h("p", {}, f.linked ? t("sc_confirm_linked", { c: f.classes.length }) : t("sc_confirm", { n: f.lessons, name: f.matched[0] || f.name, c: f.classes.length })), h("ul", { class: "sc-list" }, f.classes.map(line)),
         h("p", { class: "muted small" }, t("sc_note_keep"))),
       actions: [{ label: t("cancel"), onClick: () => finish(false) }, { label: t("sc_go"), kind: "primary", onClick: () => finish(true) }],
     });
@@ -31,7 +31,7 @@ export async function pullFromSchool(structure) {
       actions: [{ label: t("close"), kind: "primary" }] });
     return false;
   }
-  if (!f.lessons) { toast(t("sc_no_lessons", { name: f.name || "—" }), "error"); return false; }
+  if (!f.lessons && !f.linked) { toast(t("sc_no_lessons", { name: f.name || "—" }), "error"); return false; }
   if (!(await confirmList(f, structure))) return false;
   const r = await guarded(() => api.post("/api/structure/from-school", { apply: true }));
   if (!r || !r.applied) return false;

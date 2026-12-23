@@ -162,7 +162,8 @@ export function startWizard(root, onFinished, startAt) {
 
     async classes(v) {
       state.structure = await api.get("/api/structure");
-      if ((await api.get("/api/cloud")).managed) {        // connected to a school: the classes come from the school, nothing is picked by hand
+      const cl = await api.get("/api/cloud");
+      if (cl.managed || (cl.signed_in && cl.role === "admin" && cl.mode === "online")) {        // connected to a school (the administration too): the classes come from the school, nothing is picked by hand
         v.skippable = true;
         return h("div", {}, h("h1", {}, t("classes_title")), h("p", { class: "lead" }, t("sc_wiz_lead")),
           h("div", { class: "panel" }, state.structure.rooms.length ? h("p", {}, t("sc_have", { n: state.structure.rooms.length })) : null, pullButton(async () => { state.structure = await api.get("/api/structure"); show("classes"); }, state.structure)));

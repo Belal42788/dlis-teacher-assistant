@@ -26,12 +26,12 @@ def sessions_on(d: date, tt: Timetable, cal: AcademicCalendar, structure: Struct
     for p in tt.periods:
         room_id = (tt.grid.get(day, {}) or {}).get(p.name, "")
         if room_id and p.name not in cancelled and room_id in rooms:
-            out.append(_session(p, room_id, rooms, extra=False, own=stage_times(structure, rooms[room_id].grade_id, stages)))
+            out.append(_session(p, room_id, rooms, extra=False, own=stage_times(structure, rooms[room_id].grade_id, stages), periods=tt.periods))
     for extra in override.get("extra", []):
         p = next((x for x in tt.periods if x.name == str(extra.get("period"))), None)
         room_id = extra.get("room_id", "")
         if p and room_id in rooms:
-            out.append({**_session(p, room_id, rooms, extra=True, own=stage_times(structure, rooms[room_id].grade_id, stages)), "kind": extra.get("kind", ""), "note": extra.get("note", "")})
+            out.append({**_session(p, room_id, rooms, extra=True, own=stage_times(structure, rooms[room_id].grade_id, stages), periods=tt.periods), "kind": extra.get("kind", ""), "note": extra.get("note", "")})
     order = {p.name: i for i, p in enumerate(tt.periods)}
     out.sort(key=lambda s: order.get(s["period"], 99))
     return out
@@ -43,15 +43,28 @@ def cancelled_on(d: date, tt: Timetable, structure: Structure, stages: dict | No
     cancelled = {str(x) for x in override.get("cancel", [])}
     rooms = {r.id: r for r in structure.rooms}
     day = WEEKDAYS[d.weekday()]
-    return [_session(p, (tt.grid.get(day, {}) or {})[p.name], rooms, extra=False, own=stage_times(structure, rooms[(tt.grid.get(day, {}) or {})[p.name]].grade_id, stages)) for p in tt.periods
+    return [_session(p, (tt.grid.get(day, {}) or {})[p.name], rooms, extra=False, own=stage_times(structure, rooms[(tt.grid.get(day, {}) or {})[p.name]].grade_id, stages), periods=tt.periods) for p in tt.periods
             if p.name in cancelled and (tt.grid.get(day, {}) or {}).get(p.name) in rooms]
 
 
-def _session(p, room_id, rooms, extra: bool, own: dict | None = None) -> dict:
+def _slot_at(start: str, periods) -> str:
+    """The period of the main schedule that a lesson starting at this time falls in ("" when none does): the teacher's own period number for it."""
+    for q in periods or []:
+        if q.start and q.end and q.start <= start < q.end:
+            return str(q.name)
+    return ""
+
+
+def _session(p, room_id, rooms, extra: bool, own: dict | None = None, periods=None) -> dict:
     r = rooms[room_id]
     start, end = (own or {}).get(p.name, (p.start, p.end))
-    return {"period": p.name, "start": start or p.start, "end": end or p.end, "room_id": room_id,
-            "grade_id": r.grade_id, "extra": extra}
+    out = {"period": p.name, "start": start or p.start, "end": end or p.end, "room_id": room_id,
+           "grade_id": r.grade_id, "extra": extra}
+    # A class with its own bell (KG, primary) has its lesson number at another time: the lesson is the teacher's period of that TIME, and the class's own number is a note under it.
+    slot = _slot_at(out["start"], periods) if (own or {}).get(p.name) else ""
+    if slot and slot != str(p.name):
+        out["shown_period"], out["class_period"] = slot, str(p.name)
+    return out
 
 
 def room_session_days(room_id: str, tt: Timetable, working_days: list[str]) -> list[str]:

@@ -107,7 +107,7 @@ export async function renderToday(root) {
     return h("div", { class: "nextbar" },
       h("div", { class: "nb-cd" }, h("b", { class: "nb-num" }, "—"), h("small", { class: "nb-unit" })),
       h("div", { class: "nb-txt" }, h("div", { class: "nb-lab" }),
-        h("h2", {}, room ? roomLabel(room, structure) : s.room_id, " · ", t("ch_period_n", { n: s.period })),
+        h("h2", {}, room ? roomLabel(room, structure) : s.room_id, " · ", t("ch_period_n", { n: s.shown_period || s.period })),
         s.plan && s.plan.topic ? h("div", { class: "nb-plan" }, icon("file"), " ", s.plan.topic, s.plan.slides ? ` · ${t("tn_slides_n", { n: s.plan.slides })}` : "") : null),
       h("div", { class: "nb-btns" },
         h("button", { class: "btn small primary", onClick: () => openLog(s) }, icon("file"), logged(s) ? t("log_edit") : t("log_lesson")),
@@ -130,7 +130,7 @@ export async function renderToday(root) {
           h("div", { class: "what" },
             h("div", { class: "l1" }, h("b", {}, room ? roomLabel(room, structure) : s.room_id),
               s.kind ? h("span", { class: `kind ${s.kind}` }, t(`ch_kind_${s.kind}`)) : null),
-            h("div", { class: "l2" }, h("span", { class: "muted small" }, t("ch_period_n", { n: s.period })), h("span", { class: "muted small meta" }, t("students_n", { n: room?.student_count ?? 0 })),
+            h("div", { class: "l2" }, h("span", { class: "muted small" }, t("ch_period_n", { n: s.shown_period || s.period }), s.class_period ? h("span", { class: "own-no", title: t("ch_for_them_tip") }, " · ", t("ch_for_them", { n: s.class_period })) : null), h("span", { class: "muted small meta" }, t("students_n", { n: room?.student_count ?? 0 })),
               s.note ? h("span", { class: "muted small" }, s.note) : null, plan, last)),
           h("div", { class: "acts" },
             h("div", { class: "cd" }, h("b", { class: "cd-n" }), h("small", { class: "cd-u" })),   // the time left: shown only while this lesson runs
