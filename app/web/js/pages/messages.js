@@ -72,7 +72,7 @@ export async function renderMessages(root) {
   function fillList(list, pane) {
     list.replaceChildren(...data.threads.map((th) => h("button", { class: "ms-item" + (th.unread ? " unread" : "") + (th.id === sel ? " on" : ""), onClick: () => { sel = th.id; page.querySelector(".ms-wrap")?.classList.add("open"); fillList(list, pane); openTalk(pane); } },
       h("span", { class: "ms-avatar" }, [...(th.student_name || "?")][0]),
-      h("span", { class: "ms-tx" }, h("b", {}, th.student_name || "—", h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindName(th.kind))),
+      h("span", { class: "ms-tx" }, h("b", {}, h("span", { class: "ms-nm" }, th.student_name || "—"), " ", h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindName(th.kind))),
         h("small", {}, [th.class_name, data.role === "admin" ? th.teacher_name : ""].filter(Boolean).join(" · ")), h("small", { class: "ms-last" }, th.last_body || "—")),
       h("span", { class: "ms-when" }, th.last_at ? clock(th.last_at) : "", th.unread_n ? h("span", { class: "dot-count", title: t("ms_unread_n", { n: th.unread_n }) }, th.unread_n > 99 ? "99+" : String(th.unread_n)) : null))));
   }

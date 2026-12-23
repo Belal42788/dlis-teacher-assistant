@@ -6,7 +6,7 @@ import { fmtShort } from "../labels.js";
 // A short line saying where the class stopped last time (used on Today and on the Lesson log page).
 export function lastLine(e) {
   if (!e) return null;
-  const bits = [e.topic, e.slide ? t("log_slide_of", { n: `\u2066${e.slide}${e.total ? ` / ${e.total}` : ""}\u2069`, total: "" }) : ""].filter(Boolean).join(" · ");
+  const bits = [e.topic, e.slide ? t("log_slide_of", { n: `\u2066${e.slide}${e.total ? `\u00a0/\u00a0${e.total}` : ""}\u2069`, total: "" }) : ""].filter(Boolean).join(" · ");
   return h("div", { class: "last-log" },
     h("div", { class: "small muted" }, `${t("log_last_time")} (${fmtShort(e.date)}): `, h("b", {}, bits || "—")),
     e.total && e.slide ? h("div", { class: "progress", "aria-hidden": "true" }, h("i", { style: { width: `${Math.min(100, Math.round(e.slide / e.total * 100))}%` } })) : null,

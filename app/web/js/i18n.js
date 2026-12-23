@@ -22,5 +22,6 @@ export async function setLang(l) {
 export const hasKey = (k) => Object.prototype.hasOwnProperty.call(packs[lang] || packs.en || {}, k);
 export function t(key, vars) {
   const s = (packs[lang] && packs[lang][key]) ?? (packs.en && packs.en[key]) ?? key;
-  return vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? "")) : s;
+  // "{n|message|messages}" picks the singular when n is 1 (English "1 new message", "2 new messages")
+  return vars ? s.replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (_, k, one, many) => (+vars[k] === 1 ? one : many)).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? "")) : s;
 }

@@ -87,8 +87,7 @@ export function startWizard(root, onFinished, startAt) {
           h("button", { class: "btn", onClick: async () => {
             const p = await pickFolder({ title: t("choose_folder"), start: chosen });
             if (p) { chosen = p; box.textContent = p; }
-          } }, icon("folder"), t("choose_other_folder"))),
-        h("div", { class: "banner info" }, icon("info"), h("div", {}, t("folder_cloud_tip"))));
+          } }, icon("folder"), t("choose_other_folder"))));         // the lead above already says everything; the second banner repeated it
     },
 
     // Work with the school server (sign in) or on this computer only (offline). Asked once; it can be changed in Settings.

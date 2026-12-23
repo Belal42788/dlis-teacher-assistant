@@ -1019,7 +1019,7 @@ html[dir="ltr"] .btn { white-space: normal; }
 .mo-d { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 76px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 9px; background: #fff; font: inherit; text-align: start; cursor: pointer; overflow: hidden; }
 .mo-d:hover { border-color: var(--blue); }
 .mo-n { font-weight: 800; }
-.mo-d small { display: block; max-width: 100%; font-size: .72rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-d small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; font-size: .72rem; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; }   /* an event name may take two lines before it is cut */
 .mo-d .mo-h { color: var(--margin); font-weight: 700; }
 .mo-d .mo-e { color: var(--ink-2); padding-inline-start: .8em; position: relative; }
 .mo-d .mo-e::before { content: ""; position: absolute; inset-inline-start: 0; top: .45em; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
@@ -1167,8 +1167,12 @@ table.grid td select.filled { --tone: var(--blue); background-color: #fff; borde
 
 /* ---------- My files: the week plan for parents, under the week header ---------- */
 .fx-plan { border: 1px solid #d5e1ea; border-radius: 12px; background: #fff; margin: 0 0 1rem; }
-.fx-plan > summary { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; cursor: pointer; }
-.fx-plan[open] > summary { border-bottom: 1px solid #e3ebf2; }
+.fx-plan > summary { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; cursor: pointer; list-style: none; background: var(--blue-wash); border-radius: 12px; }
+.fx-plan > summary::-webkit-details-marker { display: none; }
+.fx-plan > summary::after { content: ""; margin-inline-start: auto; width: .55rem; height: .55rem; border-inline-end: 2px solid var(--blue); border-bottom: 2px solid var(--blue); transform: rotate(45deg); transition: transform .15s; }   /* the arrow that says "this opens" */
+.fx-plan[open] > summary::after { transform: rotate(225deg); }
+.fx-plan > summary:hover { filter: brightness(.97); }
+.fx-plan[open] > summary { border-bottom: 1px solid #e3ebf2; border-end-start-radius: 0; border-end-end-radius: 0; }
 .fx-plan-in { padding: .8rem 1rem 1rem; display: grid; gap: .6rem; }
 .fx-plan-in .field textarea { width: 100%; }
 
@@ -1419,3 +1423,11 @@ table.grid.ctt td.brk { background: color-mix(in srgb, var(--blue) 8%, transpare
 .gr-keys kbd { padding: .05rem .4rem; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--sheet); font-size: .75rem; }
 .gr-send { width: 100%; justify-content: center; }
 @media (max-width: 1000px) { .gr-layout { flex-direction: column; } .gr-side { position: static; flex-basis: auto; width: 100%; } }
+
+/* Messages: the student's name and the label next to it are two things, not one run of words */
+.ms-tx > b { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
+.ms-tx > b .chip { font-weight: 600; }
+
+/* the timetable grid: copy one day's row to the other days */
+.tt-copy { display: inline-grid; place-items: center; margin-top: .3rem; padding: .15rem .35rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); color: var(--blue); font: inherit; font-size: .72rem; cursor: pointer; }
+.tt-copy:hover { border-color: var(--blue); }

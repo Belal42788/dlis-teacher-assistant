@@ -74,8 +74,8 @@ export function monthView({ cal, ov, idx, workingDays, view, onMove, onDay }) {
       const cls = ["mo-d", !inMonth ? "mute" : "", !working.has(NAMES[dow(iso)]) ? "off" : "", holName ? "hol" : "", iso === today ? "today" : ""].filter(Boolean).join(" ");
       cells.push(h("button", { type: "button", class: cls, "aria-label": `${fmtDate(iso)}${holName ? ` · ${holName}` : ""}`, onClick: () => onDay(iso) },
         h("span", { class: "mo-n" }, Number(iso.slice(8))),
-        holName ? h("small", { class: "mo-h", dir: "auto" }, holName) : null,
-        ...evs.slice(0, holName ? 1 : 2).map((n) => h("small", { class: "mo-e", dir: "auto" }, localName(n))),
+        holName ? h("small", { class: "mo-h", dir: "auto", title: holName }, holName) : null,
+        ...evs.slice(0, holName ? 1 : 2).map((n) => h("small", { class: "mo-e", dir: "auto", title: localName(n) }, localName(n))),
         evs.length > (holName ? 1 : 2) ? h("small", { class: "mo-more" }, `+${evs.length - (holName ? 1 : 2)}`) : null));
     }
   }
