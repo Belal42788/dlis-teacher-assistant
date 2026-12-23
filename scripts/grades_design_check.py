@@ -58,6 +58,18 @@ with sync_playwright() as p:
     tri, week = sels.nth(1).input_value(), sels.nth(2).input_value()                  # the page opens on the current week
     got = call("GET", f"/api/grades?room={rid}&tri={tri}&week={week}")["students"][1]
     check(got["absent"] and got["marks"].get("behavior") == 4, f"saved: {got}")
+    # a mark above its maximum is flagged at once, is not in the total, and does not stop the rest of the sheet from being saved
+    r4 = pg.locator(".gr-table tbody tr:nth-child(4)")
+    r4.locator(".gr-in").nth(0).fill("99")
+    check(r4.locator(".gr-in").nth(0).get_attribute("aria-invalid") == "true", "99 in a part out of 10 must be flagged at once")
+    check(pg.locator(".banner.bad").is_visible(), "the red notice must show")
+    check(r4.locator(".gr-tot b").inner_text() == "—", "a wrong mark is not in the total")
+    r5 = pg.locator(".gr-table tbody tr:nth-child(5)")
+    r5.locator(".gr-in").nth(0).fill("7")
+    pg.wait_for_timeout(1500)
+    pg.reload(); pg.wait_for_selector(".gr-table tbody tr .gr-in")
+    check(pg.locator(".gr-table tbody tr:nth-child(5) .gr-in").nth(0).input_value() == "7", "the valid mark typed after the wrong one must be saved")
+    check(pg.locator(".gr-table tbody tr:nth-child(4) .gr-in").nth(0).input_value() == "", "the wrong mark is not saved")
     if SHOT:
         pg.screenshot(path=SHOT, full_page=True)
     b.close()

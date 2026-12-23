@@ -39,21 +39,24 @@ export async function renderGrades(root) {
   roomSel.value = memo.room; triSel.value = memo.tri; drawWeeks();
 
   const plabel = partLabel;   // e.g. "Behavior (10)" / "السلوك (10)": the number is the part's own mark
-  const box = h("div", {}), status = h("span", { class: "muted small" }), uploaded = h("span", { class: "muted small" });
+  const box = h("div", {}), badBanner = h("div", { class: "banner bad", role: "alert", hidden: true }), status = h("span", { class: "muted small" }), uploaded = h("span", { class: "muted small" });
   let data = null, inputs = [];
 
   const num = (v) => { v = asciiDigits(v).replace(",", "."); return v === "" || isNaN(+v) ? null : +v; };
+  const valid = (el) => (el.getAttribute("aria-invalid") === "true" ? "" : asciiDigits(el.value));      // a wrong mark is not sent; everything else is
   const collect = () => ({ room_id: data.room_id, trimester: data.trimester, week: data.week, lms_max: num(lmsMax.value) || 0,
-    rows: inputs.map((r) => ({ name: r.name, absent: r.abs.checked, marks: Object.fromEntries([...Object.entries(r.parts).map(([k, el]) => [k, asciiDigits(el.value)]), ["lms", r.lms ? asciiDigits(r.lms.value) : ""]].filter(([, v]) => v !== "")) })) });
+    rows: inputs.map((r) => ({ name: r.name, absent: r.abs.checked, marks: Object.fromEntries([...Object.entries(r.parts).map(([k, el]) => [k, valid(el)]), ["lms", r.lms ? valid(r.lms) : ""]].filter(([, v]) => v !== "")) })) });
   let timer = null, loadSeq = 0, saving = Promise.resolve(true);
-  const later = () => { status.textContent = "…"; clearTimeout(timer); timer = setTimeout(save, 700); };
+  const later = () => { outOfRange(); recompute(); status.textContent = "…"; clearTimeout(timer); timer = setTimeout(save, 700); };      // a wrong mark is flagged the moment it is typed
   // A mark outside its range is marked in red and nothing is sent until it is fixed (the server refuses the whole sheet for one bad mark).
   function outOfRange() {
     let bad = 0;
     inputs.forEach((r) => {
       const all = [...Object.entries(r.parts).map(([k, el]) => [el, data.parts.find((p) => p.key === k).max]), ...(r.lms ? [[r.lms, +lmsMax.value || 100]] : [])];
-      all.forEach(([el, max]) => { const v = num(el.value), isBad = el.value !== "" && (v === null || v < 0 || v > max); el.setAttribute("aria-invalid", String(isBad)); if (isBad) bad++; });
+      all.forEach(([el, max]) => { const v = num(el.value), isBad = el.value !== "" && (v === null || v < 0 || v > max); el.setAttribute("aria-invalid", String(isBad)); el.title = isBad ? t("gr_max_is", { n: max }) : ""; if (isBad) bad++; });
     });
+    badBanner.hidden = !bad;
+    if (bad) badBanner.replaceChildren(icon("warn"), h("div", {}, t("gr_bad_banner", { n: bad })));
     return bad;
   }
   // Saves what is on the screen for the sheet it was loaded for; true when it is saved (or there is nothing to save).
@@ -61,11 +64,11 @@ export async function renderGrades(root) {
     clearTimeout(timer); timer = null;
     saving = saving.then(async () => {
       if (!data) return true;
-      if (outOfRange()) { status.textContent = t("gr_out_of_range"); return false; }
+      const bad = outOfRange();                              // the wrong marks stay on the screen in red; the rest of the sheet is saved
       const r = await guarded(() => api.put("/api/grades", collect()));
       if (!r) { status.textContent = t("gr_not_saved"); return false; }
-      if (r.room_id === data.room_id && r.trimester === data.trimester && r.week === data.week) { data = r; status.textContent = t("gr_saved"); recompute(); }
-      return true;
+      if (r.room_id === data.room_id && r.trimester === data.trimester && r.week === data.week) { data = r; status.textContent = bad ? t("gr_out_of_range") : t("gr_saved"); recompute(); }
+      return !bad;
     });
     return saving;
   }
@@ -81,9 +84,9 @@ export async function renderGrades(root) {
     const full = data.parts.reduce((a, p) => a + p.max, 0);
     let sum = 0, n = 0, empty = 0, cells = 0, absent = 0, hi = null, lo = null;
     inputs.forEach((r) => {
-      const boxes = Object.values(r.parts);
-      const typed = boxes.some((el) => el.value !== "");
-      const tot = Math.round(boxes.reduce((a, el) => a + (num(el.value) || 0), 0) * 100) / 100;
+      const boxes = Object.values(r.parts), okBox = (el) => el.getAttribute("aria-invalid") !== "true";
+      const typed = boxes.some((el) => el.value !== "" && okBox(el));
+      const tot = Math.round(boxes.reduce((a, el) => a + (okBox(el) ? num(el.value) || 0 : 0), 0) * 100) / 100;      // a wrong mark is not in the total
       r.total.textContent = typed ? String(tot) : "—";        // nothing marked yet is a dash, not a zero score (the Results page does the same)
       r.row.classList.toggle("abs", r.abs.checked);
       r.tag.hidden = !r.abs.checked;
@@ -153,6 +156,7 @@ export async function renderGrades(root) {
             } })),
             h("label", { class: "row small" }, t("gr_lms_max"), lmsMax)),
           h("p", { class: "muted small" }, t("gr_lms_hint")))),
+      badBanner,
       h("div", { class: "panel" },
         h("div", { class: "gr-layout" },
           h("div", { class: "gr-gridwrap" },

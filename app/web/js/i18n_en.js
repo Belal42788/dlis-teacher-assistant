@@ -490,4 +490,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
  page_stuck: "It is taking too long. Check the connection, then try again. If it keeps happening, close the program and open it again.",
  gr_of: "of {n}", gr_summary: "Class summary", gr_n_students: "{n} {n|student|students}", gr_avg_class: "Class average", gr_highest: "Highest", gr_lowest: "Lowest", gr_absences: "Absences", gr_absent_kept: "An absent student's marks are kept and counted in the average", gr_empty_cells: "Boxes still empty", gr_all_filled: "Every box is filled", gr_next_box: "next box", gr_box_below: "box below",
  tt_copy: "Copy to all days", tt_copy_ask: "Copy {day}'s lessons to every other day? The lessons already there will be replaced.",
+ gr_max_is: "The most this box accepts is {n}", gr_bad_banner: "{n} {n|mark is|marks are} above the maximum (in red). {n|It is|They are} NOT saved until corrected; everything else is saved.",
 };
