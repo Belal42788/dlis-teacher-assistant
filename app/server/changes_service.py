@@ -67,9 +67,21 @@ class ChangesMixin:
                 raise AppError("no_session", "There is no lesson in that period.", status=409)
             clear(period)
         elif action == "uncancel":
-            if extra_at(period):          # another lesson (a cover or a moved one) took this period: bringing the old one back would double-book it
+            moved = [x for x in ov["extra"] if x.get("kind") == "moved" and str(x.get("from")) == period]
+            if moved:                     # the lesson was MOVED away from this period: bringing it back undoes the move (the moved copy goes, and so does the other half of a swap), it does not add a second copy
+                undo = {period}
+                while True:
+                    more = [x for x in ov["extra"] if x.get("kind") == "moved" and (str(x.get("from")) in undo or str(x.get("period")) in undo)]
+                    grown = undo | {str(x.get("from")) for x in more if x.get("from")} | {str(x.get("period")) for x in more}
+                    if grown == undo:
+                        break
+                    undo = grown
+                ov["extra"] = [x for x in ov["extra"] if not (x.get("kind") == "moved" and (str(x.get("from")) in undo or str(x.get("period")) in undo))]
+                ov["cancel"] = [x for x in ov["cancel"] if x not in undo]
+            elif extra_at(period):        # another lesson (a cover) took this period: bringing the old one back would double-book it
                 raise AppError("period_busy", "Another lesson is in that period now.", status=409)
-            ov["cancel"] = [x for x in ov["cancel"] if x != period]
+            else:
+                ov["cancel"] = [x for x in ov["cancel"] if x != period]
         elif action == "cover":
             room = str(b.get("room_id", ""))
             if room not in rooms:
@@ -87,9 +99,9 @@ class ChangesMixin:
             note = (extra_at(period) or {}).get("note", "")
             clear(period)
             clear(to)
-            ov["extra"].append({"period": to, "room_id": ra, "kind": "moved", "note": note})
+            ov["extra"].append({"period": to, "room_id": ra, "kind": "moved", "note": note, "from": period})
             if rb:  # swap
-                ov["extra"].append({"period": period, "room_id": rb, "kind": "moved", "note": ""})
+                ov["extra"].append({"period": period, "room_id": rb, "kind": "moved", "note": "", "from": to})
         else:
             raise AppError("invalid_data", "Unknown change.")
 

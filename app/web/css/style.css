@@ -74,8 +74,9 @@ button, .btn { font: inherit; cursor: pointer; }
   background: var(--sheet); color: var(--ink); font-weight: 600; font-size: .95rem; text-decoration: none; white-space: nowrap;
 }
 .btn:hover { border-color: var(--blue); background: var(--blue-wash); }
-.btn.primary { background: linear-gradient(180deg, #3a91b9, var(--blue)); border-color: var(--blue-dark); color: #fff; box-shadow: 0 1px 2px rgba(35, 104, 135, .35); }
-.btn.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+/* The button's colour is a solid colour with the gradient on top. When the hover rule used to replace the whole `background`, the gradient vanished at once while the colour faded in from transparent, which showed as a white flash. */
+.btn.primary { background-color: var(--blue); background-image: linear-gradient(180deg, #3a91b9, var(--blue)); border-color: var(--blue-dark); color: #fff; box-shadow: 0 1px 2px rgba(35, 104, 135, .35); }
+.btn.primary:hover { background-color: var(--blue-dark); background-image: linear-gradient(180deg, #2c7a9f, var(--blue-dark)); border-color: var(--blue-dark); }
 .btn.danger { color: var(--margin); border-color: #ebbcb7; }
 .btn.danger:hover { background: var(--margin-wash); border-color: var(--margin); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--blue); }
@@ -508,6 +509,8 @@ h1, h2, h3, .top .brand b, h1 { letter-spacing: -.01em; }
 .slot[data-state="now"] .lesson .btn.primary { background: #fff; color: var(--indigo); border-color: #fff; }
 .slot[data-state="now"] .lesson .btn:not(.primary) { background: rgba(255,255,255,.18); color: #fff; border-color: rgba(255,255,255,.4); }
 .slot[data-state="now"] .lesson .kebab { background: rgba(255,255,255,.18); color: #fff; border-color: rgba(255,255,255,.4); }
+.slot[data-state="now"] .lesson .btn.primary:hover { background: #e6f0f7; border-color: #e6f0f7; }
+.slot[data-state="now"] .lesson .btn:not(.primary):hover, .slot[data-state="now"] .lesson .kebab:hover { background: rgba(255,255,255,.3); border-color: rgba(255,255,255,.6); }
 /* the break and late duties: a quiet colour of their own, so they read as "not a class" without shouting */
 .lesson.duty { --tone: #8fb6cc; min-height: 48px; margin: .3rem 0; border: 1px dashed #9cc3d8; border-radius: 12px; background: var(--blue-wash); box-shadow: none; }
 .lesson.duty .l1 b { color: var(--blue-dark); }

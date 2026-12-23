@@ -80,6 +80,38 @@ class TestBatchK(AiCase):
             self.svc.change_today({"action": "uncancel", "period": "1"})
         self.assertEqual(e.exception.status, 409)
 
+    def _day_with(self, grid_row):
+        day = date.today().strftime("%A")
+        if day in ("Friday", "Saturday"):
+            self.skipTest("weekend")
+        self.svc.build_structure({"g4": ["A", "B"]})                                  # two classes of the same grade: g4-a and g4-b
+        self.svc.put_timetable({"grid": {day: grid_row}})
+        if not self.svc.today()["school_day"]:
+            self.skipTest("holiday today")
+
+    def test_bringing_back_a_moved_lesson_undoes_the_move_and_never_doubles_it(self):
+        self._day_with({"3": "g4-a"})
+        self.svc.change_today({"action": "move", "period": "3", "to": "4"})
+        self.assertEqual([(s["period"], s["room_id"]) for s in self.svc.today()["sessions"]], [("4", "g4-a")])
+        out = self.svc.change_today({"action": "uncancel", "period": "3"})            # the greyed lesson's "Bring it back"
+        self.assertEqual([(s["period"], s["room_id"]) for s in out["sessions"]], [("3", "g4-a")])
+        self.assertEqual(out["cancelled"], []); self.assertFalse(out["changed"])
+
+    def test_bringing_back_one_half_of_a_swap_restores_both_lessons(self):
+        self._day_with({"3": "g4-a", "4": "g4-b"})
+        self.svc.change_today({"action": "move", "period": "3", "to": "4"})
+        self.assertEqual({(s["period"], s["room_id"]) for s in self.svc.today()["sessions"]}, {("4", "g4-a"), ("3", "g4-b")})
+        out = self.svc.change_today({"action": "uncancel", "period": "3"})
+        self.assertEqual({(s["period"], s["room_id"]) for s in out["sessions"]}, {("3", "g4-a"), ("4", "g4-b")})
+        self.assertFalse(out["changed"])
+
+    def test_a_plainly_cancelled_lesson_still_comes_back_alone(self):
+        self._day_with({"3": "g4-a", "5": "g4-b"})
+        self.svc.change_today({"action": "cancel", "period": "3"}); self.svc.change_today({"action": "cancel", "period": "5"})
+        out = self.svc.change_today({"action": "uncancel", "period": "3"})
+        self.assertEqual([(s["period"], s["room_id"]) for s in out["sessions"]], [("3", "g4-a")])
+        self.assertEqual([c["period"] for c in out["cancelled"]], ["5"])
+
     def test_a_server_without_the_expiry_columns_keeps_working_and_other_failures_show(self):
         class Old(Fake):
             def __init__(self, err): super().__init__(); self.err = err
