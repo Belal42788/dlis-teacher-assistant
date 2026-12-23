@@ -377,7 +377,7 @@ try:
         page.click("button:has-text('خانات الدرجات')"); page.wait_for_selector(".modal")
         page.click(".modal button:has-text('أضف خانة')")
         newrow = page.locator(".modal .row").last.locator("input[type=text]"); newrow.first.fill("امتحان الشهر"); newrow.last.fill("٣٠")          # the mark typed with Arabic digits too
-        page.click(".modal button.primary"); page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
+        page.click(".modal button.primary"); page.wait_for_selector(".gr-table th:has-text('امتحان الشهر'):has-text('30')")      # the header is the part's name with «من 30» under it
         # any part can be taken away, even one of the school's five; one that already has marks asks first
         assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 1
         page.click("button:has-text('خانات الدرجات')"); page.wait_for_selector(".modal")
@@ -385,7 +385,7 @@ try:
         page.wait_for_function("""() => [...document.querySelectorAll("button")].some((b) => b.textContent.includes("احذف الخانات")) || ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""")     # the server's answer: it asks first, or the part is already gone
         if page.locator(".modal:has-text('فيها درجات مكتوبة')").count():
             page.click(".modal button:has-text('احذف الخانات')")
-        page.wait_for_selector(".gr-table th:has-text('امتحان الشهر (30)')")
+        page.wait_for_selector(".gr-table th:has-text('امتحان الشهر'):has-text('30')")
         page.wait_for_function("""() => ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""", timeout=8000)       # the sheet is drawn again after the save
         assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 0, "a part that was taken away must leave the sheet"
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
@@ -503,7 +503,7 @@ try:
         assert page.locator(".alarm-form.editing").count() == 0 and page.input_value(".alarm-add input[type=text]") == ""
 
         # students: paste a list
-        page.click(".nav a[data-page=classes]"); page.wait_for_selector(".students, .banner.info")
+        page.click(".nav a[data-page=classes]"); page.wait_for_selector(".students:visible, .banner.info:visible")      # the «no students» banner is always in the page and hidden once names exist
         page.click("text=لصق أو استيراد قائمة"); page.fill(".modal textarea", "الاسم\n1. أحمد علي\n2. سارة محمد\n3. أحمد علي\nOmar Hany")
         page.wait_for_selector(".banner.ok"); shot("10_import"); page.click(".modal footer .btn.primary")
         page.wait_for_selector(".students li"); assert page.locator(".students li").count() == 17, page.locator(".students li").count()  # 14 built-in KG1 A + 3 pasted
