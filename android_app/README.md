@@ -17,4 +17,6 @@ In GitHub -> Settings -> Secrets and variables -> Actions add `ANDROID_KEYSTORE_
 (the password). Keep `dlis.jks` and the password somewhere safe (not in the repo). Every build is then signed with the same key and
 numbered by the run number, so phones update in place. The first build with the new key needs one last delete-and-reinstall.
 
+The phone's back button steps back through the portal's screens (an open conversation, the page before, the sign-in, the school's page) and closes the app only from the first screen; it needs the `@capacitor/app` plugin (in `package.json`) and the handler in `portal/js/main.js`.
+
 Nothing private is inside: the portal's `config.js` only holds the school server's public address and public key.

@@ -5,6 +5,7 @@
   "description": "The DLIS family portal as an Android app (a thin shell around the portal folder).",
   "dependencies": {
     "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.0.0",
     "@capacitor/cli": "^7.4.0",
     "@capacitor/core": "^7.4.0"
   },

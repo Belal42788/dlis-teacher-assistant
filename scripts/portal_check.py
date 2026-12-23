@@ -284,6 +284,26 @@ with sync_playwright() as p:
     NEWS["fail"] = True; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(700)
     assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "with the server down the written-in news stays"
     NEWS["fail"] = False; DB["public_news"] = []; pg.context.close()
+    # ------------------------------------------------ the Android back button steps back through the screens and closes the app only from the first one
+    DB["threads"] = [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}]
+    ROLE.update(v="parent", nokids=False); pg, errs = fresh(b, 390, landing=True)
+    pg.add_init_script("window.Capacitor = {Plugins: {App: {addListener: (e, f) => { if (e === 'backButton') window.__back = f; }, exitApp: () => { window.__exited = (window.__exited || 0) + 1; }}}};")
+    pg.reload(); pg.wait_for_selector(".lp_root")
+    back = lambda: pg.evaluate("window.__back()") or pg.wait_for_timeout(250)
+    exited = lambda: pg.evaluate("window.__exited || 0")
+    pg.evaluate("location.hash = 'login'"); pg.wait_for_selector("#em")
+    pg.click("text=أول مرة"); pg.wait_for_selector("#cd")
+    back(); pg.wait_for_selector("#em"); assert not pg.is_visible("#cd") and exited() == 0, "back from the sign-up goes to the sign-in"
+    back(); pg.wait_for_selector(".lp_root"); assert exited() == 0, "back from the sign-in goes to the school's page"
+    back(); assert exited() == 1, "back from the first screen closes the app"
+    pg.evaluate("location.hash = 'login'"); pg.wait_for_selector("#em"); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1")
+    nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector(".chat-head")
+    back(); pg.wait_for_selector(".thread"); assert not pg.is_visible(".chat-head"), "back closes the open conversation first"
+    back(); pg.wait_for_selector(".hero h1"); assert exited() == 1, "then back goes to the page the person came from (Home)"
+    nav(pg, "الدراسة"); pg.wait_for_selector(".sub"); week = pg.inner_text(".sub [aria-current=page]"); sub(pg, "جدول الحصص"); pg.wait_for_selector("text=جدول الفصل لسه مش موجود")
+    back(); pg.wait_for_function("(w) => document.querySelector('.sub [aria-current=page]').innerText === w", arg=week); back(); pg.wait_for_selector(".hero h1"); assert exited() == 1
+    back(); assert exited() == 2, "from Home the app closes"
+    assert not errs, errs; pg.context.close()
     b.close()
 import time
 print(f"portal ok ({time.perf_counter() - T0:.0f}s)")

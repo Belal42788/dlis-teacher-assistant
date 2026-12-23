@@ -17,6 +17,30 @@ const SUBS = { study: [["week", "week"], ["timetable", "timetable"], ["files", "
 const route = { tab: "home", sub: { study: "week", talk: "messages" } };
 let leave = [], poll = null;
 const onLeave = (fn) => leave.push(fn);
+// ---------------------------------------------------------------- the back button (Android's, and the browser's)
+// Back steps back through the screens the person went through and only leaves the app from the first screen. A screen that opens something over
+// itself (a message thread) registers a function with ctx.onBack; it is asked first and answers true when it closed that something.
+let where = "landing";                       // landing | login | signup | newpw | app
+const trail = [];                            // the signed-in screens left behind, most recent last
+const backs = [];
+const onBack = (fn) => { backs.push(fn); onLeave(() => { const i = backs.indexOf(fn); if (i >= 0) backs.splice(i, 1); }); };
+function goBack() {                          // true when it went back a step; false when there is nowhere to go (the app may close)
+  for (let i = backs.length - 1; i >= 0; i--) if (backs[i]()) return true;
+  if (where === "app") {
+    const prev = trail.pop();
+    if (prev) { route.tab = prev.tab; route.sub = prev.sub; render(); window.scrollTo(0, 0); return true; }
+    if (route.tab !== "home") { route.tab = "home"; render(); window.scrollTo(0, 0); return true; }
+    return false;
+  }
+  if (where === "signup") { loginScreen(false); return true; }
+  if (where === "login" || where === "newpw") { history.replaceState(null, "", location.pathname + location.search); landingScreen(); return true; }
+  const dlg = document.querySelector(".lp_dlg:not([hidden]) .lp_x"); if (dlg) { dlg.click(); return true; }       // the landing page: close what is open first
+  const nav = document.querySelector(".lp_nav[data-open]"), mb = document.querySelector(".lp_menubtn"); if (nav && mb) { mb.click(); return true; }
+  return false;
+}
+// the Android app: the App plugin (when the native app has it) tells us about the back button; with nothing left to step back to, the app closes
+const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+if (capApp && capApp.addListener) capApp.addListener("backButton", () => { if (!goBack() && capApp.exitApp) capApp.exitApp(); });
 const stopAll = () => { leave.forEach((f) => f()); leave = []; };
 const dot = () => h("span", { class: "dot", "data-b": "1", hidden: !S.unread }, S.unread);
 const fresh = (name) => h("span", { class: "dot new", "data-n": name, hidden: true });
@@ -39,7 +63,7 @@ function setTitle() { document.title = `DLIS · ${t("app")}`; }
 // No top bar, no polling, nothing from the server. "Sign in as a student or a parent" sets #login in the address, and the hash branch below opens loginScreen(false).
 let onLanding = false;
 function landingScreen() {
-  stopAll(); clearInterval(poll); onLanding = true;
+  stopAll(); clearInterval(poll); onLanding = true; where = "landing"; trail.length = 0;
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   const html = document.documentElement, page = landing({
     switchLang: (l) => { const y = window.scrollY; setLang(l); landingScreen(); window.scrollTo(0, y); const pill = app.querySelector(".lp_lang"); if (pill) pill.focus({ preventScroll: true }); },
@@ -59,7 +83,7 @@ window.addEventListener("hashchange", () => {            // the address is the r
 
 // ---------------------------------------------------------------- sign in / sign up
 function loginScreen(signup, note) {
-  stopAll(); clearInterval(poll); setTitle();
+  stopAll(); clearInterval(poll); setTitle(); where = signup ? "signup" : "login";
   const em = h("input", { type: "email", autocomplete: "username", name: "email", inputmode: "email", dir: "ltr", id: "em", value: lastEmail.get() }), pw = h("input", { type: "password", autocomplete: signup ? "new-password" : "current-password", name: "password", dir: "ltr", id: "pw" });
   const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", autocomplete: "off", placeholder: "XXXX-XXXX", id: "cd" }), kp = kindPick();
   const msg = h("div", {}); if (note) say(msg, note, true);
@@ -91,7 +115,7 @@ function loginScreen(signup, note) {
 // ---------------------------------------------------------------- the link in the "forgot password" email
 // The email opens this page with #access_token=...&type=recovery in the address; we keep that session only to set the new password.
 function newPasswordScreen(access, refresh, expires) {
-  stopAll(); clearInterval(poll); setTitle();
+  stopAll(); clearInterval(poll); setTitle(); where = "newpw";
   const p1 = h("input", { type: "password", autocomplete: "new-password", dir: "ltr", id: "np1" }), p2 = h("input", { type: "password", autocomplete: "new-password", dir: "ltr", id: "np2" }), msg = h("div", {});
   const form = h("form", { class: "card", onsubmit: async (ev) => {
     ev.preventDefault();
@@ -107,7 +131,11 @@ function newPasswordScreen(access, refresh, expires) {
 
 // ---------------------------------------------------------------- the page after sign in
 function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; landingScreen(); }
-function go(tab, sub) { route.tab = tab; if (sub) route.sub[tab] = sub; render(); window.scrollTo(0, 0); }
+function go(tab, sub) {
+  const here = { tab: route.tab, sub: { ...route.sub } };
+  if (tab !== route.tab || (sub && sub !== route.sub[tab])) { trail.push(here); if (trail.length > 30) trail.shift(); }       // what the back button returns to
+  route.tab = tab; if (sub) route.sub[tab] = sub; render(); window.scrollTo(0, 0);
+}
 
 function topBar() {
   const kids = S.kids;
@@ -151,12 +179,12 @@ function account(box) {
 }
 
 async function render() {
-  stopAll(); setTitle();
+  stopAll(); setTitle(); where = "app";
   const body = h("main", {}, h("div", { class: "boot inline" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("i", {})));
   clear(app, h("div", { class: "sticky" }, topBar(), subBar()), body);
   try {
     if (!S.kids.length && S.role === "parent") { clear(body, S.flash ? h("div", { class: "note bad" }, S.flash) : null, addKidBox()); if (route.tab === "account") account(body); return; }
-    const ctx = { onLeave, badge: paintBadge };
+    const ctx = { onLeave, onBack, badge: paintBadge };
     if (route.tab === "account") return account(body);
     if (route.tab === "home") { refreshUnread().then(paintBadge).catch(() => {}); await viewHome(body, go); return paintNew(); }
     const view = { week: viewWeek, timetable: viewTimetable, files: viewFiles, grades: viewGrades, results: viewResults, messages: viewMessages, news: viewNews, calendar: viewCalendar }[route.sub[route.tab]];
@@ -172,7 +200,7 @@ async function boot() {
   clear(app, bootScreen());
   try { await loadAccount(); } catch (e) { if (e.message === "signedout") return landingScreen(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
-  route.tab = "home";
+  route.tab = "home"; trail.length = 0;
   render();
   clearInterval(poll);
   const tick = async () => {

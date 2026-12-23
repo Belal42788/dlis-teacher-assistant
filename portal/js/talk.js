@@ -22,6 +22,7 @@ export async function viewMessages(box, ctx) {
     catch (e) { if (!(e instanceof NetErr)) { data.wait = false; drawSide(); throw e; } offline = true; data.wait = false; }
     drawSide();
   };
+  ctx.onBack && ctx.onBack(() => { if (!sel && !picking) return false; sel = null; picking = false; drawSide(); drawPane(); return true; });      // Android's back closes the open conversation first
   const drawSide = () => {
     root.classList.toggle("open", !!sel || picking);
     clear(side, h("div", { class: "head" }, h("h2", {}, icon("talk"), t("messages")), h("span", { class: "grow" }), h("button", { class: "btn primary small", onclick: () => { picking = true; sel = null; drawSide(); drawPane(); } }, icon("plus"), t("newMsg"))),

@@ -15,7 +15,7 @@ class TestAndroidProject(unittest.TestCase):
         self.assertEqual(cfg["appId"], "com.dlis.family")
         self.assertEqual(cfg["webDir"], "www")
         pkg = json.loads((ROOT / "android_app/package.json").read_text(encoding="utf-8"))
-        for need in ("@capacitor/core", "@capacitor/android", "@capacitor/cli"):
+        for need in ("@capacitor/core", "@capacitor/android", "@capacitor/cli", "@capacitor/app"):      # the App plugin carries the phone's back button to portal/js/main.js
             self.assertIn(need, pkg["dependencies"])
         self.assertEqual(cfg["android"]["adjustMarginsForEdgeToEdge"], "force", "the page must not slide under the phone's status bar")
         for f in ("icon-only", "icon-foreground", "icon-background", "splash", "splash-dark"):
