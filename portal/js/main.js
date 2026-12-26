@@ -34,7 +34,6 @@ function goBack() {                          // true when it went back a step; f
   }
   if (where === "signup") { loginScreen(false); return true; }
   if (where === "login" || where === "newpw") { history.replaceState(null, "", location.pathname + location.search); landingScreen(); return true; }
-  const dlg = document.querySelector(".lp_dlg:not([hidden]) .lp_x"); if (dlg) { dlg.click(); return true; }       // the landing page: close what is open first
   const nav = document.querySelector(".lp_nav[data-open]"), mb = document.querySelector(".lp_menubtn"); if (nav && mb) { mb.click(); return true; }
   return false;
 }
@@ -82,12 +81,22 @@ window.addEventListener("hashchange", () => {            // the address is the r
 });
 
 // ---------------------------------------------------------------- sign in / sign up
+// The eye button: shows what was typed, so a long password is not typed blind on a phone.
+function showPw(input) {
+  const b = h("button", { type: "button", class: "eye", "aria-pressed": "false", "aria-label": t("showPw"), title: t("showPw") }, icon("eye"));
+  b.onclick = () => { const on = input.type === "password"; input.type = on ? "text" : "password"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? t("hidePw") : t("showPw")); b.title = b.getAttribute("aria-label"); };
+  return b;
+}
 function loginScreen(signup, note) {
   stopAll(); clearInterval(poll); setTitle(); where = signup ? "signup" : "login";
   const em = h("input", { type: "email", autocomplete: "username", name: "email", inputmode: "email", dir: "ltr", id: "em", value: lastEmail.get() }), pw = h("input", { type: "password", autocomplete: signup ? "new-password" : "current-password", name: "password", dir: "ltr", id: "pw" });
   const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", autocomplete: "off", placeholder: "XXXX-XXXX", id: "cd" }), kp = kindPick();
-  const msg = h("div", {}); if (note) say(msg, note, true);
+  const msg = h("div", { role: "alert" }); if (note) say(msg, note, true);
+  const sub = h("button", { class: "btn primary", type: "submit" }, signup ? t("signup") : t("login"));
+  let working = false;
   const go = async () => {
+    if (working) return;
+    working = true; sub.disabled = true; sub.textContent = t("wait");     // the button says it is working, and a second tap does nothing
     try {
       if (signup) {
         if (pw.value.length < 8) return say(msg, t("pw8"), true);
@@ -99,14 +108,15 @@ function loginScreen(signup, note) {
       lastEmail.set(em.value.trim());
       boot();
     } catch (e) { say(msg, signup && e.status === 422 ? e.message : e.code === "email_not_confirmed" ? t("unconfirmed") : e.code === "user_banned" ? t("disabled") : e.status === 429 || /rate_limit/.test(e.code) ? t("rate") : e.status === 400 || e.status === 401 ? t("badLogin") : errText(e), true); }
+    finally { if (sub.isConnected) { working = false; sub.disabled = false; sub.textContent = signup ? t("signup") : t("login"); } }
   };
   const form = h("form", { class: "card", onsubmit: (ev) => { ev.preventDefault(); go(); } },
     h("h1", {}, signup ? t("signup") : t("login")), h("p", { class: "lead" }, t("welcomeText")),
-    h("label", { class: "f", for: "em" }, t("email")), em, h("label", { class: "f", for: "pw" }, t("pass")), pw,
+    h("label", { class: "f", for: "em" }, t("email")), em, h("label", { class: "f", for: "pw" }, t("pass")), h("div", { class: "pwrow" }, pw, showPw(pw)),
     signup ? [h("div", { class: "f" }, t("codeFor")), kp.box, h("label", { class: "f", for: "cd" }, t("code")), code, h("div", { class: "hint" }, t("codeHint"))] : null, msg,
-    h("button", { class: "btn primary", type: "submit" }, signup ? t("signup") : t("login")),
+    sub,
     h("div", { class: "links" }, h("button", { type: "button", class: "link", onclick: () => loginScreen(!signup) }, signup ? t("haveAcc") : t("noAcc")),
-      signup ? null : h("button", { type: "button", class: "link", onclick: async () => { if (!em.value.trim()) return; try { await raw("POST", "/auth/v1/recover", { email: em.value.trim() }); } catch { /* same message either way */ } say(msg, t("sent")); } }, t("forgot"))));
+      signup ? null : h("button", { type: "button", class: "link", onclick: async () => { if (!em.value.trim()) { say(msg, t("needEmail"), true); em.focus(); return; } try { await raw("POST", "/auth/v1/recover", { email: em.value.trim() }); } catch { /* same message either way */ } say(msg, t("sent")); } }, t("forgot"))));
   clear(app, h("div", { class: "top" }, h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "img/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app")), h("small", {}, school()))), h("span", { class: "grow" }),
     h("button", { class: "pill", id: "lang", onclick: () => { setLang(state.lang === "ar" ? "en" : "ar"); loginScreen(signup); } }, t("lang"))),
     h("main", {}, h("div", { class: "login" }, h("img", { class: "logo", src: "img/logo.png", alt: "DLIS" }), form)));
@@ -161,7 +171,7 @@ function kindPick() {
   return { box, get v() { return st.v; } };
 }
 const addKidBox = () => {
-  const code = h("input", { type: "text", dir: "ltr", autocapitalize: "characters", placeholder: "XXXX-XXXX", "aria-label": t("code") }), msg = h("div", {});
+  const code = h("input", { type: "text", class: "code-in", dir: "ltr", autocapitalize: "characters", placeholder: "XXXX-XXXX", "aria-label": t("code") }), msg = h("div", { role: "alert" });
   const kp = S.kids.length ? null : kindPick();      // an account that already has a child can only add another child; an empty one may still be a student's first sign-up
   return h("div", { class: "card" }, h("h2", {}, icon("plus"), t("addKid")), h("p", { class: "muted" }, S.kids.length ? t("addKidText") : t("noKids")), kp ? kp.box : null, code, msg,
     h("button", { class: "btn primary", style: "margin-top:.6rem", onclick: async () => { if (!code.value.trim()) return say(msg, t("badCode"), true); try { const r = await api("POST", "/rest/v1/rpc/claim_student", { p_code: code.value, p_as: kp ? kp.v : "parent" }); if (typeof r === "string" && r.startsWith("!")) return say(msg, r === "!locked" ? t("locked") : r === "!expired" ? t("expiredCode") : t("badCode"), true); forget(); S.flash = ""; await loadAccount(); render(); } catch (e) { say(msg, e instanceof NetErr ? t("net") : t("badCode"), true); } } }, t("add")));

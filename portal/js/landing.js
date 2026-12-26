@@ -47,7 +47,6 @@ export function landing({ switchLang, openFamily }) {
   const header = root.querySelector(".lp_hd");
   const nav = root.querySelector("#lp_nav");
   const menuBtn = root.querySelector(".lp_menubtn");
-  const dlg = root.querySelector(".lp_dlg");
   const mainEl = root.querySelector("#lp_main");
 
   // ---------------------------------------------------------------- the menu
@@ -62,44 +61,10 @@ export function landing({ switchLang, openFamily }) {
   if (header) document.addEventListener("click", (ev) => { if (nav && nav.hasAttribute("data-open") && !header.contains(ev.target)) setMenu(false, false); }, on);
   window.addEventListener("resize", () => { if (window.innerWidth > 980) setMenu(false); }, on);
 
-  // ------------------------------------------------------- the sign-in chooser
-  const focusables = () => [...dlg.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((e) => !e.disabled);
-  // the parts of the page that stop answering while the chooser is open
-  const behind = [header, mainEl, root.querySelector(".lp_ft")].filter(Boolean);
-  let opener = null;                                        // the button that opened the chooser, to go back to
-  const openChooser = (ev) => {
-    if (!dlg) return;
-    opener = (ev && ev.currentTarget) || document.activeElement;
-    dlg.hidden = false; html.classList.add("lp_lock");
-    behind.forEach((e) => { e.inert = true; });
-    const first = dlg.querySelector(".lp_opt"); if (first) first.focus({ preventScroll: true });
-  };
-  const closeChooser = () => {
-    if (!dlg) return;
-    dlg.hidden = true; html.classList.remove("lp_lock");
-    behind.forEach((e) => { e.inert = false; });
-    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-    opener = null;
-  };
-  root.querySelectorAll('[aria-haspopup="dialog"]').forEach((b) => b.addEventListener("click", openChooser, on));
-  if (dlg) {
-    dlg.addEventListener("click", (ev) => { if (ev.target === dlg) closeChooser(); }, on);
-    const x = dlg.querySelector(".lp_x"); if (x) x.addEventListener("click", closeChooser, on);
-    const family = dlg.querySelector(".lp_opt.lp_family");
-    if (family) family.addEventListener("click", () => { closeChooser(); openFamily(); }, on);
-    const teacher = dlg.querySelector(".lp_opt.lp_teacher");
-    if (teacher) teacher.addEventListener("click", () => { closeChooser(); }, on);
-  }
+  // ------------------------------------------------------- sign in
+  // The school page has one sign-in: students and parents. (Teachers use the desktop program, so there is no choice to make.)
+  root.querySelectorAll("[data-signin]").forEach((b) => b.addEventListener("click", () => openFamily(), on));
   document.addEventListener("keydown", (ev) => {
-    if (dlg && !dlg.hidden) {
-      if (ev.key === "Escape") { ev.preventDefault(); closeChooser(); return; }
-      if (ev.key === "Tab") {
-        const f = focusables(); if (!f.length) return;
-        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
-        else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
-      }
-      return;
-    }
     if (ev.key === "Escape" && nav && nav.hasAttribute("data-open")) { setMenu(false); if (menuBtn) menuBtn.focus(); }
   }, on);
 
@@ -260,7 +225,6 @@ export function landing({ switchLang, openFamily }) {
   });
 
   root.lpDispose = () => {
-    closeChooser();
     ac.abort();
     if (io) io.disconnect();
     clearTimeout(timer); clearTimeout(fade); clearTimeout(fadeHold); clearTimeout(stripTimer);

@@ -5,7 +5,6 @@
 
 /* the portal sets the page text to 15px on a phone; the public page keeps 16px */
 html.lp_page{font-size:16px}
-html.lp_lock{overflow:hidden}
 
 .lp_root{--lp-ink:#1c1f4d;--lp-ink2:#444a6e;--lp-muted:#566083;--lp-rule:#e1eaf2;--lp-rule2:#c7d5e2;--lp-blue:#308898;--lp-teal:#22707e;--lp-teal-dk:#1b5f6b;--lp-wash:#e6f2f4;--lp-indigo:#4b3f8f;--lp-pencil:#a0c838;--lp-pencil-wash:#f2f9dc;--lp-green:#5d8f10;
   --lp-shadow:0 1px 2px rgba(28,31,77,.06),0 8px 24px rgba(28,31,77,.07);--lp-font:"lp_Cairo","Segoe UI",Tahoma,Arial,sans-serif;
@@ -165,21 +164,6 @@ html.lp_lock{overflow:hidden}
 .lp_ft ul a:hover,.lp_linkbtn:hover{color:#d7ec8a;text-decoration:underline}
 
 /* the sign-in chooser */
-.lp_dlg{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:1rem;background:rgba(18,20,45,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.lp_dlg[hidden]{display:none}
-.lp_dlgcard{position:relative;width:100%;max-width:430px;background:#fff;border-radius:20px;padding:1.5rem 1.4rem 1.3rem;box-shadow:0 30px 70px rgba(20,24,60,.28);text-align:start}
-.lp_dlgcard h2{font-size:1.25rem;margin:0 0 .25rem;padding-inline-end:3rem}
-.lp_dlgcard p{color:var(--lp-muted);font-size:.95rem}
-.lp_optlist{display:grid;gap:.6rem;margin-top:1.1rem}
-.lp_opt{display:flex;align-items:center;gap:.7rem;width:100%;min-height:44px;padding:.85rem 1rem;border-radius:14px;border:1px solid var(--lp-rule2);background:#fff;color:var(--lp-ink);font:700 .98rem var(--lp-font);text-align:start;cursor:pointer;transition:background .2s,border-color .2s}
-.lp_opt:hover{border-color:var(--lp-blue);background:var(--lp-wash)}
-.lp_opt.lp_teacher{background:var(--lp-pencil-wash);border-color:var(--lp-pencil)}
-.lp_opt.lp_teacher:hover{background:#dcefb0;border-color:var(--lp-green)}
-.lp_opti{width:22px;height:22px;color:var(--lp-teal)}
-.lp_opt small{display:block;font-weight:400;font-size:.85rem;color:var(--lp-muted);margin-top:.1rem}
-.lp_opttitle{display:block}
-.lp_x{position:absolute;inset-inline-end:.6rem;top:.6rem;width:44px;height:44px;border-radius:50%;border:1px solid var(--lp-rule);background:#fff;color:var(--lp-muted);cursor:pointer;font-size:1.4rem;line-height:1;display:grid;place-items:center;padding:0}
-.lp_x:hover{background:#eef5fa;color:var(--lp-ink)}
 
 /* cards fade in as they come into view (they show anyway if the browser cannot tell) */
 .lp_rv{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}

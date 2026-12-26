@@ -287,3 +287,24 @@ table.tt-week td:first-child { min-width: 4.8rem; }
   table.wkt th:first-child, table.wkt td:first-child { min-width: 3.6rem; white-space: normal; }
   table.wkt td .of { font-size: .7rem; }
 }
+
+/* ---------- touch and keyboard comfort ---------- */
+.pwrow { position: relative; } .pwrow input { padding-inline-end: 2.8rem; }
+.eye { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 9px; color: var(--ink-2); }
+.eye:hover { background: var(--blue-wash); } .eye[aria-pressed="true"] { color: var(--blue-dark); }
+.eye:focus-visible, .pick-row:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pick-row { width: 100%; background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 10px; color: inherit; text-align: start; }
+.pick-row:first-child { border-top: 0; }
+.code-in { max-width: 16rem; letter-spacing: .08em; }
+@media (pointer: coarse), (max-width: 720px) {
+  .tab, .sub button, .btn, .btn.small, .pill, .link, .seg button, .thread, .pick-row, .btn.icon { min-height: 44px; }
+  .link { display: inline-flex; align-items: center; padding-inline: .3rem; }
+  input[type=text], input[type=email], input[type=password], textarea, select.field, select.pill { font-size: 16px; min-height: 44px; }   /* under 16px the iPhone zooms the page when the box is touched */
+  .btn.icon { min-width: 44px; }
+}
+@media (max-width: 900px) {      /* a hint that the sub-tabs go on past the edge */
+  .sub { padding-inline-end: 1.8rem; scrollbar-width: none; }
+  .sub::-webkit-scrollbar { display: none; }
+  html[dir="rtl"] .sub { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.6rem); mask-image: linear-gradient(to right, transparent, #000 1.6rem); }
+  html[dir="ltr"] .sub { -webkit-mask-image: linear-gradient(to left, transparent, #000 1.6rem); mask-image: linear-gradient(to left, transparent, #000 1.6rem); }
+}

@@ -170,7 +170,7 @@ with sync_playwright() as p:
     pg.click(".bubble:not(.mine) .meta button >> nth=0"); pg.fill(".report-box input >> visible=true", "rude"); pg.click("text=إرسال البلاغ")
     pg.wait_for_selector("text=وصل البلاغ للإدارة"); assert any(s[0] == "POST" and "message_reports" in s[1] for s in seen)
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=Ms Mona"); shot(pg, "07-new-message")
-    pg.click(".pick .row >> text=Ms Mona"); pg.wait_for_selector(".compose")
+    assert pg.eval_on_selector(".pick .row", "e => e.tagName") == "BUTTON", "the teacher rows must be real buttons (keyboard and screen reader)"; pg.focus(".pick .row"); assert pg.evaluate("document.activeElement.classList.contains('row')"), "a teacher row must take focus"; pg.click(".pick .row >> text=Ms Mona"); pg.wait_for_selector(".compose")
     assert any(s[0] == "POST" and s[1].startswith("/rest/v1/threads") and s[2]["kind"] == "parent_teacher" and s[2]["teacher_id"] == "u-t2" for s in seen), "a parent talk must be the parents' kind"
     nav(pg, "التواصل"); sub(pg, "الإعلانات"); pg.wait_for_selector("text=Bring food")
     pg.click("#settings"); pg.wait_for_selector("text=حساب ولي الأمر"); shot(pg, "08-account")
@@ -181,12 +181,17 @@ with sync_playwright() as p:
     assert pg.inner_text(".pill.who").replace("\n", " ").strip() == "Parent · Ali Hassan Mohamed", "the child's name must turn English with the page: " + pg.inner_text(".pill.who")
     pg.click("text=Sign out"); pg.wait_for_selector(".lp_root"); assert pg.is_visible(".lp_hdsign"), "signing out shows the school's public page"
     assert pg.evaluate("document.documentElement.lang") == "en", "the public page follows the language that was chosen"; assert not pg.url.endswith("#login"), "the address of the public page has no #login"
-    pg.click(".lp_hdsign"); pg.click(".lp_family"); pg.wait_for_selector("#em"); assert pg.input_value("#em") == "p@x.com", "the email of the last sign in must be remembered"
+    pg.click(".lp_hdsign"); pg.wait_for_selector("#em"); assert pg.input_value("#em") == "p@x.com", "the email of the last sign in must be remembered"
+    assert pg.input_value("#pw") == "" and pg.get_attribute("#pw", "type") == "password"
+    pg.fill("#pw", "secret12"); pg.click(".eye"); assert pg.get_attribute("#pw", "type") == "text" and pg.get_attribute(".eye", "aria-pressed") == "true", "the eye button must show the password"
+    pg.click(".eye"); assert pg.get_attribute("#pw", "type") == "password", "and hide it again"
+    pg.fill("#em", ""); pg.click("text=Forgot password"); pg.wait_for_selector("[role=alert] .note.bad"); assert "email" in pg.inner_text("[role=alert]").lower(), "forgot password with no email must say what is missing"
     assert not errs, errs; pg.context.close()
     # ------------------------------------------------ the same family on a phone
     ROLE["v"] = "parent"; DB["threads"] = DB["threads"][:1]
-    pg, errs = fresh(b, 390); pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1"); assert pg.inner_text(".hero h1").strip() == "أهلًا", "a parent is not greeted by the child's name"
+    pg, errs = fresh(b, 390); assert pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#em')).fontSize)") >= 16, "an input under 16px makes the iPhone zoom"; pg.fill("#em", "p@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector(".hero h1"); assert pg.inner_text(".hero h1").strip() == "أهلًا", "a parent is not greeted by the child's name"
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (home)"; shot(pg, "10-phone-home")
+    small = pg.evaluate("[...document.querySelectorAll('.tab, .sub button, .pill')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height))"); assert not small, f"touch targets under 44px on the phone: {small}"
     pg.evaluate("window.scrollTo(0, 400)"); assert pg.evaluate("document.querySelector('.sticky').getBoundingClientRect().top") == 0, "the top bar must stay put when the page scrolls"; pg.evaluate("window.scrollTo(0, 0)")
     nav(pg, "الدراسة"); sub(pg, "الملفات"); pg.wait_for_selector("text=Video lesson"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (files)"; shot(pg, "11-phone-files")
     def files_fit(lang):   # the week chips: badges side by side inside their chip; the files card as wide as the weeks box; no green arc

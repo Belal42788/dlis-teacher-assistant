@@ -41,6 +41,7 @@ const ICONS = {
   cal: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3M9 15l2 2 4-4"/>',
   timetable: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5v11M15 9.5v11M3 14.5h18"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 export function icon(name) {
@@ -153,6 +154,6 @@ export const errText = (e) => (e instanceof NetErr ? t("net") : e.message === "n
 // ---------------------------------------------------------------- small pieces
 export function toast(text, bad) {
   let box = document.getElementById("toasts"); if (!box) { box = h("div", { id: "toasts", "aria-live": "polite" }); document.body.append(box); }
-  const n = h("div", { class: "toast" + (bad ? " bad" : "") }, text); box.append(n); setTimeout(() => n.remove(), 3500);
+  const n = h("div", { class: "toast" + (bad ? " bad" : ""), role: bad ? "alert" : "status" }, text); box.append(n); setTimeout(() => n.remove(), 3500);
 }
 export const say = (box, text, bad) => clear(box, h("div", { class: "note" + (bad ? " bad" : "") }, text));

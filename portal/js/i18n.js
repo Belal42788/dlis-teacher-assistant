@@ -5,6 +5,7 @@ const ar = {
   app: "بوابة الأسرة", school: "دار لقمان الحكيم الدولية",
   // sign in
   login: "تسجيل الدخول", signup: "إنشاء حساب", email: "البريد الإلكتروني", pass: "كلمة السر", code: "كود التفعيل من المدرسة", codeHint: "اكتب الكود اللي المدرسة سلّمته لك، وعلّم فوق إنه كود ولي الأمر ولا كود الطالب.", codeFor: "الكود ده بتاع مين", asParent: "ولي أمر", asStudent: "طالب",
+  showPw: "إظهار كلمة السر", hidePw: "إخفاء كلمة السر", needEmail: "اكتب بريدك الإلكتروني أولاً ثم اضغط «نسيت كلمة السر».", wait: "لحظة…",
   haveAcc: "عندي حساب", noAcc: "أول مرة؟ أنشئ حساب", forgot: "نسيت كلمة السر", sent: "لو الحساب موجود هيوصلك رابط على البريد.", pw8: "كلمة السر لازم تكون 8 حروف على الأقل.",
   welcomeTitle: "أهلًا بك في بوابة الأسرة", welcomeText: "درجات وملفات وخطة الأسبوع والرسائل مع المدرسين، في مكان واحد.",
   disabled: "الحساب ده اتوقف من المدرسة. كلّم الإدارة.", unconfirmed: "البريد ده لسه متأكدش. اطلب من المدرسة تأكيده.", rate: "السيرفر بعت رسائل كتير. استنى ساعة وجرّب تاني.", badLogin: "البريد أو كلمة السر مش صح.",
@@ -51,6 +52,7 @@ const ar = {
 const en = {
   app: "Family portal", school: "Dar Luqman Al-Hakim International School",
   login: "Sign in", signup: "Create account", email: "Email", pass: "Password", code: "Activation code from the school", codeHint: "Type the code the school gave you, and choose above whether it is the parent code or the student code.", codeFor: "Whose code is it", asParent: "Parent", asStudent: "Student",
+  showPw: "Show password", hidePw: "Hide password", needEmail: "Type your email first, then tap “Forgot password”.", wait: "Please wait…",
   haveAcc: "I have an account", noAcc: "First time? Create an account", forgot: "Forgot password", sent: "If the account exists, a link was sent to your email.", pw8: "The password must be at least 8 characters.",
   welcomeTitle: "Welcome to the family portal", welcomeText: "Grades, files, the week plan and messages with teachers, in one place.",
   disabled: "This account was taken away by the school. Ask the administration.", unconfirmed: "This email is not confirmed yet. Ask the school to confirm it.", rate: "The server sent too many emails. Wait an hour and try again.", badLogin: "The email or password is not right.",

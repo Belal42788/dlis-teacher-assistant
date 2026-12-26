@@ -86,11 +86,6 @@ export const EN = {
     "واتساب": "WhatsApp",
     "خريطة الموقع": "Site Map",
     "روابط": "Links",
-    "اختر نوع الحساب الذي تريد الدخول به.": "Choose the type of account you want to log in to.",
-    "تسجيل دخول المعلمين": "Teacher Login",
-    "خطط الدروس والحضور ومتابعة الطلاب": "Lesson plans, attendance, and student progress",
-    "تسجيل دخول الطلاب وأولياء الأمور": "Student and Parent Login",
-    "الجدول والواجبات والدرجات، ومتابعة ولي الأمر لأبنائه": "Timetable, assignments, and grades, with tools for parents to follow their children's progress",
     "إغلاق": "Close",
     // the campus photographs: what a screen reader reads in English
     "الساحة من فوق": "The courtyard from above",

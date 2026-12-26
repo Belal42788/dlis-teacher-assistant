@@ -4,9 +4,9 @@ export const LANDING_HTML = `<div class="lp_root">
 <a class="lp_skip" href="#lp_main">تخطَّ إلى المحتوى</a>
 <header class="lp_hd"><div class="lp_wrap">
 <div class="lp_brand"><img class="lp_logo" src="assets/logo.png" alt="دار لقمان الدولية" width="320" height="94"></div>
-<nav class="lp_nav" id="lp_nav" aria-label="التنقل الرئيسي"><a href="#about" data-go="about">عن المدرسة</a><a href="#stages" data-go="stages">المراحل</a><a href="#subjects" data-go="subjects">الفريق</a><a href="#staff" data-go="staff">كيف نعمل</a><a href="#contact" data-go="contact">تواصل</a><button type="button" class="lp_btn lp_pri lp_navsign" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="lp_i" aria-hidden="true"><path d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>تسجيل الدخول</span></button></nav>
+<nav class="lp_nav" id="lp_nav" aria-label="التنقل الرئيسي"><a href="#about" data-go="about">عن المدرسة</a><a href="#stages" data-go="stages">المراحل</a><a href="#subjects" data-go="subjects">الفريق</a><a href="#staff" data-go="staff">كيف نعمل</a><a href="#contact" data-go="contact">تواصل</a><button type="button" class="lp_btn lp_pri lp_navsign" data-signin="1"><svg viewBox="0 0 24 24" class="lp_i" aria-hidden="true"><path d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>تسجيل الدخول</span></button></nav>
 <button type="button" class="lp_menubtn" aria-expanded="false" aria-controls="lp_nav" aria-label="القائمة"><svg viewBox="0 0 24 24" class="lp_i" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<div class="lp_acts"><button type="button" class="lp_btn lp_pri lp_hdsign" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="lp_i" aria-hidden="true"><path d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>تسجيل الدخول</span></button><button type="button" class="lp_pill lp_lang"><span lang="en">English</span></button></div>
+<div class="lp_acts"><button type="button" class="lp_btn lp_pri lp_hdsign" data-signin="1"><svg viewBox="0 0 24 24" class="lp_i" aria-hidden="true"><path d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>تسجيل الدخول</span></button><button type="button" class="lp_pill lp_lang"><span lang="en">English</span></button></div>
 </div></header>
 <main id="lp_main" class="lp_main" tabindex="-1">
 <section class="lp_hero"><div class="lp_wrap lp_herogrid">
@@ -40,10 +40,4 @@ export const LANDING_HTML = `<div class="lp_root">
 <div><h3>تواصل</h3><ul><li><a href="mailto:education.d.l.i.s@gmail.com" dir="ltr">education.d.l.i.s@gmail.com</a></li><li><a href="tel:+201274741436" dir="ltr">01274741436</a></li><li><a href="https://dlis-education.com" dir="ltr" target="_blank" rel="noopener">dlis-education.com</a></li><li><a href="https://wa.me/201274741436" target="_blank" rel="noopener">واتساب</a></li></ul></div></div>
 <div><h3>روابط</h3><ul><li><a href="#about" data-go="about">عن المدرسة</a></li><li><a href="#stages" data-go="stages">المراحل</a></li><li><a href="#subjects" data-go="subjects">الفريق</a></li><li><a href="#staff" data-go="staff">كيف نعمل</a></li><li><a href="#news" data-go="news">الأخبار</a></li><li><a href="#contact" data-go="contact">تواصل</a></li></ul></div>
 </div></footer>
-<div class="lp_dlg" hidden><div class="lp_dlgcard" role="dialog" aria-modal="true" aria-labelledby="lp_dlg_h">
-<button type="button" class="lp_x" aria-label="إغلاق">&times;</button>
-<h2 id="lp_dlg_h">تسجيل الدخول</h2><p>اختر نوع الحساب الذي تريد الدخول به.</p><div class="lp_optlist">
-<button type="button" class="lp_opt lp_teacher"><svg viewBox="0 0 24 24" class="lp_i lp_opti" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M9 20h6M12 16v4M8 9h5"/></svg><span><span class="lp_opttitle">تسجيل دخول المعلمين</span><small>خطط الدروس والحضور ومتابعة الطلاب</small></span></button>
-<button type="button" class="lp_opt lp_family"><svg viewBox="0 0 24 24" class="lp_i lp_opti" aria-hidden="true"><path d="M12 4l9 4-9 4-9-4z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg><span><span class="lp_opttitle">تسجيل دخول الطلاب وأولياء الأمور</span><small>الجدول والواجبات والدرجات، ومتابعة ولي الأمر لأبنائه</small></span></button>
-</div></div></div>
 </div>`;

@@ -30,7 +30,7 @@ export async function viewMessages(box, ctx) {
         const last = data.last[th.id], un = data.unread[th.id];
         return h("button", { class: "thread" + (un ? " unread" : ""), "aria-current": sel === th.id ? "true" : "false", onclick: () => { sel = th.id; picking = false; drawSide(); drawPane(); } },
           h("span", { class: "avatar" }, initial(teacherName(th))), h("span", { class: "tx" }, h("b", {}, teacherName(th), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, th.kind === "parent_teacher" ? t("parent") : t("student"))),
-            h("small", {}, last ? last.body : "—")), un ? h("span", { class: "dot", title: `${data.unreadN[th.id]}` }, data.unreadN[th.id] > 99 ? "99+" : String(data.unreadN[th.id] || 1)) : null);
+            h("small", { dir: "auto" }, last ? last.body : "—")), un ? h("span", { class: "dot", title: `${data.unreadN[th.id]}` }, data.unreadN[th.id] > 99 ? "99+" : String(data.unreadN[th.id] || 1)) : null);
       }) : data.wait ? h("div", { class: "empty" }, t("loading")) : h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noThreads")), h("span", {}, t("noThreadsText"))));
     if (offline) side.insertBefore(h("div", { class: "note lock-note" }, icon("info"), t("offlineCopy")), side.children[1] || null);
   };
@@ -38,7 +38,7 @@ export async function viewMessages(box, ctx) {
   const drawPick = () => {
     pane.style.display = "";
     clear(pane, h("div", { class: "chat-head" }, h("button", { class: "btn ghost small", onclick: () => { picking = false; drawSide(); drawPane(); } }, icon("back"), t("back")), h("div", { class: "tx" }, h("b", {}, t("chooseTeacher")), h("small", {}, `${t("forWho")} ${kidName(k)} · ${S.role === "student" ? t("talkStudent") : t("talkParent")}`))),
-      h("div", { class: "pick", style: "padding:.6rem" }, team.length ? team.map((m) => h("div", { class: "row", onclick: () => start(m) }, h("span", { class: "avatar" }, initial(m.name)), h("div", { class: "tx" }, h("b", {}, m.name || t("teacher")), h("small", {}, m.subjects.join("، "))), icon("chevron"))) : h("div", { class: "empty" }, h("b", {}, t("noTeachers")))));
+      h("div", { class: "pick", style: "padding:.6rem" }, team.length ? team.map((m) => h("button", { type: "button", class: "row pick-row", onclick: () => start(m) }, h("span", { class: "avatar" }, initial(m.name)), h("span", { class: "tx" }, h("b", {}, m.name || t("teacher")), h("small", {}, m.subjects.join("، "))), icon("chevron"))) : h("div", { class: "empty" }, h("b", {}, t("noTeachers")))));
   };
   async function start(m) {
     const have = data.threads.find((x) => x.teacher_id === m.id && x.kind === MY_KIND());
