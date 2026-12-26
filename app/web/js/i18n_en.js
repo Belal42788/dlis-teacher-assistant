@@ -576,4 +576,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   show_pw: "Show password", hide_pw: "Hide password", cl_forgot: "Forgot your password? Ask the school administration to reset it.",
   chat_empty: "Ask for anything: a lesson plan, questions, a note to a parent. The answer comes from your own sources.", chat_empty_off: "The AI is not switched on yet. Open Settings, add the service key, then write here.",
   skip_main: "Skip to the content",
+  wk_private: "These files are only for you. Parents see the week only after you publish it in My files → the week → Week plan for parents.", wk_go_library: "Open My files",
 };

@@ -44,7 +44,7 @@ export async function viewHome(box, go) {
   const hello = h("div", { class: "card hero" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("div", {}, h("h1", {}, S.role === "student" ? `${t("hello")}${state.lang === "ar" ? "،" : ","} ${kidShort(k)}` : t("hello")),
     h("div", { class: "muted" }, S.role === "student" ? t("studentAcc") : `${t("parentAcc")} · ${t("following")} ${kidShort(k)}`),
     h("div", { class: "chips hero-chips" }, today.map((x, i) => h("span", { class: "chip" + (i === 1 ? " green" : "") }, x)))));
-  const weekCard = h("div", { class: "card span2" }, h("h2", {}, icon("week"), t("homeWeek")), now ? [h("p", { class: "muted" }, `${termName(now.tri)} · ${weekName(now)}`),
+  const weekCard = h("div", { class: "card span2" }, h("h2", {}, icon("week"), t("homeWeek")), now ? [h("p", { class: "muted" }, `${termName(now.tri)} · ${weekName(now)} · ${t("homeLatestPlan")}`),
     now.plans.length ? now.plans.slice(0, 2).map((w) => [w.subject ? h("span", { class: "chip" }, w.subject) : null, (w.homework || []).length ? list(w.homework.slice(0, 3)) : h("p", { class: "muted" }, "—")]) : h("p", { class: "muted" }, t("noWeek")),
     h("button", { class: "btn small", onclick: () => go("study", "week") }, t("seeAll"))] : hollow("week", t("noWeek"), t("noWeekHint")));
   const filesCard = h("div", { class: "card" }, h("h2", {}, icon("folder"), t("homeFiles")), files.length ? [files.slice(0, 4).map((p) => fileRow(p, seenFiles)), h("button", { class: "btn small", onclick: () => go("study", "files") }, t("seeAll"))] : hollow("folder", t("noFiles"), t("noFilesHint")));

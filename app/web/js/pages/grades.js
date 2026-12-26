@@ -10,8 +10,8 @@ import { partLabel, partName, openPartsEditor } from "../components/grade_parts_
 // Whether the "cells still empty" counter also counts the empty boxes of absent students. Their marks are optional, so the default counts only the cells that need filling; set true to count every box.
 const COUNT_ABSENT_EMPTY = false;
 const memo = { room: "", tri: null, week: null, fullParts: {} };
-// which parts the "full mark" button fills: what the teacher ticked, and until then every part except the quiz
-const wantFull = (p) => (p.key in memo.fullParts ? memo.fullParts[p.key] : p.key !== "quiz");
+// which parts the "full mark" button fills: what the teacher ticked, and until then every part (the quiz too)
+const wantFull = (p) => (p.key in memo.fullParts ? memo.fullParts[p.key] : true);
 
 // Weekly marks of one class: typed here (every change is saved), filled with the full mark for everyone except the absent,
 // or taken from an LMS file; then sent to the parents' portal.

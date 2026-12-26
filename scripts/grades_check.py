@@ -30,8 +30,8 @@ with sync_playwright() as p:
     totals = pg.locator("table tbody tr td b").all_inner_texts()
     check(totals and set(totals) == {"—"}, f"students nobody marked must show a dash, not 0: {totals[:4]}")
     pg.get_by_role("button", name="Full mark for everyone except the absent").click()
-    pg.wait_for_selector(".toast:has-text('Not filled')", timeout=5000)
-    check("Quiz" in pg.locator(".toast").last.inner_text(), "the full-mark button must name the part it left alone")
+    pg.wait_for_selector(".toast", timeout=5000)
+    check("Not filled" not in pg.locator(".toast").last.inner_text(), "the full-mark button fills every part now (the quiz too), so it leaves nothing alone")
     check(pg.locator("table tbody tr td b").first.inner_text() != "—", "after the full mark the total is a number")
 
     rid = call("GET", "/api/structure")["rooms"][0]["id"]

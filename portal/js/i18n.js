@@ -5,6 +5,8 @@ const ar = {
   app: "بوابة الأسرة", school: "دار لقمان الحكيم الدولية",
   // sign in
   login: "تسجيل الدخول", signup: "إنشاء حساب", email: "البريد الإلكتروني", pass: "كلمة السر", code: "كود التفعيل من المدرسة", codeHint: "اكتب الكود اللي المدرسة سلّمته لك، وعلّم فوق إنه كود ولي الأمر ولا كود الطالب.", codeFor: "الكود ده بتاع مين", asParent: "ولي أمر", asStudent: "طالب",
+  enterHint: "Enter يبعت · Shift+Enter سطر جديد",
+  homeLatestPlan: "آخر خطة نشرها المعلمون",
   showPw: "إظهار كلمة السر", hidePw: "إخفاء كلمة السر", needEmail: "اكتب بريدك الإلكتروني أولاً ثم اضغط «نسيت كلمة السر».", wait: "لحظة…",
   haveAcc: "عندي حساب", noAcc: "أول مرة؟ أنشئ حساب", forgot: "نسيت كلمة السر", sent: "لو الحساب موجود هيوصلك رابط على البريد.", pw8: "كلمة السر لازم تكون 8 حروف على الأقل.",
   welcomeTitle: "أهلًا بك في بوابة الأسرة", welcomeText: "درجات وملفات وخطة الأسبوع والرسائل مع المدرسين، في مكان واحد.",
@@ -25,7 +27,7 @@ const ar = {
   homeWeek: "الأسبوع الحالي", homeFiles: "آخر الملفات", homeNews: "آخر الإعلانات", homeTalk: "الرسائل", unread: "غير مقروءة", noUnread: "مفيش رسائل جديدة.", startTalk: "ابدأ محادثة مع مدرس",
   // study
   homework: "الواجبات", material: "مواد إضافية", quizzes: "تنبيهات الكويزات", noWeek: "خطة الأسبوع لسه ما اتنشرتش.", weekFiles: "ملفات الأسبوع", pickWeek: "اختر الأسبوع",
-  noFiles: "مفيش ملفات متاحة دلوقتي.", noFilesWeek: "مفيش ملفات في الأسبوع ده.", results: "النتيجة", noResults: "النتيجة النهائية لسه مش متاحة", noResultsHint: "هتظهر هنا لما إدارة المدرسة تنشرها.", resultOf: "نتيجة", resSubject: "المادة", termWork: "أعمال الترم (من 85)", finalMark: "النهائي (من 15)", totalMark: "المجموع (من 100)", gradeWord: "التقدير", overallAvg: "المتوسط العام", printPdf: "طباعة / حفظ PDF", noGrades: "مفيش درجات متسجلة لسه.", thisYear: "السنة دي", allNews: "كل الإعلانات", noNews: "مفيش إعلانات حاليًا.",
+  noFiles: "مفيش ملفات متاحة دلوقتي.", noFilesWeek: "مفيش ملفات في الأسبوع ده.", results: "النتيجة", noResults: "النتيجة النهائية لسه مش متاحة", noResultsHint: "هتظهر هنا لما إدارة المدرسة تنشرها.", resultOf: "نتيجة", resSubject: "المادة", termWork: "أعمال الترم", finalMark: "النهائي", totalMark: "المجموع", gradeWord: "التقدير", overallAvg: "المتوسط العام", printPdf: "طباعة / حفظ PDF", noGrades: "مفيش درجات متسجلة لسه.", thisYear: "السنة دي", allNews: "كل الإعلانات", noNews: "مفيش إعلانات حاليًا.",
   kind: { presentation: "عرض تقديمي", quiz: "كويز", revision: "مراجعة", link: "رابط", other: "ملف", message: "رسالة من المدرس" },
   items: { Behavior: "السلوك", Attendance: "الحضور", Classwork: "شغل الفصل", Homework: "الواجب", Quiz: "الكويز", "Quiz Score": "درجة الكويز", Total: "المجموع" }, total: "المجموع", itemCol: "البند",
   // messages
@@ -52,6 +54,8 @@ const ar = {
 const en = {
   app: "Family portal", school: "Dar Luqman Al-Hakim International School",
   login: "Sign in", signup: "Create account", email: "Email", pass: "Password", code: "Activation code from the school", codeHint: "Type the code the school gave you, and choose above whether it is the parent code or the student code.", codeFor: "Whose code is it", asParent: "Parent", asStudent: "Student",
+  enterHint: "Enter sends · Shift+Enter for a new line",
+  homeLatestPlan: "latest plan the teachers published",
   showPw: "Show password", hidePw: "Hide password", needEmail: "Type your email first, then tap “Forgot password”.", wait: "Please wait…",
   haveAcc: "I have an account", noAcc: "First time? Create an account", forgot: "Forgot password", sent: "If the account exists, a link was sent to your email.", pw8: "The password must be at least 8 characters.",
   welcomeTitle: "Welcome to the family portal", welcomeText: "Grades, files, the week plan and messages with teachers, in one place.",
@@ -67,7 +71,7 @@ const en = {
   hello: "Hello", following: "Following", classWord: "Class", seeAll: "See all", open: "Open",
   homeWeek: "Current week", homeFiles: "Latest files", homeNews: "Latest announcements", homeTalk: "Messages", unread: "unread", noUnread: "No new messages.", startTalk: "Start a conversation with a teacher",
   homework: "Homework", material: "Extra material", quizzes: "Quiz alerts", noWeek: "The week plan is not published yet.", weekFiles: "This week's files", pickWeek: "Pick the week",
-  noFiles: "Nothing shared right now.", noFilesWeek: "No files in this week.", results: "Result", noResults: "The final result is not available yet", noResultsHint: "It will appear here when the school administration publishes it.", resultOf: "Result of", resSubject: "Subject", termWork: "Term work (out of 85)", finalMark: "Final (out of 15)", totalMark: "Total (out of 100)", gradeWord: "Grade", overallAvg: "Overall average", printPdf: "Print / Save as PDF", noGrades: "No grades yet.", thisYear: "This year", allNews: "All announcements", noNews: "No announcements right now.",
+  noFiles: "Nothing shared right now.", noFilesWeek: "No files in this week.", results: "Result", noResults: "The final result is not available yet", noResultsHint: "It will appear here when the school administration publishes it.", resultOf: "Result of", resSubject: "Subject", termWork: "Term work", finalMark: "Final", totalMark: "Total", gradeWord: "Grade", overallAvg: "Overall average", printPdf: "Print / Save as PDF", noGrades: "No grades yet.", thisYear: "This year", allNews: "All announcements", noNews: "No announcements right now.",
   kind: { presentation: "Presentation", quiz: "Quiz", revision: "Revision", link: "Link", other: "File", message: "Message from the teacher" },
   items: { Behavior: "Behavior", Attendance: "Attendance", Classwork: "Classwork", Homework: "Homework", Quiz: "Quiz", "Quiz Score": "Quiz score", Total: "Total" }, total: "Total", itemCol: "Item",
   newMsg: "New message", chooseTeacher: "Choose the teacher", noTeachers: "No teachers are registered for the student's class yet.", noThreads: "No conversations yet.", noThreadsText: "Press “New message” to talk to a teacher.",

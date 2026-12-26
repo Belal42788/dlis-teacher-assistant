@@ -33,11 +33,14 @@ function goBack() {                          // true when it went back a step; f
     return false;
   }
   if (where === "signup") { loginScreen(false); return true; }
+  if (inApp && (where === "login" || where === "newpw")) return false;
   if (where === "login" || where === "newpw") { history.replaceState(null, "", location.pathname + location.search); landingScreen(); return true; }
   const nav = document.querySelector(".lp_nav[data-open]"), mb = document.querySelector(".lp_menubtn"); if (nav && mb) { mb.click(); return true; }
   return false;
 }
 // the Android app: the App plugin (when the native app has it) tells us about the back button; with nothing left to step back to, the app closes
+// the Android app opens on the sign-in (the school page is for the website), and its back button leaves the app from there
+const inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
 if (capApp && capApp.addListener) capApp.addListener("backButton", () => { if (!goBack() && capApp.exitApp) capApp.exitApp(); });
 const stopAll = () => { leave.forEach((f) => f()); leave = []; };
@@ -140,7 +143,7 @@ function newPasswordScreen(access, refresh, expires) {
 }
 
 // ---------------------------------------------------------------- the page after sign in
-function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; landingScreen(); }
+function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; if (inApp) loginScreen(false); else landingScreen(); }
 function go(tab, sub) {
   const here = { tab: route.tab, sub: { ...route.sub } };
   if (tab !== route.tab || (sub && sub !== route.sub[tab])) { trail.push(here); if (trail.length > 30) trail.shift(); }       // what the back button returns to
@@ -206,7 +209,7 @@ async function render() {
 }
 
 // a session the server ended says so on the login screen; a person who was never signed in (or signed out on purpose) sees the school page
-function signedOut() { if (ended.v) { ended.v = false; return loginScreen(false, t("sessionEnded")); } return landingScreen(); }
+function signedOut() { if (ended.v) { ended.v = false; return loginScreen(false, t("sessionEnded")); } return inApp ? loginScreen(false) : landingScreen(); }
 const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("span", {}, "DLIS"), h("i", {}));
 async function boot() {
   clear(app, bootScreen());
@@ -231,5 +234,5 @@ if (link.get("type") === "recovery" && link.get("access_token")) {
   history.replaceState(null, "", location.pathname + location.search); newPasswordScreen(a, r, e);
 } else if (link.get("error_code") || link.get("error")) { history.replaceState(null, "", location.pathname + location.search); loginScreen(false, t("linkOld")); }
 else if (store.get()) boot();
-else if (location.hash === "#login") loginScreen(false);
+else if (location.hash === "#login" || inApp) loginScreen(false);
 else landingScreen();

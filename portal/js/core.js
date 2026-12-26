@@ -64,6 +64,8 @@ export const setLang = (l) => { state.lang = l; try { localStorage.setItem("lang
 const loc = () => (state.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
 export const fmtDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(loc(), { day: "numeric", month: "short" }); };
 export const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit", hour12: true }); };
+// for a list: the time when it was today, the day otherwise
+export const fmtShort = (iso) => (new Date(iso).toDateString() === new Date().toDateString() ? fmtTime(iso) : fmtDay(iso));
 export const fmtWhen = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; const same = d.toDateString() === new Date().toDateString(); return same ? fmtTime(iso) : `${fmtDay(iso)} ${fmtTime(iso)}`; };
 
 // ---------------------------------------------------------------- session + server calls

@@ -352,7 +352,7 @@ try:
         page.click("button:has-text('الدرجة الكاملة للكل')"); page.wait_for_selector("text=اتحفظ", timeout=10000)
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=0").input_value() == "10"
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input.gr-in >> nth=0").input_value() == ""
-        assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() == ""       # the quiz part is not filled by default
+        assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() != ""       # the quiz part is filled too (every part, by the teacher's decision)
         page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000); shot("17s_grades")
         page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() == "18"

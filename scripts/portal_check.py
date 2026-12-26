@@ -157,6 +157,10 @@ with sync_playwright() as p:
     assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
     assert pg.locator(".bubble.mine .who").count() == 0, "my own message carries no label"
+    pg.fill(".compose textarea", "line\n" * 5 + "end"); pg.dispatch_event(".compose textarea", "input"); assert pg.evaluate("document.querySelector('.compose textarea').offsetHeight") > 60, "the message box must grow with the text"
+    pg.fill(".compose textarea", "x" * 900); pg.dispatch_event(".compose textarea", "input"); assert "900 / 1000" in pg.inner_text(".compose-hint"), "the counter must show near the limit"
+    pg.fill(".compose textarea", ""); pg.dispatch_event(".compose textarea", "input")
+    assert pg.locator(".thread .when").count() >= 1, "each conversation shows when its last message was"
     assert any(s[0] == "POST" and "/messages" in s[1] and s[2].get("body") == "Thank you, teacher" and s[2].get("thread_id") == "th1" and len(s[2].get("id", "")) == 36 for s in seen), "message not sent with its own id"
     pg.fill(".compose textarea", "Lost answer"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.failed >> text=Lost answer")        # arrived, answer lost: shows «try again»
     pg.click(".bubble.failed .meta button"); pg.wait_for_selector(".bubble.mine:not(.failed):not(.pending) >> text=Lost answer"); pg.wait_for_timeout(3500)       # the chat refreshes meanwhile
@@ -319,6 +323,11 @@ with sync_playwright() as p:
     pg.wait_for_selector("#em"); pg.wait_for_selector("text=الجلسة خلصت"), "the sign-in screen says the session ended"
     ROT.update(on=False)
     assert not errs, errs; pg.context.close()
+    # the Android app opens on the sign-in, not on the school page
+    ctx2 = b.new_context(viewport={"width": 390, "height": 800}); pg2 = ctx2.new_page(); errs2 = []; watch(pg2, errs2, ignore=("Failed to load resource",))
+    ctx2.add_init_script("window.Capacitor = { isNativePlatform: () => true, Plugins: {} };")
+    pg2.route("**/config.js", lambda r: r.fulfill(body=f'window.PORTAL={{url:"http://127.0.0.1:{fake.server_port}",key:"K"}};', content_type="text/javascript"))
+    pg2.goto(f"http://127.0.0.1:{site.server_port}/index.html"); pg2.wait_for_selector("#em"); assert pg2.locator(".lp_root").count() == 0, "the Android app must not open on the school page"; ctx2.close()
     b.close()
 import time
 print(f"portal ok ({time.perf_counter() - T0:.0f}s)")

@@ -45,7 +45,8 @@ export async function weekPanel(ctx) {
       }
     }
     wkOut.append(h("div", { class: "banner ok" }, icon("check"), h("div", { class: "grow" }, h("b", {}, t("wk_done", { n: made }))),
-      h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: docsDir, folder: true })) }, icon("folder"), t("d_open_folder"))));
+      h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: docsDir, folder: true })) }, icon("folder"), t("d_open_folder"))),
+      h("div", { class: "banner info" }, icon("info"), h("div", { class: "grow" }, t("wk_private")), h("button", { class: "btn small", onClick: () => { location.hash = "#/library"; } }, icon("folder"), t("wk_go_library"))));
     wkBtn.disabled = false;
   } }, icon("spark"), t("wk_go"));
   const panel = h("div", { class: "panel" }, h("h3", {}, t("wk_title")), h("p", { class: "muted small" }, t("wk_lead")), ai.ready ? null : aiNeeded(), srcWk ? srcWk.el : null,

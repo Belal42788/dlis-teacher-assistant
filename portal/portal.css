@@ -308,3 +308,11 @@ table.tt-week td:first-child { min-width: 4.8rem; }
   html[dir="rtl"] .sub { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.6rem); mask-image: linear-gradient(to right, transparent, #000 1.6rem); }
   html[dir="ltr"] .sub { -webkit-mask-image: linear-gradient(to left, transparent, #000 1.6rem); mask-image: linear-gradient(to left, transparent, #000 1.6rem); }
 }
+
+.thread .when { color: var(--muted); font-size: .78rem; white-space: nowrap; align-self: flex-start; }
+.compose-hint { display: flex; justify-content: space-between; gap: .6rem; padding: 0 .8rem .4rem; background: #fff; font-size: .78rem; color: var(--muted); }
+.compose-hint .count.full { color: var(--margin-ink, #b23c33); font-weight: 700; }
+@media (pointer: coarse) { .keys-hint { display: none; } }
+/* a wide table scrolls sideways on a phone, and its first column (the week / the subject) stays in view */
+.wkt th:first-child, .wkt td:first-child, table.res th:first-child, table.res td:first-child { position: sticky; inset-inline-start: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--rule); }
+.wkt thead th:first-child, table.res thead th:first-child { background: #f3f8fb; }
