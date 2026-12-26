@@ -182,15 +182,15 @@ export function landing({ switchLang, openFamily }) {
       };
       const img = nf.querySelector("img");
       if (img && !img.complete && img.decode) img.decode().then(show).catch(show); else show();
-      fade = setTimeout(advance, 5000);
+      fade = setTimeout(advance, 4000);
     };
-    fade = setTimeout(advance, 5000);
+    fade = setTimeout(advance, 4000);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) return;
       clearTimeout(fade); clearTimeout(fadeHold);
       if (pending) pending();
       snap(cur);
-      fade = setTimeout(advance, 5000);
+      fade = setTimeout(advance, 4000);
     }, on);
   }
 
