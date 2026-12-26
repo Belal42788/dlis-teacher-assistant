@@ -131,17 +131,83 @@ export function landing({ switchLang, openFamily }) {
   }
 
   // ------------------------------------------------------ the hero cross-fade
+  // One chain owns the whole cycle: the frame fading out and the frame fading in
+  // are always the same pair, and every frame's layer is set on every step, so no
+  // frame can be left on top. Under reduced motion the picture still changes, it
+  // just does not fade.
   const frames = [...root.querySelectorAll(".lp_frame")];
-  let fade = 0;
-  if (frames.length > 1 && !reduceMotion()) {
+  let fade = 0, fadeHold = 0, advance = null, heroPaused = false, pending = null;
+  if (frames.length > 1) {
+    const calm = reduceMotion();
     let cur = 0;
-    fade = setInterval(() => {
+    const paint = (i) => {
+      frames.forEach((f, k) => {
+        const on = k === i;
+        f.classList.toggle("is-on", on);
+        f.style.opacity = on ? "1" : "0";
+        f.style.zIndex = on ? "2" : "1";
+        if (on) f.removeAttribute("aria-hidden"); else f.setAttribute("aria-hidden", "true");
+      });
+    };
+    // after the tab has been away, a half-finished fade can leave a frame stuck at
+    // full opacity; snap every frame to its real state with the transition off
+    const snap = (i) => {
+      frames.forEach((f) => { f.style.transition = "none"; });
+      paint(i);
+      void root.offsetWidth;
+      frames.forEach((f) => { f.style.transition = ""; });
+    };
+    paint(0);
+    // the step that ends a fade: the old frame goes under, the new one stays on top
+    const commit = (cf, nf, next) => () => {
+      fadeHold = 0; pending = null;
+      cf.classList.remove("is-on");
+      cf.style.opacity = "0";
+      cf.style.zIndex = "1";
+      cf.setAttribute("aria-hidden", "true");
+      nf.style.zIndex = "2";
+      cur = next;
+    };
+    advance = () => {
+      if (heroPaused) return;
       const next = (cur + 1) % frames.length;
       const nf = frames[next], cf = frames[cur];
-      nf.style.zIndex = "3"; nf.classList.add("is-on"); nf.removeAttribute("aria-hidden");
-      setTimeout(() => { cf.classList.remove("is-on"); cf.style.zIndex = "1"; nf.style.zIndex = "1"; cf.setAttribute("aria-hidden", "true"); }, 1100);
-      cur = next;
-    }, 5000);
+      const show = () => {
+        if (!root.isConnected) return;
+        nf.style.zIndex = "3";
+        nf.classList.add("is-on");
+        nf.style.opacity = "1";
+        nf.removeAttribute("aria-hidden");
+        pending = commit(cf, nf, next);
+        fadeHold = setTimeout(pending, calm ? 0 : 1100);
+      };
+      const img = nf.querySelector("img");
+      if (img && !img.complete && img.decode) img.decode().then(show).catch(show); else show();
+      fade = setTimeout(advance, 5000);
+    };
+    fade = setTimeout(advance, 5000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || heroPaused) return;
+      clearTimeout(fade); clearTimeout(fadeHold);
+      if (pending) pending();
+      snap(cur);
+      fade = setTimeout(advance, 5000);
+    }, on);
+  }
+
+  // the visitor can stop the slideshow and start it again
+  const heroPause = root.querySelector(".lp_shotcol .lp_pause");
+  if (heroPause && frames.length > 1) {
+    const stopTxt = heroPause.querySelector(".lp_ptxt_stop"), playTxt = heroPause.querySelector(".lp_ptxt_play");
+    heroPause.addEventListener("click", () => {
+      heroPaused = !heroPaused;
+      heroPause.setAttribute("aria-pressed", heroPaused ? "true" : "false");
+      heroPause.classList.toggle("is-paused", heroPaused);
+      heroPause.setAttribute("aria-label", (heroPaused ? playTxt : stopTxt).textContent);
+      clearTimeout(fade); clearTimeout(fadeHold);
+      if (pending) pending();                    // a fade caught in the air is finished here, so the index matches the picture
+      if (!heroPaused) fade = setTimeout(advance, 5000);
+    }, on);
   }
 
   // -------------------------------------------------------- the photo strip
@@ -154,10 +220,20 @@ export function landing({ switchLang, openFamily }) {
       strip.appendChild(c);
     });
     const scroller = strip.parentNode;
+    const stripPause = scroller.parentNode.querySelector(".lp_pause");
     if (!reduceMotion()) {
-      let half = 0, pos = 0, speed = 0, started = false, paused = false, last = 0;
+      let half = 0, pos = 0, speed = 0, started = false, paused = false, manualPause = false, last = 0;
+      if (stripPause) {
+        const stopTxt = stripPause.querySelector(".lp_ptxt_stop"), playTxt = stripPause.querySelector(".lp_ptxt_play");
+        stripPause.addEventListener("click", () => {
+          manualPause = !manualPause;
+          stripPause.setAttribute("aria-pressed", manualPause ? "true" : "false");
+          stripPause.classList.toggle("is-paused", manualPause);
+          stripPause.setAttribute("aria-label", (manualPause ? playTxt : stopTxt).textContent);
+        }, on);
+      }
       const measure = () => { const prev = half; half = strip.getBoundingClientRect().width / 2; if (!(half > 0)) { half = prev; return; } speed = half / 72000; if (prev > 0) pos = pos / prev * half; if (pos >= half) pos -= half; scroller.scrollLeft = pos; };
-      const step = (ts) => { if (!started) return; if (!last) last = ts; let dt = ts - last; last = ts; if (dt > 200) dt = 200; if (!paused && half > 0) { pos += speed * dt; if (pos >= half) pos -= half; scroller.scrollLeft = pos; } stripRaf = requestAnimationFrame(step); };
+      const step = (ts) => { if (!started) return; if (!last) last = ts; let dt = ts - last; last = ts; if (dt > 200) dt = 200; if (!paused && !manualPause && half > 0) { pos += speed * dt; if (pos >= half) pos -= half; scroller.scrollLeft = pos; } stripRaf = requestAnimationFrame(step); };
       const go = () => { if (started) return; measure(); if (!(half > 0)) { stripTimer = setTimeout(go, 400); return; } started = true; last = 0; stripRaf = requestAnimationFrame(step); };
       let drag = null;
       scroller.addEventListener("pointerdown", (ev) => {
@@ -213,7 +289,7 @@ export function landing({ switchLang, openFamily }) {
     closeChooser();
     ac.abort();
     if (io) io.disconnect();
-    clearTimeout(timer); clearInterval(fade); clearTimeout(stripTimer);
+    clearTimeout(timer); clearTimeout(fade); clearTimeout(fadeHold); clearTimeout(stripTimer);
     if (stripRaf) cancelAnimationFrame(stripRaf);
     html.classList.remove("lp_page", "lp_lock");
   };

@@ -302,3 +302,24 @@ html.lp_lock{overflow:hidden}
   .lp_phrow{width:auto;animation:none;transform:none}
   .lp_phrow>[aria-hidden="true"]{display:none}
 }
+
+@media (prefers-reduced-motion:reduce){.lp_frame{transition:none!important}}
+/* pause control for the two moving blocks (the hero slideshow and the photo strip) */
+.lp_ph{position:relative}
+.lp_pause{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border:0;border-radius:999px;background:rgba(12,28,45,.62);color:#fff;font:inherit;font-size:.78rem;line-height:1;cursor:pointer}
+.lp_shotcol{display:flex;flex-direction:column;gap:.55rem}
+.lp_shotcol .lp_pause{position:static;align-self:flex-start;background:rgba(12,28,45,.06);color:var(--lp-indigo);border:1px solid var(--lp-rule)}
+.lp_shotcol .lp_pause:hover{background:rgba(12,28,45,.12)}
+.lp_ph .lp_pause{left:.9rem;bottom:.9rem}
+.lp_pause:hover{background:rgba(12,28,45,.82)}
+.lp_pause:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lp_pause .lp_i{width:1em;height:1em}
+.lp_pause .lp_ic_play{display:none}
+.lp_pause.is-paused .lp_ic_play{display:block}
+.lp_pause.is-paused .lp_ic_pause{display:none}
+.lp_ptxt{white-space:nowrap}
+.lp_pause .lp_ptxt_play{display:none}
+.lp_pause.is-paused .lp_ptxt_stop{display:none}
+.lp_pause.is-paused .lp_ptxt_play{display:inline}
+.lp_shotcol .lp_pause{max-width:100%}
+@media (prefers-reduced-motion:reduce){.lp_ph .lp_pause{display:none}}
