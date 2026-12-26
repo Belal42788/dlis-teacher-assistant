@@ -57,6 +57,20 @@ class TestColumns(unittest.TestCase):
         with self.assertRaises(AppError):                                       # a column the administration does not have cannot be marked
             svc.set_weekly({"trimester": 0, "week": 1, "grade_id": "g4", "task": "quiz_sent", "state": "done"})
 
+    def test_a_tick_on_the_sheet_does_not_wait_for_the_school_server(self):
+        """Every tick used to ask the school server for the columns twice (once to check the column, once to draw the answer): the sheet felt slow on a normal connection."""
+        srv = Server(); asked = []
+        real = srv.select
+        srv.select = lambda table, query="": (asked.append(table), real(table, query))[1]
+        svc = _svc(CONNECTED, srv)
+        svc.get_weekly(0, 1)                                                      # opening the page reads the columns once
+        asked.clear()
+        for state in ("done", "no", "wait"):
+            self.assertEqual(svc.set_weekly({"trimester": 0, "week": 1, "grade_id": "g4", "task": "c1", "state": state})["rows"][0]["states"]["c1"], state)
+        self.assertEqual(asked, [])                                               # three ticks, no question to the server
+        srv.cols = srv.cols[:1]                                                   # the administration removed a column: the next time the page is opened it is read again
+        self.assertEqual(svc.get_weekly(0, 1)["tasks"], ["attendance"])
+
     def test_when_the_server_cannot_be_reached_the_last_copy_is_used(self):
         srv = Server(); svc = _svc(CONNECTED, srv)
         svc.get_weekly(0, 1)

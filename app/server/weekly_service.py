@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 import uuid
 
 from ..core.errors import AppError
@@ -68,17 +69,21 @@ class WeeklyMixin:
                         marks.pop(old, None)
         return data
 
-    def _columns(self) -> dict:
+    def _columns(self, quick: bool = False) -> dict:
         """{"columns": [...], "source": "school" | "own" | "default", "stale": bool, "locked": bool}. A connected teacher gets the administration's columns (the last good copy when the server cannot be reached)."""
         if self.school_managed():
             data = self._weekly_data()
+            kept = getattr(self, "_wk_cols", None)
+            if quick and kept and time.monotonic() - kept[0] < 120:         # a tick on the sheet must not wait for the school server: the columns read a moment ago are used
+                return kept[1]
             try:
                 rows = self._cloud_client().select("followup_columns", "select=key,label_ar,label_en&order=position,key")
                 cols = [{"key": r["key"], "ar": r.get("label_ar") or r.get("label_en") or "", "en": r.get("label_en") or r.get("label_ar") or ""} for r in rows]
                 if data.get("school_columns") != cols:
                     data["school_columns"] = cols
                     self._need_store().write_json(self._weekly_path(), data)
-                return {"columns": cols, "source": "school", "stale": False, "locked": True}
+                self._wk_cols = (time.monotonic(), {"columns": cols, "source": "school", "stale": False, "locked": True})
+                return self._wk_cols[1]
             except AppError:
                 cached = data.get("school_columns")
                 if isinstance(cached, list) and cached:
@@ -105,11 +110,11 @@ class WeeklyMixin:
         return {"lesson_plan_made": (base / f"{w}_Lesson_Plan.docx").is_file(), "quiz_made": any(base.glob(f"{w}_Quiz*.docx")) if base.is_dir() else False,
                 "presentation_made": bool(slides)}
 
-    def get_weekly(self, tri: int, week: int) -> dict:
+    def get_weekly(self, tri: int, week: int, meta: dict | None = None) -> dict:
         store = self._need_store()
         struct = store.load_structure()
         grades = [g for g in struct.grades if any(r.grade_id == g.id for r in struct.rooms)]
-        meta = self._columns()
+        meta = meta or self._columns()
         keys = [c["key"] for c in meta["columns"]]
         mine = self._weekly_data()["status"].get(f"{tri}|{week}", {})
         rows = []
@@ -127,10 +132,11 @@ class WeeklyMixin:
     def set_weekly(self, b: dict) -> dict:
         tri, week = int(b.get("trimester", 0)), int(b.get("week", 1))
         task, state, gid = str(b.get("task", "")), str(b.get("state", "")), str(b.get("grade_id", ""))
-        if task not in [c["key"] for c in self._columns()["columns"]] or state not in STATES:
+        meta = self._columns(quick=True)
+        if task not in [c["key"] for c in meta["columns"]] or state not in STATES:
             raise AppError("bad_value", "Unknown task or state.", status=400)
         grade = self._grade(gid)
         data = self._weekly_data()
         data["status"].setdefault(f"{tri}|{week}", {}).setdefault(grade.id, {})[task] = state
         self._need_store().write_json(self._weekly_path(), data)
-        return self.get_weekly(tri, week)
+        return self.get_weekly(tri, week, meta)

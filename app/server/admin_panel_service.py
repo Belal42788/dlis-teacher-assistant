@@ -3,10 +3,12 @@ People and their roles, the classes, the subjects, and the log of who changed wh
 or remove an administrator, nobody can edit the log); this side only keeps the screens simple and the answers readable."""
 from __future__ import annotations
 
+import re
 import urllib.parse
 from datetime import datetime, timezone
 
 from ..core.errors import AppError
+from .grades_service import norm_name
 
 _q = urllib.parse.quote
 STAFF_ROLES = ("admin", "it", "teacher")
@@ -190,7 +192,36 @@ class AdminPanelMixin:
             counts = {}
             for s in self._ap_select(c, "students", "select=class_id&archived_at=is.null&limit=20000"):
                 counts[s["class_id"]] = counts.get(s["class_id"], 0) + 1
-        return {"classes": [{**r, "archived": bool(r.get("archived_at")), "students": counts.get(r["id"], 0)} for r in rows]}
+        # the same name twice in one class is almost always the same child sent twice (two spellings, two computers): shown, so the administration can see where the doubled numbers come from
+        twice: dict = {}
+        try:
+            seen: dict = {}
+            for s in c.select("students", "select=class_id,display_name&archived_at=is.null&limit=20000"):
+                n = norm_name(s.get("display_name") or "")
+                if n:
+                    seen[(s["class_id"], n)] = seen.get((s["class_id"], n), 0) + 1
+            for (cid, _n), k in seen.items():
+                if k > 1:
+                    twice[cid] = twice.get(cid, 0) + 1
+        except AppError:
+            twice = {}
+        return {"classes": [{**r, "archived": bool(r.get("archived_at")), "students": counts.get(r["id"], 0), "twice": twice.get(r["id"], 0)} for r in rows]}
+
+    def admin_class_add(self, b: dict) -> dict:
+        """Opens a class ahead of its students and timetables (for example next year's g4-d): its id is the grade and the letter, like the apps write it."""
+        c = self._ap()
+        grade, letter = str((b or {}).get("grade") or "").strip().lower(), str((b or {}).get("letter") or "").strip().lower()
+        if not re.fullmatch(r"kg[12]|g([1-9]|1[0-2])", grade) or not re.fullmatch(r"[a-h]", letter):
+            raise AppError("bad_request", "Choose the grade and the letter of the class.", status=400)
+        cid = f"{grade}-{letter}"
+        if self._ap_select(c, "classes", f"select=id&id=eq.{_q(cid, safe='')}"):
+            raise AppError("duplicate", "This class is already there.", status=409)
+        row = {"id": cid, "grade_id": grade}
+        for k in ("name", "name_en"):
+            if b.get(k):
+                row[k] = _clean(b[k], 80)
+        c.insert("classes", row)
+        return {"id": cid}
 
     def admin_class_save(self, b: dict) -> dict:
         """Names a class (Arabic and English) or archives/restores it. A class is never deleted: its students, marks and timetables keep pointing to it."""
@@ -256,6 +287,34 @@ class AdminPanelMixin:
         flt = f"&target=eq.{_q(target, safe='')}" if target else ""
         rows = self._ap_select(c, "audit_log", f"select=id,at,actor_name,actor_role,action,target,key,detail&order=id.desc&limit={n}{flt}")
         sensitive = {"reset_password", "disable_account", "enable_account", "issue_codes", "reissue_code"}
+        names = self._audit_names(c, rows)
         for r in rows:
             r["sensitive"] = r.get("action") in sensitive or r.get("target") in ("parent_students", "student_accounts", "user_roles")
+            r["label"] = " · ".join(names.get(p, p) for p in str(r.get("key") or "").split("/") if p)
         return {"rows": rows}
+
+    _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    _CODE = re.compile(r"s[0-9a-f]{10}")
+
+    def _audit_names(self, c, rows: list) -> dict:
+        """A line of the log names its row by the ids the server keeps (a person's uuid, a student's code). Here they become the names a person reads; anything not found stays as it is."""
+        ids, codes = set(), set()
+        for r in rows:
+            for p in str(r.get("key") or "").split("/"):
+                (ids if self._UUID.fullmatch(p) else codes if self._CODE.fullmatch(p) else set()).add(p)
+        out: dict = {}
+        def read(table, col, name, vals):
+            vals = sorted(vals)
+            for i in range(0, len(vals), 50):
+                try:
+                    for x in c.select(table, f"select={col},{name}&{col}=in.({','.join(vals[i:i + 50])})&limit=200"):
+                        if x.get(name):
+                            out.setdefault(x[col], x[name])
+                except AppError:
+                    return                                          # an older server, or no rights: the ids stay as they are
+        if ids:
+            read("profiles", "id", "full_name", ids)
+            read("subjects", "id", "name", ids)
+        if codes:
+            read("students", "code", "display_name", codes)
+        return out

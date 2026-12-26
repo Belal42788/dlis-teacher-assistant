@@ -18,6 +18,8 @@ from playwright.sync_api import sync_playwright
 from app.server.http import AppServer
 import time
 from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
+DOT = ".nav a[data-page=messages] .nav-dot"
+MSG_DOT = "'.nav a[data-page=messages] .nav-dot'"
 
 s = AppServer(); s.start_in_thread()
 base = f"http://127.0.0.1:{s.port_number}"
@@ -80,13 +82,13 @@ with sync_playwright() as p:
         open_app(pg, base)
         pg.evaluate("location.hash='#/messages'"); pg.wait_for_selector(".ms-item")
         check(pg.locator(".ms-item.unread").count() == 1, "the new message must show as unread")
-        pg.wait_for_function("document.querySelector('.nav-dot') && !document.querySelector('.nav-dot').hidden")
+        pg.wait_for_function("document.querySelector(" + MSG_DOT + ") && !document.querySelector(" + MSG_DOT + ").hidden")
         check(pg.locator(".ms-item.unread .dot-count").inner_text() == "1", "the conversation shows how many messages are new")
-        check(pg.locator(".nav-dot").first.inner_text() == "1", "the tab counts messages")
+        check(pg.locator(DOT).first.inner_text() == "1", "the tab counts messages")
         pg.click(".ms-item"); pg.wait_for_selector(".ms-bubble")
         check("Hello teacher" in pg.inner_text(".ms-log"), "the parent's message must show")
         check(pg.locator(".ms-new").count() == 1, "a line marks where the new messages start")
-        pg.wait_for_function("document.querySelector('.nav-dot').hidden")
+        pg.wait_for_function("document.querySelector(" + MSG_DOT + ").hidden")
         check(TH in state["read"], "opening the conversation marks it read")
         pg.fill(".ms-compose textarea", "Thanks, noted"); pg.press(".ms-compose textarea", "Enter")
         pg.wait_for_selector(".ms-bubble.mine"); pg.wait_for_function("document.querySelectorAll('.ms-bubble.pending').length === 0"); check(state["sent"] and state["sent"][0]["body"] == "Thanks, noted", "Enter sends")

@@ -105,7 +105,7 @@ class TestAdminPanel(helpers.AiCase):
         self.login("admin")
         got = self.svc.admin_classes()["classes"][0]
         self.assertEqual((got["id"], got["students"], got["archived"]), ("g4-a", 21, False))               # counted by the server, not by reading every student
-        self.assertEqual([q[0] for q in self.srv.queries], ["classes", "class_student_counts"])
+        self.assertEqual([q[0] for q in self.srv.queries], ["classes", "class_student_counts", "students"])
         self.svc.admin_class_save({"id": "g4-a", "name": "  رابعة   أ ", "name_en": "Grade 4 A", "archived": True})
         c = self.srv.calls[0]
         self.assertEqual((c[0], c[1], c[2]), ("update", "classes", "id=eq.g4-a"))
@@ -188,6 +188,37 @@ class TestAdminPanel(helpers.AiCase):
         self.login("admin"); self.srv.dup = True
         with self.assertRaises(AppError) as e:
             self.svc.admin_subject_save({"name": "History"})
+        self.assertEqual((e.exception.code, e.exception.status), ("duplicate", 409))
+
+    def test_a_line_of_the_log_names_its_row_by_the_people_and_students_it_is_about(self):
+        self.login("admin")
+        sara, subj = "11111111-2222-3333-4444-555555555555", "99999999-2222-3333-4444-555555555555"
+        self.srv.t["profiles"].append({"id": sara, "full_name": "Sara Emad"})
+        self.srv.t["subjects"].append({"id": subj, "name": "Robotics"})
+        self.srv.t["students"].append({"code": "s0123456789", "display_name": "Ali Hassan", "class_id": "g4-a"})
+        self.srv.t["audit_log"] = [{"id": 4, "action": "insert", "target": "teacher_classes", "key": f"{sara}/g4-a/ICT"},
+                                   {"id": 3, "action": "insert", "target": "parent_students", "key": f"{sara}/s0123456789"},
+                                   {"id": 2, "action": "update", "target": "subjects", "key": subj},
+                                   {"id": 1, "action": "update", "target": "classes", "key": "g4-a"}]
+        labels = [r["label"] for r in self.svc.admin_audit()["rows"]]
+        self.assertEqual(labels, ["Sara Emad · g4-a · ICT", "Sara Emad · Ali Hassan", "Robotics", "g4-a"])
+
+    def test_a_name_sent_twice_in_one_class_is_pointed_out(self):
+        self.login("admin")
+        self.srv.t["students"] = [{"class_id": "g4-a", "display_name": "علي  أحمد"}, {"class_id": "g4-a", "display_name": "علي أحمد"}, {"class_id": "g4-a", "display_name": "منى"}]
+        self.assertEqual(self.svc.admin_classes()["classes"][0]["twice"], 1)
+
+    def test_a_class_is_opened_ahead_by_grade_and_letter_and_never_twice(self):
+        self.login("admin")
+        self.assertEqual(self.svc.admin_class_add({"grade": "g5", "letter": "B", "name": " الخامس ب "}), {"id": "g5-b"})
+        ins = [c for c in self.srv.calls if c[0] == "insert"][0]
+        self.assertEqual((ins[1], ins[2]), ("classes", {"id": "g5-b", "grade_id": "g5", "name": "الخامس ب"}))
+        for bad in ({"grade": "g13", "letter": "a"}, {"grade": "g5", "letter": "z"}, {"grade": "", "letter": ""}):
+            with self.assertRaises(AppError) as e:
+                self.svc.admin_class_add(bad)
+            self.assertEqual(e.exception.status, 400)
+        with self.assertRaises(AppError) as e:
+            self.svc.admin_class_add({"grade": "g4", "letter": "a"})                            # g4-a is already there
         self.assertEqual((e.exception.code, e.exception.status), ("duplicate", 409))
 
     def test_an_older_server_without_the_counts_view_still_counts(self):

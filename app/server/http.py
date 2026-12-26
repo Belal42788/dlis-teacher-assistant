@@ -374,6 +374,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/admin/people", lambda m, b: svc.admin_person_save(b)),
             ("GET", r"/api/admin/classes", lambda m, b: svc.admin_classes()),
             ("POST", r"/api/admin/classes", lambda m, b: svc.admin_class_save(b)),
+            ("POST", r"/api/admin/classes/add", lambda m, b: svc.admin_class_add(b)),
             ("GET", r"/api/admin/subjects", lambda m, b: svc.admin_subjects()),
             ("POST", r"/api/admin/subjects", lambda m, b: svc.admin_subject_save(b)),
             ("GET", r"/api/admin/audit", lambda m, b: svc.admin_audit(q)),

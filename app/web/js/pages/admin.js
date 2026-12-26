@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { segTabs } from "../components/seg.js";
 import { state } from "../state.js";
 import { gradeName, subjectLabel } from "../labels.js";
+import { sentence, changes, when as auditWhen, targetName, TARGETS } from "../components/audit_words.js";
 
 // The administration panel (administration and IT only): people and their roles, the classes, the subjects, the grade settings, and the log of who changed what.
 // Everything is kept on the school server; the server checks every change again (IT can never make or remove an administrator, nobody can edit the log).
@@ -72,16 +73,32 @@ export async function renderAdmin(root) {
   }
 
   // ---------------------------------------------------------- classes
+  const GRADES = ["kg1", "kg2", ...Array.from({ length: 12 }, (_, n) => "g" + (n + 1))];
+  function classRow(k) {
+    const ar = field(k.name, { "aria-label": t("ap_name_ar") }), en = field(k.name_en, { dir: "ltr", "aria-label": t("ap_name_en") }), arch = h("input", { type: "checkbox", checked: k.archived ? true : null, "aria-label": t("ap_archived") });
+    const dirty = () => ar.value !== (k.name || "") || en.value !== (k.name_en || "") || arch.checked !== !!k.archived;
+    const mark = () => tr.classList.toggle("dirty", dirty());
+    [ar, en, arch].forEach((x) => x.addEventListener("input", mark));
+    const save = async () => {                                                  // only this row is saved and only this row is touched: what is typed in the other rows stays
+      const r = await api.post("/api/admin/classes", { id: k.id, name: ar.value, name_en: en.value, archived: arch.checked, was: { name: k.name, name_en: k.name_en, archived: !!k.archived } });
+      k.name = ar.value.trim(); k.name_en = en.value.trim(); k.archived = arch.checked;
+      mark(); tr.classList.toggle("muted", k.archived); return r.changed.length;
+    };
+    const twice = k.twice ? h("div", { class: "ap-twice", title: t("ap_twice_tip") }, icon("warn"), " ", t("ap_twice", { n: k.twice })) : null;
+    const tr = h("tr", { class: k.archived ? "muted" : "" }, h("td", { dir: "ltr" }, h("b", {}, k.id)), h("td", {}, ar), h("td", {}, en), h("td", {}, h("b", {}, String(k.students)), twice), h("td", {}, arch),
+      h("td", {}, h("button", { class: "btn", onClick: () => saveRow(async () => { saved(await save()); }, loadClasses) }, t("save"))));
+    return { tr, dirty, save };
+  }
   async function loadClasses() {
     try {
       const d = await api.get("/api/admin/classes");
-      classes.replaceChildren(h("p", { class: "muted small" }, t("ap_classes_note")),
-        d.classes.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_id"), t("ap_name_ar"), t("ap_name_en"), t("ap_students"), t("ap_archived"), ""].map((x) => h("th", {}, x)))),
-          h("tbody", {}, d.classes.map((k) => {
-            const ar = field(k.name), en = field(k.name_en, { dir: "ltr" }), arch = h("input", { type: "checkbox", checked: k.archived ? true : null, "aria-label": t("ap_archived") });
-            return h("tr", { class: k.archived ? "muted" : "" }, h("td", { dir: "ltr" }, h("b", {}, k.id)), h("td", {}, ar), h("td", {}, en), h("td", {}, String(k.students)), h("td", {}, arch),
-              h("td", {}, h("button", { class: "btn", onClick: () => saveRow(async () => { const r = await api.post("/api/admin/classes", { id: k.id, name: ar.value, name_en: en.value, archived: arch.checked, was: { name: k.name, name_en: k.name_en, archived: !!k.archived } }); saved(r.changed.length); loadClasses(); }, loadClasses) }, t("save"))));
-          }))) : h("p", { class: "muted" }, t("ap_none")));
+      const rows = d.classes.map(classRow);
+      const grade = h("select", { "aria-label": t("ap_grade") }, GRADES.map((g) => h("option", { value: g }, g.toUpperCase()))), letter = h("select", { "aria-label": t("ap_letter") }, "ABCDEFGH".split("").map((x) => h("option", { value: x.toLowerCase() }, x)));
+      classes.replaceChildren(h("p", { class: "muted small ap-note" }, t("ap_classes_note")),
+        h("div", { class: "ap-bar" }, h("b", {}, t("ap_class_new")), grade, letter, h("button", { class: "btn", onClick: () => guarded(async () => { await api.post("/api/admin/classes/add", { grade: grade.value, letter: letter.value }); toast(t("ap_class_added")); loadClasses(); }) }, t("ap_class_add")),
+          h("span", { class: "grow" }), h("button", { class: "btn primary", onClick: () => saveRow(async () => { let n = 0; for (const r of rows) if (r.dirty()) { await r.save(); n++; } toast(n ? t("ap_saved_n", { n }) : t("ap_nothing")); }, loadClasses) }, t("ap_save_all"))),
+        d.classes.length ? h("table", { class: "tasks-table ap-classes" }, h("thead", {}, h("tr", {}, [t("ap_id"), t("ap_name_ar"), t("ap_name_en"), t("ap_students"), t("ap_archived"), ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, rows.map((r) => r.tr))) : h("p", { class: "muted ap-note" }, t("ap_none")));
     } catch (e) { fail(classes, e); }
   }
 
@@ -164,16 +181,20 @@ export async function renderAdmin(root) {
   async function loadLog() {
     try {
       const d = await api.get(`/api/admin/audit?limit=200${target ? `&target=${encodeURIComponent(target)}` : ""}`);
-      const kinds = ["", "user_roles", "profiles", "classes", "subjects", "staff", "students", "class_timetable", "school_years", "announcements", "school_settings", "teacher_classes", "class_subjects", "grade_settings", "parent_students", "student_accounts"];
-      const pick = h("select", { "aria-label": t("ap_log_filter"), style: "max-width:16rem", onChange: () => { target = pick.value; loadLog(); } }, kinds.map((k) => h("option", { value: k, selected: k === target ? true : null }, k || t("ap_all"))));
+      const pick = h("select", { "aria-label": t("ap_log_filter"), style: "max-width:16rem", onChange: () => { target = pick.value; loadLog(); } }, ["", ...TARGETS].map((k) => h("option", { value: k, selected: k === target ? true : null }, k ? targetName(k) : t("ap_all"))));
       const un = await api.get("/api/admin/unseen").catch(() => ({ n: 0 }));
       document.dispatchEvent(new CustomEvent("ap-unseen", { detail: un.n }));
       const seenBar = un.n ? h("div", { class: "banner warn" }, icon("warn"), h("div", { class: "grow" }, t("ap_unseen", { n: un.n })),
         h("button", { class: "btn small", onClick: () => guarded(async () => { await api.post("/api/admin/seen", {}); document.dispatchEvent(new CustomEvent("ap-unseen", { detail: 0 })); loadLog(); }) }, icon("check"), t("ap_unseen_ok"))) : null;
-      log.replaceChildren(seenBar, bar(pick), h("p", { class: "muted small" }, t("ap_log_note")),
-        d.rows.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_when"), t("ap_who"), t("ap_what"), t("ap_where"), t("ap_detail")].map((x) => h("th", {}, x)))),
-          h("tbody", {}, d.rows.map((r) => h("tr", { class: r.sensitive ? "ap-sensitive" : "" }, h("td", { class: "small", dir: "ltr" }, when(r.at)), h("td", {}, r.actor_name || "—", " ", h("span", { class: "muted small" }, r.actor_role ? roleName(r.actor_role) : "")),
-            h("td", {}, r.sensitive ? h("b", {}, "⚠ ") : null, r.action), h("td", { dir: "ltr" }, `${r.target} · ${r.key}`), h("td", { class: "small", dir: "ltr" }, JSON.stringify(r.detail).slice(0, 200)))))) : h("p", { class: "muted" }, t("ap_none")));
+      const entry = (r) => {
+        const lines = changes(r);
+        return h("li", { class: "ap-ev" + (r.sensitive ? " ap-sensitive" : "") },
+          h("div", { class: "ap-ev-top" }, h("b", {}, sentence(r, roleName)), h("span", { class: "muted small ap-ev-when" }, auditWhen(r.at))),
+          r.sensitive ? h("div", { class: "ap-ev-flag" }, icon("warn"), t("au_sensitive")) : null,
+          lines.length ? h("ul", { class: "ap-ev-changes" }, lines.map((x) => h("li", {}, x))) : null,
+          h("details", { class: "small muted" }, h("summary", {}, t("au_tech")), h("code", { dir: "ltr" }, `${r.action} · ${r.target} · ${r.key} · ${JSON.stringify(r.detail)}`)));
+      };
+      log.replaceChildren(seenBar, bar(pick), h("p", { class: "muted small ap-note" }, t("ap_log_note")), d.rows.length ? h("ul", { class: "ap-events" }, d.rows.map(entry)) : h("p", { class: "muted ap-note" }, t("ap_none")));
     } catch (e) { fail(log, e); }
   }
 

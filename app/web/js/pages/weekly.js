@@ -49,10 +49,29 @@ export async function weeklyPanel() {
         if (ok) toast(t("saved"));
       } }, icon("edit"), t("wc_edit_cols")));
     if (!d.rows.length) { box.replaceChildren(h("p", { class: "muted" }, t("wk_none"))); return; }
+    // A tick shows at once and is sent after: the box changes the moment it is pressed, and goes back (with the reason) only if the program refuses it.
+    const recount = () => { d.done = d.rows.reduce((n, r) => n + d.tasks.filter((k) => r.states[k] === "done").length, 0); sum.textContent = t("wc_summary", { done: d.done, total: d.total }); };
     const cell = (r, k, name) => {
-      const st = r.states[k], auto = r.auto && r.auto[k];
-      return h("td", {}, h("button", { class: `wc-cell ${st}${auto ? " auto" : ""}`, "aria-label": `${r.name} — ${name}: ${t(`wc_s_${st}`)}`, title: `${name}: ${t(`wc_s_${st}`)}${auto ? " · " + t("wc_auto") : ""}`,
-        onClick: async () => { const nd = await guarded(() => api.put("/api/weekly", { trimester: +triSel.value, week: +weekSel.value, grade_id: r.grade_id, task: k, state: NEXT[st] })); if (nd) { draw(nd); tellAdmin(nd); } } }, MARK[st]));
+      const btn = h("button", { type: "button" });
+      const paint = () => {
+        const st = r.states[k], auto = r.auto && r.auto[k];
+        btn.className = `wc-cell ${st}${auto ? " auto" : ""}`; btn.textContent = MARK[st];
+        btn.setAttribute("aria-label", `${r.name} — ${name}: ${t(`wc_s_${st}`)}`); btn.title = `${name}: ${t(`wc_s_${st}`)}${auto ? " · " + t("wc_auto") : ""}`;
+      };
+      let seq = 0;
+      btn.addEventListener("click", async () => {
+        const before = { st: r.states[k], auto: r.auto && r.auto[k] }, mine = ++seq;
+        r.states[k] = NEXT[before.st]; if (r.auto) delete r.auto[k];
+        paint(); recount();
+        const nd = await guarded(() => api.put("/api/weekly", { trimester: +triSel.value, week: +weekSel.value, grade_id: r.grade_id, task: k, state: r.states[k] }));
+        if (mine !== seq) return;                                                // pressed again meanwhile: the last press decides
+        if (!nd) { r.states[k] = before.st; if (before.auto) (r.auto ||= {})[k] = true; paint(); recount(); return; }
+        const row = nd.rows.find((x) => x.grade_id === r.grade_id);
+        if (row) { r.states[k] = row.states[k]; r.auto = row.auto; paint(); recount(); }      // what the program kept (a box that ticks itself from a made file) wins
+        tellAdmin(nd);
+      });
+      paint();
+      return h("td", {}, btn);
     };
     const colName = Object.fromEntries(d.columns.map((c) => [c.key, label(c)]));
     box.replaceChildren(h("div", { class: "wc-scroll" }, h("table", { class: "wc" },

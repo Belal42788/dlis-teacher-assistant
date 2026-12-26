@@ -42,7 +42,7 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 261 |
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 320 |
 | `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 210 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
@@ -80,13 +80,13 @@ Feature files (each is a mixin of `Service`):
 | `MapMixin` | `app/server/map_service.py` | 136 |
 | `SourceMixin` | `app/server/source_service.py` | 515 |
 | `WeekMixin` | `app/server/week_service.py` | 62 |
-| `WeeklyMixin` | `app/server/weekly_service.py` | 136 |
+| `WeeklyMixin` | `app/server/weekly_service.py` | 142 |
 <!-- /AUTO:features -->
 
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `classtt`, `map`, `admin`, `followup`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `map`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -314,6 +314,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/admin/people` | `admin_person_save` |
 | GET | `/api/admin/classes` | `admin_classes` |
 | POST | `/api/admin/classes` | `admin_class_save` |
+| POST | `/api/admin/classes/add` | `admin_class_add` |
 | GET | `/api/admin/subjects` | `admin_subjects` |
 | POST | `/api/admin/subjects` | `admin_subject_save` |
 | GET | `/api/admin/audit` | `admin_audit` |

@@ -62,10 +62,10 @@ const PAGES = [
   { id: "insights", nav: "classes", load: () => import("./pages/insights.js").then((m) => m.renderInsights) },
   { id: "messages", icon: "mail", group: "school", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
   { id: "announcements", icon: "megaphone", group: "school", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
-  { id: "classtt", icon: "timetable", group: "school", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
+  { id: "admin", icon: "user", group: "admin", need: "admin", load: () => import("./pages/admin.js").then((m) => m.renderAdmin) },
+  { id: "classtt", icon: "timetable", group: "admin", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
-  { id: "admin", icon: "user", group: "school", need: "admin", load: () => import("./pages/admin.js").then((m) => m.renderAdmin) },
-  { id: "followup", icon: "tasks", group: "school", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
+  { id: "followup", icon: "tasks", group: "admin", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
   { id: "help", icon: "info", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
 ];
@@ -194,7 +194,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === "KeyK" || String(e.key).toLowerCase() === "k") && mode === "app") { e.preventDefault(); openQuick(PAGES); }
 });
 
-const GROUPS = ["day", "prepare", "school"];
+const GROUPS = ["day", "prepare", "school", "admin"];      // «admin» is a tab of its own, shown to the administration only
 let openGroup = "day";
 // The bar on top has the three groups; the pages of the open group are listed under it, so every page is visible without scrolling anything.
 function setGroup(g) {
@@ -206,7 +206,7 @@ function setGroup(g) {
 const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ms-unread", (e) => setUnread(e.detail));
 // The little number on «لوحة الإدارة»: sensitive steps by the OTHER administrators that this person has not looked at (a family linked, a new password, a role, codes printed ...).
-const setAdminUnseen = (n) => { state.adminUnseen = n || 0; document.querySelectorAll('.nav a[data-page="admin"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
+const setAdminUnseen = (n) => { state.adminUnseen = n || 0; document.querySelectorAll('.nav a[data-page="admin"] .nav-dot, .tab[data-group="admin"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ap-unseen", (e) => setAdminUnseen(e.detail));
 let adminTimer = null;
 function watchAdminUnseen() {
@@ -245,7 +245,8 @@ function paintNet(c) {
   if (c && c.signed_in && c.role === "admin") watchAdminUnseen();
   if (c && c.signed_in && c.role === "teacher" && !c.it) watchSchoolChanges(() => reloadApp());      // the administration's changes reach a connected teacher as a notice, never by themselves      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
-  document.querySelectorAll(".nav a[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
+  document.querySelectorAll(".nav a[data-need], .tabs .tab[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
+  if (openGroup === "admin" && !(n.signed_in && n.role === "admin")) setGroup("day");
   document.querySelectorAll('.nav a[data-page="messages"]').forEach((a) => { a.hidden = !!n.it; });      // IT never sees the families' conversations   // only the teachers' follow-up hides; the other school-server pages say "not connected"
   const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
   // "connected" only once the server accepted the saved sign-in; until then it says it is checking (it used to say connected from the saved file alone)
@@ -259,7 +260,7 @@ function drawShell() {
   root.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "top" },
       h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "/resources/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app_name")), h("small", {}, s.school_name))),
-      h("div", { class: "tabs", role: "tablist", "aria-label": t("main_menu") }, GROUPS.map((g) => h("button", { class: "tab", role: "tab", type: "button", "data-group": g, "aria-selected": "false", onClick: () => setGroup(g) }, t(`grp_${g}`)))),
+      h("div", { class: "tabs", role: "tablist", "aria-label": t("main_menu") }, GROUPS.map((g) => h("button", { class: "tab", role: "tab", type: "button", "data-group": g, "data-need": g === "admin" ? "admin" : null, hidden: g === "admin" ? true : null, "aria-selected": "false", onClick: () => setGroup(g) }, t(`grp_${g}`), g === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null))),
       h("div", { class: "tools" },
         h("button", { class: "quick-btn", type: "button", "aria-label": t("qk_btn"), onClick: () => openQuick(PAGES) }, icon("search"), h("span", {}, t("qk_btn")), h("kbd", {}, "Ctrl K")),
         h("a", { class: "net-chip", href: "#/settings", id: "net-chip", hidden: true }),
