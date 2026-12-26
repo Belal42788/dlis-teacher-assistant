@@ -97,6 +97,8 @@ export async function viewFiles(box) {
 
 // ---------------------------------------------------------------- grades
 const ORDER = ["Behavior", "Attendance", "Classwork", "Homework", "Quiz", "Quiz Score", "Total"];
+// a mark column the app has no word for is still shown as a word: «quiz_score» becomes «Quiz score», never lowercase raw text
+const itemName = (it) => t("items")[it] || (/^[a-z]/.test(it) ? it.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : it);
 export async function viewGrades(box) {
   const rows = await grades(kid());
   if (!rows.length) return clear(box, empty("grades", t("noGrades")));
@@ -108,7 +110,7 @@ export async function viewGrades(box) {
       subjects.map((s) => {
         const list = mine.filter((r) => r.subject === s), items = [...new Set(list.map((r) => r.item))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
         const wks = [...new Set(list.map((r) => r.week))].sort((a, b) => b - a), cell = (w, it) => { const r = list.find((x) => x.week === w && x.item === it); return h("td", { class: it === "Total" ? "tot" : "", dir: "ltr" }, r ? [r.score ?? "—", h("span", { class: "of" }, ` / ${r.max_score ?? "—"}`)] : "—"); };
-        return h("div", { class: "card" }, h("h2", {}, icon("grades"), s), h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, t("wk")), items.map((it) => h("th", {}, t("items")[it] || it)))),
+        return h("div", { class: "card" }, h("h2", {}, icon("grades"), s), h("div", { class: "tbl" }, h("table", { class: "wkt" }, h("thead", {}, h("tr", {}, h("th", {}, t("wk")), items.map((it) => h("th", {}, itemName(it))))),
           h("tbody", {}, wks.map((w) => h("tr", {}, h("td", {}, w ? `${t("wk")} ${w}` : "—"), items.map((it) => cell(w, it))))))));
       }));
   };

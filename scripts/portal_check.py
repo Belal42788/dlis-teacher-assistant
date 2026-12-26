@@ -11,7 +11,7 @@ ROLE = {"v": "parent"}
 PUBLISHED = [{"min": 80, "ar": "ممتاز", "en": "Excellent"}, {"min": 0, "ar": "مقبول", "en": "Fair"}]
 DB = {
     "students": [{"code": "s1", "class_id": "g4-a", "grade_id": "g4", "display_name": "علي حسن محمد إبراهيم السيد", "display_name_en": "Ali Hassan Mohamed Ibrahim El-Sayed"}],
-    "grades": [{"trimester": 0, "week": w, "subject": "ICT", "item": it, "score": sc, "max_score": mx} for w, rows in ((8, (("Behavior", 5, 5), ("Homework", 4, 5), ("Quiz", 17, 20), ("Total", 26, 30))), (7, (("Behavior", 5, 5), ("Homework", 5, 5), ("Total", 10, 10)))) for it, sc, mx in rows]
+    "grades": [{"trimester": 0, "week": w, "subject": "ICT", "item": it, "score": sc, "max_score": mx} for w, rows in ((8, (("Behavior", 5, 5), ("Homework", 4, 5), ("Quiz", 17, 20), ("participation_score", 3, 5), ("Total", 26, 30))), (7, (("Behavior", 5, 5), ("Homework", 5, 5), ("Total", 10, 10)))) for it, sc, mx in rows]
               + [{"trimester": 0, "week": 8, "subject": "Math", "item": "Total", "score": 9, "max_score": 10}],
     "results": [{"trimester": 0, "subject": "ICT", "avg_score": 70.5, "final_score": 12, "released_scale": PUBLISHED}, {"trimester": 0, "subject": "Math", "avg_score": 60, "final_score": None, "released_scale": PUBLISHED},
                 {"trimester": 0, "subject": "Art", "avg_score": 27, "final_score": 20, "avg_max": 30, "final_max": 30, "released_scale": PUBLISHED}],
@@ -199,6 +199,8 @@ with sync_playwright() as p:
         assert r["arc"] == "none", f"no green arc on the newest week ({lang}): {r}"
     files_fit("ar"); pg.click("#lang"); pg.wait_for_function("document.documentElement.lang === 'en'"); pg.wait_for_selector("text=Video lesson"); shot(pg, "11-phone-files-en"); files_fit("en"); pg.click("#lang"); pg.wait_for_function("document.documentElement.lang === 'ar'"); pg.wait_for_selector("text=Video lesson")
     sub(pg, "الدرجات"); pg.wait_for_selector("text=17"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (grades)"
+    assert pg.evaluate("(() => { const t = document.querySelector('table.wkt').parentElement; return t.scrollWidth <= t.clientWidth + 1; })()"), "the weekly marks table must fit the phone without sideways scrolling"
+    assert "Participation score" in pg.inner_text("table.wkt thead"), "an unknown mark column is shown as a capitalised word"
     sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable day)"; shot(pg, "11a-phone-timetable")
     pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (timetable week)"; shot(pg, "11a-phone-timetable-week")
     sub(pg, "التقويم"); pg.wait_for_selector(".mo-grid"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (calendar)"; shot(pg, "11b-phone-calendar")

@@ -278,3 +278,12 @@ table.tt-week td:first-child { min-width: 4.8rem; }
   table.res th, table.res td { padding: .4rem .3rem; white-space: normal; }
   table.res th:first-child, table.res td:first-child { min-width: 4.2rem; }
 }
+
+/* the weekly marks table on a phone: fits the screen, headers wrap instead of being cut, and the numbers stay on one line */
+@media (max-width: 520px) {
+  table.wkt { font-size: .8rem; }
+  table.wkt th, table.wkt td { padding: .4rem .3rem; }
+  table.wkt th { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; vertical-align: bottom; }
+  table.wkt th:first-child, table.wkt td:first-child { min-width: 3.6rem; white-space: normal; }
+  table.wkt td .of { font-size: .7rem; }
+}

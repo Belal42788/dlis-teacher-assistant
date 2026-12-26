@@ -84,6 +84,16 @@ class TestDeadCode(unittest.TestCase):
 
 
 class TestWebFiles(unittest.TestCase):
+    def test_english_texts_use_real_plurals_not_a_bracketed_s(self):
+        """«3 day(s) late» reads badly: counts use the {n|one|many} form instead (topic(s) as a list of topics is allowed)."""
+        bad = []
+        for p in (APP / "web" / "js" / "i18n_en.js", ROOT / "portal" / "js" / "i18n.js"):
+            for line in p.read_text(encoding="utf-8").splitlines():
+                for m in re.finditer(r'(\w+): "([^"]*\w\((?:s|es)\)[^"]*)"', line):
+                    if m.group(1) not in ("rv_lead", "rv_topic_ph"):
+                        bad.append(f"{p.name}: {m.group(1)}")
+        self.assertEqual(bad, [])
+
     def test_every_javascript_file_parses(self):
         node = shutil.which("node")
         if not node:

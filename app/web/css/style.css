@@ -1402,6 +1402,8 @@ table.grid.ctt td.brk { background: color-mix(in srgb, var(--blue) 8%, transpare
 .gr-table td:has(.gr-in) { text-align: center; }
 .gr-table .gr-in { width: 4.4rem; min-height: 2.3rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gr-table .gr-in:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); background: var(--sheet); box-shadow: 0 0 0 4px var(--blue-wash); }
+/* A mark above its maximum looks wrong the whole time it is typed in, not only after leaving the box. */
+.gr-table .gr-in[aria-invalid="true"], .gr-table .gr-in[aria-invalid="true"]:focus { outline-color: var(--margin); border-color: var(--margin); background: var(--margin-wash); box-shadow: 0 0 0 4px var(--margin-wash); }
 .gr-table .gr-tot { text-align: center; background: #f6fafd; font-variant-numeric: tabular-nums; min-width: 4.6rem; }
 .gr-table .gr-name { font-weight: 600; white-space: nowrap; }
 .gr-table tr.abs td { background: var(--margin-wash); }

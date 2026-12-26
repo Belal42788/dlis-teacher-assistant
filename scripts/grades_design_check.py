@@ -62,6 +62,9 @@ with sync_playwright() as p:
     r4 = pg.locator(".gr-table tbody tr:nth-child(4)")
     r4.locator(".gr-in").nth(0).fill("99")
     check(r4.locator(".gr-in").nth(0).get_attribute("aria-invalid") == "true", "99 in a part out of 10 must be flagged at once")
+    pg.wait_for_timeout(400)                                           # the border colour fades
+    check(r4.locator(".gr-in").nth(0).evaluate("e => e === document.activeElement && getComputedStyle(e).borderTopColor") == "rgb(200, 71, 61)",
+          "the box is red, not blue, while it is still focused")
     check(pg.locator(".banner.bad").is_visible(), "the red notice must show")
     check(r4.locator(".gr-tot b").inner_text() == "—", "a wrong mark is not in the total")
     r5 = pg.locator(".gr-table tbody tr:nth-child(5)")
