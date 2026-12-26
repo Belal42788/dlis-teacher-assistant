@@ -75,16 +75,7 @@ export function timetableEditor({ timetable, structure, workingDays, onChange })
   }
 
   const todayName = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()];
-  // A repeating pattern is typed once: this day's lessons are copied to every other working day (the other days are replaced, so it asks first).
-  async function copyDay(d) {
-    if (!(await confirmBox(t("tt_copy_ask", { day: dayName(d) }), { okLabel: t("tt_copy"), danger: false }))) return;
-    for (const other of workingDays) if (other !== d) grid[other] = { ...(grid[d] || {}) };
-    const body = table.querySelector("tbody");
-    workingDays.forEach((day, r) => { body.rows[r].querySelectorAll("select").forEach((sel, i) => { const c = cols.filter((x) => x.kind === "period")[i]; sel.value = (grid[day] || {})[c.p.name] || ""; sel.dispatchEvent(new Event("change")); }); });
-    changed();
-  }
-  const dayHead = (d) => h("th", { class: `d${d === todayName ? " now" : ""}`, scope: "row" }, dayName(d), d === todayName ? h("span", { class: "tt-now" }, t("tt_now")) : null,
-    workingDays.length > 1 ? h("button", { class: "tt-copy", type: "button", title: t("tt_copy"), "aria-label": `${dayName(d)}: ${t("tt_copy")}`, onClick: () => copyDay(d) }, icon("copy")) : null);
+  const dayHead = (d) => h("th", { class: `d${d === todayName ? " now" : ""}`, scope: "row" }, dayName(d), d === todayName ? h("span", { class: "tt-now" }, t("tt_now")) : null);
 
   const table = h("table", { class: "grid" },
     h("thead", {}, h("tr", {}, h("th", { class: "d" }, t("day")), head)),

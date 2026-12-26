@@ -48,7 +48,7 @@ export async function renderDocs(root) {
 
 
   function drawWeeks() {
-    weekSel.replaceChildren(triObj().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}${w.school_days === 0 ? " ✕" : ""}`)));
+    weekSel.replaceChildren(triObj().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}${w.school_days === 0 ? " ✕" : ""}`)));
     if (!triObj().weeks.some((w) => w.number === sel.week)) sel.week = 1;
     weekSel.value = sel.week;
   }

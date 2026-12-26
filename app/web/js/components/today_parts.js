@@ -39,7 +39,7 @@ export function sideBoxes(isToday) {
 }
 
 export function weekBadge(pos) {
-  if (pos.state === "in_term") return h("span", { class: "week-badge" }, `${triName(pos.trimester_name)} · ${t("week_n", { n: pos.week })}`);
+  if (pos.state === "in_term") return h("span", { class: "week-badge" }, `${triName(pos.trimester_name)} · ${t("week_n", { n: pos.week_label || pos.week })}`);
   if (pos.state === "no_calendar") return h("span", { class: "week-badge quiet" }, t("no_calendar_badge"));
   if (pos.state === "before_term" || pos.state === "between_terms")
     return h("span", { class: "week-badge quiet" }, t("next_term_starts", { name: triName(pos.next_name), date: fmtShort(pos.next_start) }));

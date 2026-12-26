@@ -25,7 +25,7 @@ export async function weeklyPanel() {
   memo.tri = triSel.value;
   function fillWeeks(reset) {
     const tri = tris.find((x) => x.index === +triSel.value) || tris[0];
-    weekSel.replaceChildren(tri.weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
+    weekSel.replaceChildren(tri.weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
     const want = !reset && memo.week !== "" ? memo.week : (pos.state === "in_term" && pos.trimester === +triSel.value ? pos.week : tri.weeks[0].number);
     weekSel.value = tri.weeks.some((w) => String(w.number) === String(want)) ? want : tri.weeks[0].number;
     memo.week = weekSel.value;

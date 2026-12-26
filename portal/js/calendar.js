@@ -19,6 +19,12 @@ export async function loadCalendar() {
   return cached;
 }
 
+// The week number people read goes on from one term to the next (term 2 starts after term 1's last week). Rows keep the week inside the term.
+const weeksIn = (tr) => (tr.weeks > 0 ? tr.weeks : Math.max(0, Math.floor((new Date(tr.end) - new Date(tr.week1)) / (7 * 864e5)) + 1));
+export const weekOffset = (ti) => (cached && cached.terms ? cached.terms.slice(0, ti).reduce((a, tr) => a + weeksIn(tr), 0) : 0);
+export const weekNo = (ti, n) => n + weekOffset(ti);
+export const calReady = () => loadCalendar().catch(() => null);
+
 // ---------------------------------------------------------------- dates (plain "YYYY-MM-DD" strings, worked out in UTC so a time zone never moves a day)
 const DAY = 864e5, pad = (n) => String(n).padStart(2, "0");
 const toMs = (s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
@@ -76,7 +82,7 @@ export function row(r, today) {
 // "Sunday 29 November · Term 2 · Week 1" for the top of the home page
 export async function todayLine() {
   const today = todayIso(), parts = [fmt(today, { weekday: "long", day: "numeric", month: "long" })];
-  try { const cal = await loadCalendar(), at = position(cal, today); if (at) parts.push(`${termName(at.ti)} · ${t("wk")} ${at.n}`); } catch { /* no calendar: just the date */ }
+  try { const cal = await loadCalendar(), at = position(cal, today); if (at) parts.push(`${termName(at.ti)} · ${t("wk")} ${weekNo(at.ti, at.n)}`); } catch { /* no calendar: just the date */ }
   return parts;
 }
 // the next few dates, for the home page
@@ -94,12 +100,12 @@ export async function viewCalendar(box) {
   const monthBox = h("div", { class: "card mo-wrap" }), weeksBox = h("div", { class: "card wk-line" });
 
   const nextTerm = cal.terms.findIndex((x) => x.start > today);
-  const termCard = h("div", { class: "cal-card" }, h("div", { class: "big" }, at ? `${termName(at.ti)} · ${t("wk")} ${at.n}` : nextTerm >= 0 ? termName(nextTerm) : cal.year),
+  const termCard = h("div", { class: "cal-card" }, h("div", { class: "big" }, at ? `${termName(at.ti)} · ${t("wk")} ${weekNo(at.ti, at.n)}` : nextTerm >= 0 ? termName(nextTerm) : cal.year),
     at ? h("small", {}, `${short(cal.terms[at.ti].start)} – ${short(cal.terms[at.ti].end)}`) : nextTerm >= 0 ? h("small", {}, `${t("startsOn")} ${fmt(cal.terms[nextTerm].start, { weekday: "long", day: "numeric", month: "long" })}`) : null);
 
   function dayPanel() {
     const hol = idx.hol.get(picked), evs = idx.ev.get(picked) || [], wk = idx.weekOf.get(picked);
-    return h("div", { class: "day-panel" }, h("div", { class: "day-title" }, h("b", {}, fmt(picked, { weekday: "long", day: "numeric", month: "long" })), wk ? h("span", { class: "muted small" }, ` · ${t("wk")} ${wk.n}`) : null),
+    return h("div", { class: "day-panel" }, h("div", { class: "day-title" }, h("b", {}, fmt(picked, { weekday: "long", day: "numeric", month: "long" })), wk ? h("span", { class: "muted small" }, ` · ${t("wk")} ${weekNo(wk.ti, wk.n)}`) : null),
       hol ? h("div", { class: "day-line hol" }, icon("flag"), h("span", {}, hol)) : null,
       evs.map((e) => h("div", { class: "day-line" }, icon(ICON[e.kind]), h("span", {}, e.name), chipFor(e.kind))),
       !hol && !evs.length ? h("p", { class: "muted small" }, t("dayEmpty")) : null);
@@ -112,7 +118,7 @@ export async function viewCalendar(box) {
       const rowStart = addDays(first, -dow(first) + r * 7);
       if (rowStart > last) break;
       const wk = [0, 1, 2, 3, 4, 5, 6].map((i) => idx.weekOf.get(addDays(rowStart, i))).find(Boolean);
-      cells.push(h("div", { class: "mo-wk" }, wk ? wk.n : ""));
+      cells.push(h("div", { class: "mo-wk" }, wk ? weekNo(wk.ti, wk.n) : ""));
       for (let i = 0; i < 7; i++) {
         const d = addDays(rowStart, i), inMonth = d.slice(0, 7) === first.slice(0, 7), hol = idx.hol.get(d), evs = idx.ev.get(d) || [];
         const cls = ["mo-d", !inMonth ? "mute" : "", dow(d) >= 5 ? "off" : "", hol ? "hol" : "", d === today ? "today" : "", d === picked ? "sel" : ""].filter(Boolean).join(" ");
@@ -138,8 +144,8 @@ export async function viewCalendar(box) {
   function drawWeeks() {
     clear(weeksBox, idx.weeks.map((list, ti) => h("div", { class: "wk-row" },
       h("div", { class: "wk-name" }, h("b", {}, termName(ti)), h("span", { class: "muted small" }, `${short(cal.terms[ti].start)} – ${short(cal.terms[ti].end)} · ${list.length} ${t("weeksWord")}`)),
-      h("div", { class: "wk-squares" }, list.map((w) => h("button", { type: "button", class: "wk-sq" + (w.end < today ? " past" : "") + (at && at.ti === ti && at.n === w.n ? " now" : ""), "aria-label": `${t("wk")} ${w.n}`, title: `${t("wk")} ${w.n} · ${short(w.start)}`,
-        onclick: () => { view.y = +w.start.slice(0, 4); view.m = +w.start.slice(5, 7) - 1; picked = w.start; drawMonth(); monthBox.scrollIntoView({ behavior: "smooth", block: "start" }); } }, w.n))))),
+      h("div", { class: "wk-squares" }, list.map((w) => h("button", { type: "button", class: "wk-sq" + (w.end < today ? " past" : "") + (at && at.ti === ti && at.n === w.n ? " now" : ""), "aria-label": `${t("wk")} ${weekNo(ti, w.n)}`, title: `${t("wk")} ${weekNo(ti, w.n)} · ${short(w.start)}`,
+        onclick: () => { view.y = +w.start.slice(0, 4); view.m = +w.start.slice(5, 7) - 1; picked = w.start; drawMonth(); monthBox.scrollIntoView({ behavior: "smooth", block: "start" }); } }, weekNo(ti, w.n)))))),
       h("div", { class: "cal-legend small" }, h("span", {}, h("i", { class: "lg now" }), t("legendNow")), h("span", {}, h("i", { class: "lg past" }), t("legendPast"))));
   }
   drawMonth(); drawWeeks();

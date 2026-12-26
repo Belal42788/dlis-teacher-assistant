@@ -4,7 +4,7 @@ import { hubTabs } from "../components/hubtabs.js";
 import { moreMenu, menuItem } from "../components/lesson_menu.js";
 import { t } from "../i18n.js";
 import { emptyState } from "../components/empty.js";
-import { shortRoomLabel, gradeName, fmtShort, triName } from "../labels.js";
+import { shortRoomLabel, gradeName, fmtShort, triName, weekNo } from "../labels.js";
 import { dateField } from "../components/date3.js";
 import { sourceTools } from "../components/source_ui.js";
 
@@ -32,8 +32,8 @@ export async function renderLibrary(root) {
   const wkKey = (tt, w) => (tt === null || tt === undefined || w === null || w === undefined ? "none" : `${tt}-${w}`);
   const curKey = pos ? wkKey(pos.trimester, pos.week) : "";
   const parseKey = (v) => (v === "none" ? { t: null, w: null } : { t: +v.split("-")[0], w: +v.split("-")[1] });
-  const wkName = (key) => (key === "none" ? t("lf_no_week") : t("cal_week_n", { n: key.split("-")[1] }));
-  const wkLabel = (key) => (key === "none" ? t("lf_no_week") : `${triName("T" + (+key.split("-")[0] + 1))} · ${t("cal_week_n", { n: key.split("-")[1] })}`);
+  const wkName = (key) => (key === "none" ? t("lf_no_week") : t("cal_week_n", { n: weekNo(ov, key.split("-")[0], key.split("-")[1]) }));
+  const wkLabel = (key) => (key === "none" ? t("lf_no_week") : `${triName("T" + (+key.split("-")[0] + 1))} · ${t("cal_week_n", { n: weekNo(ov, key.split("-")[0], key.split("-")[1]) })}`);
   const gradeLabel = (gid) => (gid === "*" ? t("fx_all_grades") : gid ? (gradeById(gid) ? gradeName(gradeById(gid)) : gid) : t("fx_no_grade_opt"));
   const whereLabel = (p) => `${gradeLabel(p.g)} · ${wkName(wkKey(p.t, p.w))}`;
 

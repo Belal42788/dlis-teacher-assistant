@@ -3,13 +3,13 @@
 import { h, clear, icon, t, state, api, CFG, safeUrl, fmtDay, errText, toast, linkify } from "./core.js";
 import { S, kid, kidShort, pubs, plans, grades, news, weekIndex, annText, annImage, results, pastResults, gradeScale, labelFor, scaleOf } from "./data.js";
 import { enter, lastSeen, isNew } from "./fresh.js";
-import { upcoming, upcomingRow, todayLine } from "./calendar.js";
+import { upcoming, upcomingRow, todayLine, weekNo, calReady } from "./calendar.js";
 
 const newChip = () => h("span", { class: "chip green new" }, t("newWord"));
 
 const KIND_ICON = { presentation: "slides", quiz: "quiz", revision: "revision", link: "link", other: "file", message: "mail" };
 const termName = (tri) => `${t("term")} ${tri + 1}`;
-const weekName = (w) => `${t("wk")} ${w.wk}`;
+const weekName = (w) => `${t("wk")} ${weekNo(w.tri, w.wk)}`;   // the number goes on from term to term, like in the teacher's app
 // a card with nothing in it yet says what will appear there, so the page never looks abandoned
 const hollow = (ic, title, hint, action) => h("div", { class: "hollow" }, h("span", { class: "orb" }, icon(ic)), h("b", {}, title), h("span", { class: "muted small" }, hint), action || null);
 const empty = (ic, title, text) => h("div", { class: "empty" }, icon(ic), h("b", {}, title), text ? h("span", {}, text) : null);
@@ -36,6 +36,7 @@ function planCard(w, short) {
 
 // ---------------------------------------------------------------- home
 export async function viewHome(box, go) {
+  await calReady();
   const k = kid();
   const [files, planRows, notes, soon, today] = await Promise.all([pubs(k), plans(k), news(), upcoming(3).catch(() => []), todayLine()]);
   const seenFiles = lastSeen(k.code, "files"), seenNews = lastSeen("all", "news");
@@ -59,6 +60,7 @@ export async function viewHome(box, go) {
 
 // ---------------------------------------------------------------- this week
 export async function viewWeek(box) {
+  await calReady();
   const k = kid(), since = lastSeen(k.code, "files"), [files, planRows] = await Promise.all([pubs(k), plans(k)]), weeks = weekIndex(files, planRows);
   if (!weeks.length) return clear(box, empty("week", t("noWeek")));
   let sel = weeks[0].key;
@@ -74,6 +76,7 @@ export async function viewWeek(box) {
 
 // ---------------------------------------------------------------- files: term -> week on the side, the week's files in the middle
 export async function viewFiles(box) {
+  await calReady();
   const k = kid(), files = await pubs(k), weeks = weekIndex(files, []), since = enter(k.code, "files");
   if (!files.length) return clear(box, empty("folder", t("noFiles")));
   const loose = files.filter((p) => !p.week);
@@ -100,6 +103,7 @@ const ORDER = ["Behavior", "Attendance", "Classwork", "Homework", "Quiz", "Quiz 
 // a mark column the app has no word for is still shown as a word: «quiz_score» becomes «Quiz score», never lowercase raw text
 const itemName = (it) => t("items")[it] || (/^[a-z]/.test(it) ? it.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : it);
 export async function viewGrades(box) {
+  await calReady();
   const rows = await grades(kid());
   if (!rows.length) return clear(box, empty("grades", t("noGrades")));
   const terms = [...new Set(rows.map((r) => r.trimester))].sort((a, b) => b - a);
@@ -111,7 +115,7 @@ export async function viewGrades(box) {
         const list = mine.filter((r) => r.subject === s), items = [...new Set(list.map((r) => r.item))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
         const wks = [...new Set(list.map((r) => r.week))].sort((a, b) => b - a), cell = (w, it) => { const r = list.find((x) => x.week === w && x.item === it); return h("td", { class: it === "Total" ? "tot" : "", dir: "ltr" }, r ? [r.score ?? "—", h("span", { class: "of" }, ` / ${r.max_score ?? "—"}`)] : "—"); };
         return h("div", { class: "card" }, h("h2", {}, icon("grades"), s), h("div", { class: "tbl" }, h("table", { class: "wkt" }, h("thead", {}, h("tr", {}, h("th", {}, t("wk")), items.map((it) => h("th", {}, itemName(it))))),
-          h("tbody", {}, wks.map((w) => h("tr", {}, h("td", {}, w ? `${t("wk")} ${w}` : "—"), items.map((it) => cell(w, it))))))));
+          h("tbody", {}, wks.map((w) => h("tr", {}, h("td", {}, w ? `${t("wk")} ${weekNo(tri, w)}` : "—"), items.map((it) => cell(w, it))))))));
       }));
   };
   draw();

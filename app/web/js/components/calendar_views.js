@@ -22,7 +22,7 @@ export function calendarIndex(cal, ov) {
     for (let d = x.start, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) hol.set(d, localName(x.name) || t("holiday"));
   }
   for (const x of cal.events || []) if (x.date) { if (!ev.has(x.date)) ev.set(x.date, []); ev.get(x.date).push(x.name); }
-  for (const tri of ov.trimesters || []) for (const w of tri.weeks) { for (let i = 0; i < 7; i++) weekOf.set(addDays(w.start, i), { n: w.number, tri: tri.index }); }
+  for (const tri of ov.trimesters || []) for (const w of tri.weeks) { for (let i = 0; i < 7; i++) weekOf.set(addDays(w.start, i), { n: w.label || w.number, tri: tri.index }); }
   return { hol, ev, weekOf };
 }
 
@@ -33,7 +33,7 @@ export function weeksLine(ov, cal, idx, onWeek) {
     const squares = tri.weeks.map((w) => {
       const cls = ["wk-sq", w.end < ov.today ? "past" : "", now && now.trimester === tri.index && now.week === w.number ? "now" : ""].filter(Boolean).join(" ");
       const names = [...new Set(w.holidays.map((x) => localName(x.name)))].join("، ");
-      return h("button", { type: "button", class: cls, title: `${t("cal_week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}${names ? ` · ${names}` : ""}`, "aria-label": t("cal_week_n", { n: w.number }), onClick: () => onWeek(w.start) }, w.number);
+      return h("button", { type: "button", class: cls, title: `${t("cal_week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}${names ? ` · ${names}` : ""}`, "aria-label": t("cal_week_n", { n: w.label || w.number }), onClick: () => onWeek(w.start) }, w.number);
     });
     return h("div", { class: "wk-row" },
       h("div", { class: "wk-name" }, h("b", {}, triName(tri.name)), h("span", { class: "muted small" }, `${fmtShort(tri.start)} – ${fmtShort(tri.end)} · ${t("weeks_count", { n: tri.weeks.length })}`)),

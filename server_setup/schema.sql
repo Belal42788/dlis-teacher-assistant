@@ -323,10 +323,15 @@ create index if not exists i_thr_student on threads (student_code);
 alter table threads enable row level security;   alter table messages enable row level security;
 alter table thread_reads enable row level security;   alter table message_reports enable row level security;
 
+-- The students a parent / a student account may see: a student who has left (archived) is no longer theirs. The link stays, so the administration can bring the student back.
+create or replace function parent_codes() returns setof text language sql stable security definer set search_path = public as
+$$ select p.student_code from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and s.archived_at is null $$;
+create or replace function student_codes() returns setof text language sql stable security definer set search_path = public as
+$$ select a.student_code from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and s.archived_at is null $$;
 create or replace function is_parent_of(p_student text) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from parent_students where parent_id = auth.uid() and student_code = p_student) $$;
+$$ select exists (select 1 from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and p.student_code = p_student and s.archived_at is null) $$;
 create or replace function is_student_account(p_student text) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from student_accounts where user_id = auth.uid() and student_code = p_student) $$;
+$$ select exists (select 1 from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and a.student_code = p_student and s.archived_at is null) $$;
 create or replace function teaches_student(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from teacher_classes tc join students s on s.class_id = tc.class_id where tc.teacher_id = p_teacher and s.code = p_student)
    and (my_real_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student)) $$;      -- answers only about the caller's own child or own teaching: it is not a way to look up other people's students
@@ -354,8 +359,8 @@ drop policy if exists p_thr_read on threads;
 create policy p_thr_read on threads for select using (
   teacher_id = (select auth.uid())
   or (select my_real_role()) = 'admin'
-  or ((select my_real_role()) <> 'it' and student_code in (select student_code from parent_students where parent_id = (select auth.uid())))      -- a link opens a conversation for everyone but IT acting as IT (it holds a parent role only through the parent door, where it acts as a parent)
-  or ((select my_real_role()) <> 'it' and kind = 'student_teacher' and student_code in (select student_code from student_accounts where user_id = (select auth.uid()))));
+  or ((select my_real_role()) <> 'it' and student_code in (select parent_codes()))      -- a link opens a conversation for everyone but IT acting as IT (it holds a parent role only through the parent door, where it acts as a parent)
+  or ((select my_real_role()) <> 'it' and kind = 'student_teacher' and student_code in (select student_codes())));
 drop function if exists thread_can_see(uuid, text);               -- the first version did not look at the kind of talk
 drop policy if exists p_thr_new on threads;
 create policy p_thr_new on threads for insert with check (
@@ -460,7 +465,7 @@ alter table teacher_classes add constraint tc_subject_filled check (btrim(subjec
 drop policy if exists p_students_read on students;
 create policy p_students_read on students for select using ((select my_role()) = 'admin' or (archived_at is null and (
   ((select my_role()) = 'teacher' and class_id in (select my_taught_classes()))
-  or code in (select student_code from parent_students where parent_id = (select auth.uid())) or code in (select student_code from student_accounts where user_id = (select auth.uid())))));
+  or code in (select parent_codes()) or code in (select student_codes()))));
 drop policy if exists p_ps_read on parent_students;
 create policy p_ps_read on parent_students for select using (parent_id = (select auth.uid()) or (select my_role()) = 'admin');
 
@@ -480,8 +485,8 @@ drop trigger if exists t_own_grades on grades;
 create trigger t_own_grades before insert or update on grades for each row execute function own_the_row();
 
 drop policy if exists p_grades_read on grades;
-create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)) or student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
-  or student_code in (select student_code from student_accounts where user_id = (select auth.uid())));
+create policy p_grades_read on grades for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)) or student_code in (select parent_codes())
+  or student_code in (select student_codes()));
 
 drop policy if exists p_grades_write on grades;
 create policy p_grades_write on grades for all
@@ -587,8 +592,8 @@ create policy p_results_read on results for select using (
   or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id))
   or ((released_class is not null
        or exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code))
-      and (student_code in (select student_code from parent_students where parent_id = (select auth.uid()))
-           or student_code in (select student_code from student_accounts where user_id = (select auth.uid())))));
+      and (student_code in (select parent_codes())
+           or student_code in (select student_codes()))));
 drop policy if exists p_results_write on results;
 create policy p_results_write on results for all
   using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and grade_row_mine(student_code, teacher_id)

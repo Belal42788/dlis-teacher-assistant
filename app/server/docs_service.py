@@ -356,7 +356,7 @@ class DocsMixin:
                 if tid in data["dismissed"] or self.doc_file("lesson_plan", g.name, tri, n).exists():
                     continue
                 out.append({"id": tid, "auto": True, "kind": "lesson_plan", "title_key": "task_lesson_plan",
-                            "grade": g.name, "grade_id": gid, "trimester": tri, "week": n,
+                            "grade": g.name, "grade_id": gid, "trimester": tri, "week": n, "week_label": w.get("label", n),
                             "deadline": wstart.isoformat(), "importance": "medium", "done": False})
         return out
 

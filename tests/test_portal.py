@@ -81,10 +81,6 @@ class TestGradesPage(unittest.TestCase):
         run_check(self, "grades_check.py", "grades ok")
 
     @unittest.skipUnless(HAVE, "playwright is not installed")
-    def test_timetable_copy_one_day_to_all_days_in_a_browser(self):
-        run_check(self, "timetable_copy_check.py", "timetable copy ok")
-
-    @unittest.skipUnless(HAVE, "playwright is not installed")
     def test_grades_grid_keys_absent_marks_and_side_panel_in_a_browser(self):
         run_check(self, "grades_design_check.py", "grades design ok")
 

@@ -124,3 +124,11 @@ export function mapName(name) {
   if (g && ORD[+g[1]]) return `الصف ${ORD[+g[1]]}`;
   return n;
 }
+
+// The week number people read: it goes on from one trimester to the next (T2 starts after T1's last week).
+// `ov` is the calendar overview; `tri` and `n` are the stored trimester index and week inside it.
+export function weekNo(ov, tri, n) {
+  const x = ((ov && ov.trimesters) || []).find((q) => q.index === +tri);
+  const w = x && (x.weeks || []).find((q) => q.number === +n);
+  return w && w.label ? w.label : n;
+}

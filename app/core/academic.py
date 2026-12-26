@@ -80,7 +80,16 @@ class AcademicCalendar:
             return None
         return self.week_start_of(self._first_working_on_or_after(s))
 
+    def week_offset(self, tri_idx: int) -> int:
+        """How many weeks the earlier trimesters had: the numbering goes on from one trimester to the next (T1 ends at week 12, T2 starts at week 13)."""
+        return sum(len(self._weeks_in(i)) for i in range(min(tri_idx, len(self.cal.trimesters))))
+
     def trimester_weeks(self, tri_idx: int) -> list[dict]:
+        """The weeks of one trimester. `number` is the week inside the trimester (what is stored); `label` is the number people read (it goes on from the trimester before)."""
+        off = self.week_offset(tri_idx)
+        return [{**w, "label": off + w["number"]} for w in self._weeks_in(tri_idx)]
+
+    def _weeks_in(self, tri_idx: int) -> list[dict]:
         t = self.cal.trimesters[tri_idx]
         start, end = self.week1_start(tri_idx), _d(t.end)
         if not start or not end:
@@ -120,7 +129,7 @@ class AcademicCalendar:
             number = max(1, ((self.week_start_of(today) - w1).days // 7) + 1) if w1 else 1
             rng = self.week_dates(idx, number)
             return {"state": "in_term", "trimester": idx, "trimester_name": self.cal.trimesters[idx].name,
-                    "week": number,
+                    "week": number, "week_label": self.week_offset(idx) + number,
                     "week_start": rng[0].isoformat() if rng else "", "week_end": rng[1].isoformat() if rng else ""}
         upcoming = [(s, i) for i, s, e in tris if s > today]
         if upcoming:

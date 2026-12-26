@@ -32,7 +32,7 @@ export async function renderGrades(root) {
   const triSel = h("select", { "aria-label": t("d_trimester"), onChange: () => switchTo(() => { memo.tri = +triSel.value; memo.week = 1; drawWeeks(); }) }, tris.map((x) => h("option", { value: x.index }, triName(x.name))));
   const weekSel = h("select", { "aria-label": t("d_week"), onChange: () => switchTo(() => { memo.week = +weekSel.value; }) });
   function drawWeeks() {
-    weekSel.replaceChildren(triObj().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
+    weekSel.replaceChildren(triObj().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
     if (!triObj().weeks.some((w) => w.number === memo.week)) memo.week = 1;
     weekSel.value = memo.week;
   }

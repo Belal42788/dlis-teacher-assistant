@@ -3,7 +3,7 @@ import { needBanner } from "../components/needs.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { hubTabs } from "../components/hubtabs.js";
-import { roomLabel, triName } from "../labels.js";
+import { roomLabel, triName, weekNo } from "../labels.js";
 
 const memo = { room: "", tri: null };
 const tone = (v) => (v === null ? "none" : v >= 85 ? "good" : v >= 60 ? "ok" : "low");
@@ -39,7 +39,7 @@ export async function renderInsights(root) {
         h("div", { class: "bars", role: "img", "aria-label": t("in_by_week") }, r.weeks.map((w) => h("div", { class: "bar-col" },
           h("div", { class: "bar-v" }, w.avg === null ? "—" : `${w.avg}%`),
           h("div", { class: "bar-track" }, h("div", { class: `bar ${tone(w.avg)}`, style: { height: `${w.avg || 0}%` } })),
-          h("div", { class: "bar-l" }, t("week_n", { n: w.week })),
+          h("div", { class: "bar-l" }, t("week_n", { n: weekNo(ov, memo.tri, w.week) })),
           w.absent ? h("div", { class: "muted small" }, `${t("gr_absent")}: ${w.absent}`) : null)))),
       h("div", { class: "panel" }, h("h3", {}, t("in_attention")), h("p", { class: "muted small" }, t("in_attention_rule", { p: r.attention_pct, n: r.attention_absent })),
         need.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, h("th", {}, t("students")), h("th", {}, t("in_avg")), h("th", {}, t("gr_absent")))),

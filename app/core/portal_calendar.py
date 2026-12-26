@@ -76,6 +76,14 @@ def build(src: Path | None = None, local: dict | None = None) -> dict:
             row["grades"] = g
         events.append(row)
     terms = [{"start": t["start"], "end": t["end"], "week1": t.get("week1_start") or t["start"]} for t in mine["trimesters"]]
+    try:    # how many weeks each term has, counted the way the teacher app counts them, so both show the same week number
+        from .academic import AcademicCalendar
+        from .models import Calendar
+        ac = AcademicCalendar(Calendar.model_validate({"academic_year": mine["academic_year"], "trimesters": mine["trimesters"], "holidays": []}), [])
+        for i, t in enumerate(terms):
+            t["weeks"] = len(ac._weeks_in(i))
+    except Exception:       # an odd calendar: the site counts the weeks itself
+        pass
     out = {"year": mine["academic_year"], "terms": terms, "holidays": holidays, "events": events}
     if local:
         out["app"] = mine

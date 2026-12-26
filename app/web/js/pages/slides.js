@@ -25,7 +25,7 @@ export async function renderSlides(root, { embedded = false } = {}) {
   let topics = [], typed = !!memo.topic;
   const curTri = () => tris.find((x) => x.index === +triSel.value) || tris[0];
   function fillWeeks(reset) {
-    weekSel.replaceChildren(h("option", { value: "" }, t("sl_no_week")), curTri().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
+    weekSel.replaceChildren(h("option", { value: "" }, t("sl_no_week")), curTri().weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`)));
     weekSel.value = !reset && memo.week !== "" ? memo.week : (pos.state === "in_term" && pos.trimester === +triSel.value ? pos.week : "");
     memo.week = weekSel.value;
   }

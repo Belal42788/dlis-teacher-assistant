@@ -163,7 +163,7 @@ export async function renderBank(root) {
     const weekSel = h("select", { "aria-label": t("d_week") });
     const pos = ov.position;
     triSel.value = pos.state === "in_term" && tris.some((x) => x.index === pos.trimester) ? pos.trimester : tris[0].index;
-    const fillWeeks = () => { const tr = tris.find((x) => x.index === +triSel.value) || tris[0]; weekSel.replaceChildren(tr.weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`))); };
+    const fillWeeks = () => { const tr = tris.find((x) => x.index === +triSel.value) || tris[0]; weekSel.replaceChildren(tr.weeks.map((w) => h("option", { value: w.number }, `${t("week_n", { n: w.label || w.number })} · ${fmtShort(w.start)} → ${fmtShort(w.end)}`))); };
     fillWeeks(); triSel.addEventListener("change", fillWeeks);
     if (pos.state === "in_term" && pos.week && [...weekSel.options].some((o) => +o.value === pos.week)) weekSel.value = pos.week;
     const no = h("input", { type: "number", min: 1, max: 99, value: 1, required: true, "data-label": t("d_quiz_n"), style: { width: "5em" } });

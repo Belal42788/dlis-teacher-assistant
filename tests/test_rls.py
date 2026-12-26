@@ -1159,6 +1159,24 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, "delete from school_settings where key = 'grade_setup';")                                        # going back to the program's is a notice too
         self.assertEqual(self.count(T1, "school_changes", "kind = 'grades'"), n0 + 2)
 
+    def test_43_a_student_who_left_is_closed_to_the_family_but_kept_for_the_administration(self):
+        self.run_sql(f"""insert into parent_students (parent_id, student_code) values ('{P2}', 'st1') on conflict do nothing;
+            insert into threads (kind, teacher_id, student_code, opener_id) values ('parent_teacher', '{T2}', 'st1', '{T2}') on conflict do nothing;
+            insert into grades (student_code, trimester, week, subject, item, score, max_score, teacher_id) values ('st1', 1, 9, 'ICT', 'zz39', 3, 4, '{T1}') on conflict do nothing;
+            update students set archived_at = null where code = 'st1';""")
+        mine = "student_code = 'st1' and item = 'zz39'"
+        self.assertEqual(self.count(P2, "grades", mine), 1)
+        self.assertGreater(self.count(P2, "threads", "student_code = 'st1'"), 0)
+        self.assertEqual(self.count(P2, "students", "code = 'st1'"), 1)
+        self.run_sql("update students set archived_at = now() where code = 'st1';")
+        self.assertEqual(self.count(P2, "grades", mine), 0)                            # the family can no longer read the marks
+        self.assertEqual(self.count(P2, "threads", "student_code = 'st1'"), 0)         # nor the conversation
+        self.assertEqual(self.count(P2, "students", "code = 'st1'"), 0)
+        self.assertEqual(self.count(ADMIN, "grades", mine), 1)                         # the administration keeps everything
+        self.assertEqual(self.count(ADMIN, "students", "code = 'st1'"), 1)
+        self.run_sql("update students set archived_at = null where code = 'st1';")     # brought back: the family is back too, no new code needed
+        self.assertEqual(self.count(P2, "grades", mine), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

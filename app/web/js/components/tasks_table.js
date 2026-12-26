@@ -41,7 +41,7 @@ export function tasksTable(data, opts = {}) {
     if (x.auto) {
       return h("tr", { class: `auto${late ? " late-row" : ""}` },
         h("td", { class: "c-chk" }, h("span", { class: "auto-ic" }, icon("file"))),
-        h("td", {}, h("b", {}, t("t_auto_lp", { grade: x.grade, tri: triName(`T${x.trimester + 1}`), n: x.week })), h("div", { class: "small muted" }, `${t("t_auto_hint")} · ${t("t_skip_hint")}: «${t("t_skip")}»`)),
+        h("td", {}, h("b", {}, t("t_auto_lp", { grade: x.grade, tri: triName(`T${x.trimester + 1}`), n: x.week_label || x.week })), h("div", { class: "small muted" }, `${t("t_auto_hint")} · ${t("t_skip_hint")}: «${t("t_skip")}»`)),
         h("td", {}, badge(x.importance)), h("td", {}, when(x)),
         h("td", { class: "c-act" }, h("div", { class: "c-act-in" },
           h("a", { class: "btn small primary", href: `#/docs?grade=${x.grade_id}&tri=${x.trimester}&week=${x.week}` }, t("t_write")),

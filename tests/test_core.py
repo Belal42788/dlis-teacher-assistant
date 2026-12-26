@@ -110,6 +110,17 @@ class AcademicTests(unittest.TestCase):
         self.assertEqual(w[0]["school_days"], 3)
         self.assertEqual(w[1]["start"], "2026-09-06")
 
+    def test_the_week_number_goes_on_from_one_term_to_the_next(self):
+        a = self.cal()
+        t1 = a.trimester_weeks(0)
+        t2 = a.trimester_weeks(1)
+        self.assertEqual([w["label"] for w in t1], [w["number"] for w in t1])                 # term 1 starts at 1
+        self.assertEqual(t2[0]["number"], 1)                                                  # what is stored is still the week inside the term
+        self.assertEqual(t2[0]["label"], len(t1) + 1)                                         # but the number people read goes on: T1 ends at 13, T2 starts at 14
+        self.assertEqual(a.week_offset(1), len(t1))
+        p = a.position(date(2026, 12, 6))
+        self.assertEqual((p["trimester"], p["week_label"] - p["week"]), (1, len(t1)))
+
     def test_position_in_term_and_gaps(self):
         a = self.cal()
         p = a.position(date(2026, 10, 24))  # Saturday of week 8
