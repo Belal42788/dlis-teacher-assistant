@@ -85,7 +85,12 @@ function backupBox() {
     h("button", { class: "btn", onClick: () => guarded(async () => {
       res.textContent = t("cl_testing");
       let r; try { r = await api.post("/api/cloud/backup", {}); } catch (e) { res.textContent = ""; throw e; }
-      res.replaceChildren(`${t("bk_srv_done", { n: Object.values(r.counts).reduce((a, b) => a + b, 0) })} `, h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path, folder: true })) }, icon("folder"), t("d_open_folder")));
+      const open = h("button", { class: "btn small", onClick: () => guarded(() => api.post("/api/open", { path: r.path, folder: true })) }, icon("folder"), t("d_open_folder"));
+      const rows = Object.values(r.counts).reduce((a, b) => a + b, 0);
+      res.replaceChildren(h("div", { class: "banner " + (r.complete ? "ok" : "warn") }, icon(r.complete ? "check" : "warn"), h("div", {},
+        r.complete ? t("bk_srv_ok", { tables: r.tables, n: rows }) : t("bk_srv_warn", { tables: r.tables, n: rows }),
+        r.via === "rest" ? h("div", { class: "small" }, t("bk_srv_old")) : (!r.complete ? h("div", { class: "small" }, t("bk_srv_changed")) : null),
+        r.storage_files ? h("div", { class: "small muted" }, t("bk_srv_files", { n: r.storage_files })) : null, h("div", { style: { marginTop: ".4rem" } }, open))));
     }) }, icon("file"), t("bk_srv_make")), res);
 }
 

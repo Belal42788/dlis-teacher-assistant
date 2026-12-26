@@ -76,6 +76,7 @@ def _migrate_structure(data: dict) -> dict:
 
 
 class DataStore:
+    last_backup_files = 0     # how many files the last backup copy held
     def __init__(self, root: str | os.PathLike):
         self.root = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
@@ -346,13 +347,25 @@ class DataStore:
         return found
 
     def make_backup_zip(self) -> Path:
+        """A copy of the whole folder for the teacher to keep. A folder with nothing in it is NOT backed up: an empty zip called a backup would give a false feeling of safety.
+        The zip is read back before it is returned (a damaged copy is deleted and reported)."""
+        if not self.has_data():
+            raise AppError("backup_empty", "There is nothing to back up yet: no classes, students or marks have been saved on this computer.", status=409)
         self.exports_dir().mkdir(parents=True, exist_ok=True)
         dest = self.exports_dir() / f"DLIS_backup_{datetime.now():%Y-%m-%d_%H%M%S}.zip"
+        n = 0
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
             for p in self.root.rglob("*"):
                 if p.is_file() and self.backup_root() not in p.parents and self.exports_dir() not in p.parents \
                         and not p.name.endswith(".tmp"):
                     z.write(p, p.relative_to(self.root).as_posix())
+                    n += 1
+        with zipfile.ZipFile(dest) as z:
+            bad = z.testzip()
+        if n == 0 or bad:
+            dest.unlink(missing_ok=True)
+            raise AppError("backup_damaged", "The backup copy did not pass its check and was removed. Try again.", status=500)
+        self.last_backup_files = n
         return dest
 
     def auto_backup(self, every_days: int = 7, keep: int = 5) -> Path | None:

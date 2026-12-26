@@ -10,6 +10,7 @@ import os
 import secrets
 import re
 import threading
+from pathlib import Path
 import time
 import urllib.parse
 import uuid
@@ -534,29 +535,26 @@ class CloudMixin:
         return {"ok": True, "role": role, "tables": tables}
 
     def cloud_backup(self) -> dict:
-        """Administration only: every table of the school server is saved as a JSON file inside one zip, kept next to the app's own backups."""
-        import json
-        import zipfile
+        """Administration only: the whole school server in one zip, next to the app's own backups. The zip is read back and checked before it is called done
+        (`verified`); `complete` is True only when the server's own counts agree with what was saved and nothing changed while it ran."""
+        from ..core import server_backup
         if self._cloud_cfg()["role"] != "admin":
             raise AppError("cloud_admin_only", "Only the administration account can back up the school server.", status=403)
         c = self._cloud_client()
         store = self._need_store()
-        out = store.backup_root() / f"Server_Backup_{date.today().isoformat()}.zip"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        counts = {}
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for t in ("profiles", "students", "activation_codes", "parent_students", "student_accounts", "teacher_classes", "grades", "results", "results_release", "publications", "week_plans", "announcements", "class_timetable", "school_settings", "year_archive"):
-                rows, off = [], 0
-                while True:
-                    part = c.select(t, f"select=*&limit=1000&offset={off}")
-                    rows += part
-                    if len(part) < 1000:
-                        break
-                    off += 1000
-                counts[t] = len(rows)
-                z.writestr(f"{t}.json", json.dumps(rows, ensure_ascii=False, indent=1))
-            z.writestr("README.txt", "Backup of the school server tables (JSON). Files and pictures in storage are not inside this backup.\n")
-        return {"path": str(out), "name": out.name, "counts": counts}
+        out = store.backup_root() / f"Server_Backup_{datetime.now():%Y-%m-%d_%H%M%S}.zip"
+        r = server_backup.take(c, out, school=str(self._cloud_cfg().get("school") or ""), app="DLIS Teacher Assistant")
+        if not r["verified"]:
+            raise AppError("backup_not_verified", "The backup was written but did not pass its own check, so it must not be trusted: " + "; ".join(r["problems"][:3]), status=500, path=r["path"])
+        return r
+
+    def cloud_backup_check(self, b: dict) -> dict:
+        """Check a backup zip that is already on this computer (the same check the backup does after writing)."""
+        from ..core import server_backup
+        path = Path(str(b.get("path") or "")).resolve()
+        if not path.is_file() or path.suffix.lower() != ".zip" or self._need_store().backup_root().resolve() not in path.parents:
+            raise AppError("bad_path", "Pick a backup zip from the app's backup folder.", status=400)
+        return server_backup.verify(path)
 
     # ------------------------------------------------------------ announcements (only the administration writes them)
     _ANN_OLD = "id,title,body,audience,starts_on,ends_on,created_at,image_path"

@@ -114,7 +114,7 @@ export async function renderSettings(root, { reloadApp }) {
         } }, icon("folder"), t("change_folder")),
         h("button", { class: "btn", onClick: async () => {
           const r = await guarded(() => api.post("/api/backup"));
-          if (r) backupOut.replaceChildren(h("div", { class: "banner ok" }, icon("check"), h("div", {}, t("backup_done"), h("div", { class: "dir-ltr small" }, `Exports/${r.name}`))));
+          if (r) backupOut.replaceChildren(h("div", { class: "banner ok" }, icon("check"), h("div", {}, t("backup_done"), h("div", { class: "dir-ltr small" }, `Exports/${r.name}`), h("div", { class: "small muted" }, t("backup_checked", { n: r.files, size: Math.max(1, Math.round(r.bytes / 1024)) })))));
         } }, icon("download"), t("backup_now")),
         h("button", { class: "btn", onClick: () => importOldDialog(() => reloadApp(false)) }, icon("upload"), t("import_old_link"))),
       backupOut,

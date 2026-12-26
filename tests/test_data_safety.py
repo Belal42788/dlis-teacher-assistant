@@ -93,32 +93,31 @@ class TestServerBackup(AiCase):
         import json
         import zipfile
         from unittest import mock
-        class Fake:
+        class Fake:      # a server that has not had schema.sql run yet: the backup reads what the account may read, and says so
             def select(self, table, q): return [{"id": 1, "name": "x"}]
+            def rpc(self, name, params=None): raise AppError("nope", "not found", status=404, http=404)
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "admin"}), mock.patch.object(self.svc, "_cloud_client", return_value=Fake()):
             r = self.svc.cloud_backup()
         self.assertEqual(r["counts"]["students"], 1)
-        self.assertNotIn("classes", r["counts"])                                  # a table the server does not have
-        for t in ("results", "results_release", "student_accounts", "teacher_classes", "school_settings"):
-            self.assertIn(t, r["counts"], t)                                      # what the year-end clears must be in the backup first
+        for t in ("results", "results_release", "student_accounts", "teacher_classes", "school_settings", "messages", "threads", "classes", "school_years", "audit_log"):
+            self.assertIn(t, r["counts"], t)                                      # everything, not only what the year-end clears
+        self.assertEqual((r["via"], r["verified"], r["complete"]), ("rest", True, False))   # honest: an old server cannot be proven complete
         with zipfile.ZipFile(r["path"]) as z:
-            self.assertEqual(json.loads(z.read("grades.json"))[0]["name"], "x")
+            self.assertEqual(json.loads(z.read("tables/grades.json"))[0]["name"], "x")
         with mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": "teacher"}):
             with self.assertRaises(AppError):
                 self.svc.cloud_backup()
 
 
 class TestBackupNamesRealTables(unittest.TestCase):
-    def test_every_backed_up_table_exists_in_the_schema(self):
+    def test_the_backup_list_is_exactly_the_tables_of_the_schema(self):
         import re
+        from app.core.server_backup import REST_TABLES
         root = Path(__file__).resolve().parent.parent
-        src = (root / "app" / "server" / "cloud_service.py").read_text(encoding="utf-8")
-        block = re.search(r"for t in \(([^)]*)\):\s*\n\s*rows, off", src).group(1)
-        names = re.findall(r'"([a-z_]+)"', block)
         schema = (root / "server_setup" / "schema.sql").read_text(encoding="utf-8")
         tables = set(re.findall(r"create table if not exists ([a-z_]+)", schema))
-        self.assertTrue(names)
-        self.assertFalse([n for n in names if n not in tables], "the backup asks for a table the server does not have")
+        self.assertEqual(set(REST_TABLES) - tables, set(), "the backup asks for a table the server does not have")
+        self.assertEqual(tables - set(REST_TABLES), set(), "a table of the schema is missing from the backup: its rows would be lost")
 
 
 class TestAutoBackup(unittest.TestCase):

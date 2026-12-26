@@ -1242,3 +1242,32 @@ select * from (values
   ('quiz_sent', 'الكويز: اتبعت لمستر شريف', 'Quiz: sent to Mr Sherif', 6),
   ('weekly_plan', 'خطة الأسبوع الجاي', 'Next week''s weekly plan', 7)) v(key, label_ar, label_en, position)
 where not exists (select 1 from followup_columns);
+
+-- ---------------------------------------------------------------- a backup that is complete
+-- The administration's backup reads EVERY table of the school server through these two functions, not through the tables' own rules (those would hide rows from
+-- an account, so a backup made that way could be silently incomplete). Only the administration account may call them; nobody else (not IT, not anon).
+create or replace function admin_backup_counts() returns jsonb language plpgsql stable security definer set search_path = public as
+$$
+declare out jsonb := '{}'::jsonb; r record; n bigint;
+begin
+  if my_real_role() is distinct from 'admin' then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  for r in select tablename from pg_tables where schemaname = 'public' order by tablename loop
+    execute format('select count(*) from public.%I', r.tablename) into n;
+    out := out || jsonb_build_object(r.tablename, n);
+  end loop;
+  return out;
+end $$;
+create or replace function admin_backup_page(p_table text, p_offset int, p_limit int) returns jsonb language plpgsql stable security definer set search_path = public as
+$$
+declare out jsonb;
+begin
+  if my_real_role() is distinct from 'admin' then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if not exists (select 1 from pg_tables where schemaname = 'public' and tablename = p_table) then raise exception 'no such table' using errcode = '22023'; end if;
+  if p_limit is null or p_limit < 1 or p_limit > 2000 or p_offset is null or p_offset < 0 then raise exception 'bad page' using errcode = '22023'; end if;
+  execute format('select coalesce(jsonb_agg(to_jsonb(t)), ''[]''::jsonb) from (select * from public.%I order by ctid offset %s limit %s) t', p_table, p_offset, p_limit) into out;
+  return out;
+end $$;
+revoke all on function admin_backup_counts() from public, anon;
+revoke all on function admin_backup_page(text, int, int) from public, anon;
+grant execute on function admin_backup_counts() to authenticated;
+grant execute on function admin_backup_page(text, int, int) to authenticated;

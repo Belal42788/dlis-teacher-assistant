@@ -710,5 +710,6 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
         return import_legacy(path, self._need_store(), dry_run=bool(dry_run))
 
     def backup(self) -> dict:
-        p = self._need_store().make_backup_zip()
-        return {"path": str(p), "name": p.name}
+        store = self._need_store()
+        p = store.make_backup_zip()
+        return {"path": str(p), "name": p.name, "files": store.last_backup_files, "bytes": p.stat().st_size, "verified": True}

@@ -9,6 +9,7 @@ The tests run in order and share one database, so each one builds on the one bef
 import glob
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -1176,6 +1177,54 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(ADMIN, "students", "code = 'st1'"), 1)
         self.run_sql("update students set archived_at = null where code = 'st1';")     # brought back: the family is back too, no new code needed
         self.assertEqual(self.count(P2, "grades", mine), 1)
+
+    def test_44_a_backup_of_the_whole_server_comes_back_exactly_in_an_empty_database(self):
+        import json
+        import tempfile as _tf
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from app.core import server_backup
+        IT = "00000000-0000-0000-0000-0000000001b4"
+        self.run_sql(f"insert into auth.users (id, email) values ('{IT}', 'it44') on conflict do nothing; insert into profiles (id, full_name, role) values ('{IT}', 'IT', 'it') on conflict do nothing; "
+                     f"insert into user_roles (user_id, role) values ('{IT}', 'it') on conflict do nothing;")
+        # only the administration may use the two backup functions: not a teacher, not a parent, not IT, not a stranger
+        for who in (T1, P1, IT, "anon"):
+            self.no(who, "select admin_backup_counts();")
+            self.no(who, "select admin_backup_page('grades', 0, 10);")
+        self.no(ADMIN, "select admin_backup_page('pg_user', 0, 10);")                  # only the school's own tables
+        self.no(ADMIN, "select admin_backup_page('grades', 0, 99999);")
+
+        class Pg:                                                                       # the app's client, talking to the real database as the administration
+            def rpc(_, name, params=None):
+                params = params or {}
+                args = ", ".join(f"'{v}'" if isinstance(v, str) else str(v) for v in params.values())
+                return json.loads(self.ok(ADMIN, f"select {name}({args});").splitlines()[-1])
+        d = Path(_tf.mkdtemp())
+        z = d / "full.zip"
+        r = server_backup.take(Pg(), z)
+        self.assertEqual((r["via"], r["verified"], r["complete"]), ("rpc", True, True), r)
+        schema_tables = set(re.findall(r"create table if not exists ([a-z_]+)", SCHEMA.read_text(encoding="utf-8")))
+        self.assertEqual(set(r["counts"]), schema_tables)                              # every table of the schema, not a hand-made list
+        self.assertGreater(r["counts"]["grades"], 0)
+        self.assertGreater(r["counts"]["threads"], 0)
+
+        # the proof: an empty database with the same schema, the restore file run on it, and every table equal row for row
+        run = lambda db, sql: subprocess.run(["psql", "-X", "-q", "-At", "-h", self.dir, "-p", str(self.port), "-U", "postgres", "-d", db, "-v", "ON_ERROR_STOP=1"], input=sql, capture_output=True, text=True)
+        self.assertEqual(run("postgres", "create database restored;").returncode, 0)
+        for sql in (STUBS.replace("create role anon nologin; create role authenticated nologin;", ""), SCHEMA.read_text(encoding="utf-8")):    # the two roles belong to the whole server, they exist already
+            q = run("restored", sql)
+            self.assertEqual(q.returncode, 0, q.stderr)
+        for _ in range(2):                                                             # "add what is missing" twice: fine, and the second time changes nothing
+            q = run("restored", server_backup.restore_sql(z))
+            self.assertEqual(q.returncode, 0, q.stderr)
+        q = run("restored", server_backup.restore_sql(z, replace=True))                # a new project: exactly the backup, also over the starting rows schema.sql put in
+        self.assertEqual(q.returncode, 0, q.stderr)
+        for t in sorted(schema_tables):
+            fp = f"select count(*) || ':' || coalesce(md5(string_agg(to_jsonb(x)::text, '|' order by to_jsonb(x)::text)), '') from public.{t} x;"
+            self.assertEqual(run("restored", fp).stdout.strip(), run("postgres", fp).stdout.strip(), f"{t} is not the same after the restore")
+        # the counters go on after the last restored row: a new line in the log must not collide
+        q = run("restored", "insert into audit_log (action, target) values ('after_restore', 'x') returning id;")
+        self.assertEqual(q.returncode, 0, q.stderr)
+        run("postgres", "drop database restored;")
 
 
 if __name__ == "__main__":

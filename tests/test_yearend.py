@@ -25,6 +25,8 @@ class FakeCloud:
 
     def rpc(self, name, params=None):
         self.calls.append(("rpc", name, params))
+        if name.startswith("admin_backup"):
+            raise AppError("not_found", "no such function", status=404, http=404)          # this fake is an older server for the backup: it reads the tables the usual way
         return {"moved": 3, "graduated": 1, "left_school": 1, "stayed": 1, "stayed_classes": ["g4-b"], "publications": 3, "paths": ["g4-a/x.pdf", "", "g4-a/y.pdf"],
                 "marks": {"grades": 4, "results": 2, "results_release": 1}}
 
@@ -179,7 +181,10 @@ class TestYearEnd(helpers.AiCase):
     def test_the_server_refusing_a_second_run_or_missing_the_function_gets_a_clear_answer(self):
         self.svc.yearend_run({"confirm": True})
         self._admin()
+        orig_rpc = self.fake.rpc
         def boom(name, params=None):
+            if name.startswith("admin_backup"):
+                return orig_rpc(name, params)
             raise AppError("cloud_error", "the end of the year 2026-2027 was already done on the server", status=400)
         self.fake.rpc = boom
         with self.assertRaises(AppError) as c:
@@ -187,6 +192,8 @@ class TestYearEnd(helpers.AiCase):
         self.assertEqual((c.exception.code, c.exception.status), ("yearend_done", 409))
         self.assertFalse(self.svc.yearend_preview()["last"]["server"]["done"])                                      # nothing was recorded as done
         def old(name, params=None):
+            if name.startswith("admin_backup"):
+                return orig_rpc(name, params)
             raise AppError("cloud_error", "Could not find the function public.run_year_end(p_label, p_leaving)", status=404, http=404)
         self.fake.rpc = old
         with self.assertRaises(AppError) as c:
@@ -196,7 +203,10 @@ class TestYearEnd(helpers.AiCase):
     def test_any_other_server_refusal_says_it_rolled_back_and_that_trying_again_is_safe(self):
         self.svc.yearend_run({"confirm": True})
         self._admin()
+        orig_rpc = self.fake.rpc
         def boom(name, params=None):
+            if name.startswith("admin_backup"):
+                return orig_rpc(name, params)
             raise AppError("cloud_error", "The server said no (400). DELETE requires a WHERE clause", status=502, http=400)
         self.fake.rpc = boom
         with self.assertRaises(AppError) as c:

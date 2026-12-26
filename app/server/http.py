@@ -331,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/codes/prepare", lambda m, b: svc.prepare_codes()),
             ("POST", r"/api/codes/reissue", lambda m, b: svc.reissue_parent_code(b)),
             ("POST", r"/api/cloud/backup", lambda m, b: svc.cloud_backup()),
+            ("POST", r"/api/cloud/backup/check", lambda m, b: svc.cloud_backup_check(b)),
             ("POST", r"/api/cloud/test", lambda m, b: svc.cloud_test()),
             ("POST", r"/api/cloud/check", lambda m, b: svc.cloud_check()),
             ("GET", r"/api/map", lambda m, b: svc.get_map()),
