@@ -136,7 +136,7 @@ export function landing({ switchLang, openFamily }) {
   // frame can be left on top. Under reduced motion the picture still changes, it
   // just does not fade.
   const frames = [...root.querySelectorAll(".lp_frame")];
-  let fade = 0, fadeHold = 0, advance = null, heroPaused = false, pending = null;
+  let fade = 0, fadeHold = 0, advance = null, pending = null;
   if (frames.length > 1) {
     const calm = reduceMotion();
     let cur = 0;
@@ -169,7 +169,6 @@ export function landing({ switchLang, openFamily }) {
       cur = next;
     };
     advance = () => {
-      if (heroPaused) return;
       const next = (cur + 1) % frames.length;
       const nf = frames[next], cf = frames[cur];
       const show = () => {
@@ -187,26 +186,11 @@ export function landing({ switchLang, openFamily }) {
     };
     fade = setTimeout(advance, 5000);
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden || heroPaused) return;
+      if (document.hidden) return;
       clearTimeout(fade); clearTimeout(fadeHold);
       if (pending) pending();
       snap(cur);
       fade = setTimeout(advance, 5000);
-    }, on);
-  }
-
-  // the visitor can stop the slideshow and start it again
-  const heroPause = root.querySelector(".lp_shotcol .lp_pause");
-  if (heroPause && frames.length > 1) {
-    const stopTxt = heroPause.querySelector(".lp_ptxt_stop"), playTxt = heroPause.querySelector(".lp_ptxt_play");
-    heroPause.addEventListener("click", () => {
-      heroPaused = !heroPaused;
-      heroPause.setAttribute("aria-pressed", heroPaused ? "true" : "false");
-      heroPause.classList.toggle("is-paused", heroPaused);
-      heroPause.setAttribute("aria-label", (heroPaused ? playTxt : stopTxt).textContent);
-      clearTimeout(fade); clearTimeout(fadeHold);
-      if (pending) pending();                    // a fade caught in the air is finished here, so the index matches the picture
-      if (!heroPaused) fade = setTimeout(advance, 5000);
     }, on);
   }
 
@@ -220,20 +204,10 @@ export function landing({ switchLang, openFamily }) {
       strip.appendChild(c);
     });
     const scroller = strip.parentNode;
-    const stripPause = scroller.parentNode.querySelector(".lp_pause");
     if (!reduceMotion()) {
-      let half = 0, pos = 0, speed = 0, started = false, paused = false, manualPause = false, last = 0;
-      if (stripPause) {
-        const stopTxt = stripPause.querySelector(".lp_ptxt_stop"), playTxt = stripPause.querySelector(".lp_ptxt_play");
-        stripPause.addEventListener("click", () => {
-          manualPause = !manualPause;
-          stripPause.setAttribute("aria-pressed", manualPause ? "true" : "false");
-          stripPause.classList.toggle("is-paused", manualPause);
-          stripPause.setAttribute("aria-label", (manualPause ? playTxt : stopTxt).textContent);
-        }, on);
-      }
+      let half = 0, pos = 0, speed = 0, started = false, paused = false, last = 0;
       const measure = () => { const prev = half; half = strip.getBoundingClientRect().width / 2; if (!(half > 0)) { half = prev; return; } speed = half / 72000; if (prev > 0) pos = pos / prev * half; if (pos >= half) pos -= half; scroller.scrollLeft = pos; };
-      const step = (ts) => { if (!started) return; if (!last) last = ts; let dt = ts - last; last = ts; if (dt > 200) dt = 200; if (!paused && !manualPause && half > 0) { pos += speed * dt; if (pos >= half) pos -= half; scroller.scrollLeft = pos; } stripRaf = requestAnimationFrame(step); };
+      const step = (ts) => { if (!started) return; if (!last) last = ts; let dt = ts - last; last = ts; if (dt > 200) dt = 200; if (!paused && half > 0) { pos += speed * dt; if (pos >= half) pos -= half; scroller.scrollLeft = pos; } stripRaf = requestAnimationFrame(step); };
       const go = () => { if (started) return; measure(); if (!(half > 0)) { stripTimer = setTimeout(go, 400); return; } started = true; last = 0; stripRaf = requestAnimationFrame(step); };
       let drag = null;
       scroller.addEventListener("pointerdown", (ev) => {
