@@ -1,4 +1,4 @@
-import { h, icon, toast } from "../dom.js";
+import { h, icon, toast, passBox } from "../dom.js";
 import { roomLabel } from "../labels.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
@@ -135,7 +135,7 @@ export function cloudPanel() {
             h("div", { class: "row" },
               h("button", { class: "btn", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); try { const r = await api.post("/api/cloud/test", {}); out.textContent = `${t("cl_ok")} · ${roleName(r.role)}`; } catch (e) { out.textContent = ""; await draw(); throw e; } }) }, icon("check"), t("cl_test")),
               h("button", { class: "btn ghost", onClick: () => guarded(async () => { await api.post("/api/cloud/logout", {}); out.textContent = ""; await draw(); }) }, t("cl_logout"))))
-        : h("div", {}, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass),
+        : h("div", {}, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), passBox(pass)), h("p", { class: "muted small" }, t("cl_forgot")),
             h("div", { class: "row" },
               h("button", { class: "btn primary", onClick: () => guarded(async () => { out.textContent = t("cl_testing"); try { await api.post("/api/cloud/login", { email: email.value, password: pass.value }); } catch (e) { out.textContent = ""; throw e; } out.textContent = ""; await draw(); }) }, t("cl_login")),
               h("button", { class: "btn ghost", onClick: () => guarded(async () => { if (await confirmBox(t("cl_forget_confirm"), { okLabel: t("cl_forget"), danger: true })) { await api.post("/api/cloud/forget", {}); await draw(); } }) }, t("cl_forget")))),

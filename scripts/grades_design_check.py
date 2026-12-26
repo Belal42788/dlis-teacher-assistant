@@ -1,5 +1,5 @@
 """Weekly marks, design C, in a real browser: Enter goes down and Tab goes across, an absent student's marks stay and count,
-the side panel shows the numbers, and the empty-boxes counter counts only what needs filling."""
+the side panel shows the numbers, and the filled-boxes counter counts only what needs filling."""
 import sys
 from pathlib import Path
 
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     check(pg.locator(".gr-side").inner_text().count("Absences") == 1 and pg.locator(".gr-side .gr-card").nth(3).locator(".gr-big").inner_text() == "1", "absences counter")
     empty = pg.locator(".gr-empty")
     # 11 students need filling (the absent one does not): 11 x 5 boxes, 3 typed (10 and 9 in the first row; the absent one is not counted)
-    check("53" in empty.inner_text() and "55" in empty.inner_text(), f"the counter counts only what needs filling: {empty.inner_text()!r}")
+    check(empty.locator(".gr-num b").inner_text() == "2" and "55" in empty.inner_text(), f"the counter counts only what needs filling (2 of 55 are filled): {empty.inner_text()!r}")
     # the data was saved with the absence and the marks
     pg.wait_for_timeout(900)
     sels = pg.locator(".pick-row select")

@@ -96,6 +96,10 @@ with sync_playwright() as p:
         # a new conversation: the student choice is off for a KG child
         if width < 700: pg.click(".ms-back")
         pg.click("text=New message")
+        pg.wait_for_selector(".ms-pane select"); pg.wait_for_function("document.activeElement.closest('.ms-pane') !== null", timeout=3000)   # the form takes the keyboard focus
+        pg.keyboard.press("Escape")
+        check(pg.locator(".ms-pane select").count() == 0, "Esc must close the new-message form"); check(pg.evaluate("document.activeElement.classList.contains('primary')"), "and put the focus back on the «New message» button")
+        pg.click("text=New message")
         pg.select_option(".ms-pane select >> nth=0", "kg1-a")
         check(pg.locator(".ms-for-card").nth(0).is_disabled(), "KG child: «Student» must be disabled")
         pg.select_option(".ms-pane select >> nth=0", "g4-a")

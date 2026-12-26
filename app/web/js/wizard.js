@@ -1,4 +1,4 @@
-import { h, icon, confirmBox } from "./dom.js";
+import { h, icon, confirmBox, passBox } from "./dom.js";
 import { api, guarded, ApiError } from "./api.js";
 import { t, setLang } from "./i18n.js";
 import { state } from "./state.js";
@@ -99,7 +99,7 @@ export function startWizard(root, onFinished, startAt) {
       const known = c.configured;
       const status = h("p", { class: "muted small", role: "status" }), signBtn = h("button", { class: "btn primary", type: "button" }, t("cl_login"));
       form.append(...(known ? [c.school ? h("p", {}, h("b", {}, c.school)) : null] : [h("label", { class: "field" }, h("span", { class: "label" }, t("cl_code")), code), h("p", { class: "muted small" }, t("cl_code_ask"))]),
-        h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass),
+        h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), passBox(pass)), h("p", { class: "muted small" }, t("cl_forgot")),
         status, signBtn);
       // Enter works like the button (it is not a <form>), and the teacher SEES that something is happening: a bad connection takes up to 12 seconds to answer
       async function signIn() {

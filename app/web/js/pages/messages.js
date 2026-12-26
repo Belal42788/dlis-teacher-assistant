@@ -1,4 +1,4 @@
-import { h, icon, toast, linkify, newId } from "../dom.js";
+import { h, icon, toast, linkify, newId, passBox } from "../dom.js";
 import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 
@@ -42,7 +42,7 @@ export async function renderMessages(root) {
       const r = await api.post("/api/cloud/login", { email: email.value, password: pass.value });
       window.dispatchEvent(new CustomEvent("dlis-net", { detail: r }));
       await refreshNow();
-    }); } }, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), pass), h("button", { class: "btn primary", type: "submit" }, t("cl_login")));
+    }); } }, h("label", { class: "field" }, h("span", { class: "label" }, t("cl_email")), email), h("label", { class: "field" }, h("span", { class: "label" }, t("cl_pass")), passBox(pass)), h("button", { class: "btn primary", type: "submit" }, t("cl_login")));
     return f;
   }
 
@@ -94,13 +94,15 @@ export async function renderMessages(root) {
         h("button", { class: "ms-for-card" + (kind === "parent_teacher" ? " on" : ""), onClick: () => { kind = "parent_teacher"; paintFor(); } }, h("b", {}, t("ms_kind_parent")), h("small", {}, t("ms_for_parent_note"))));
     }
     cls.addEventListener("change", fillStudents); stu.addEventListener("change", paintFor); fillStudents();
-    pane.replaceChildren(h("div", { class: "panel" }, h("h3", {}, t("ms_new")),
+    const leave = () => { pane.replaceChildren(h("div", { class: "empty-note panel" }, icon("mail"), t("ms_pick"))); page.querySelector(".ms-wrap")?.classList.remove("open"); document.querySelector(".ms-side > .btn.primary")?.focus(); };      // Esc closes the new-message form
+    pane.replaceChildren(h("div", { class: "panel", onKeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); leave(); } } }, h("h3", {}, t("ms_new")),
       h("label", { class: "field" }, h("span", { class: "label" }, t("ms_class")), cls), h("label", { class: "field" }, h("span", { class: "label" }, t("ms_student")), stu),
       h("div", { class: "field" }, h("span", { class: "label" }, t("ms_for")), cards),
       h("button", { class: "btn primary", onClick: () => guarded(async () => {
         const r = await api.post("/api/messages/start", { student_code: stu.value, kind });
         data = await api.get("/api/messages"); sel = r.id; draw();
       }) }, icon("send"), t("ms_start"))));
+    cls.focus();
   }
 
   // ---- one conversation, refreshed every few seconds while it is open

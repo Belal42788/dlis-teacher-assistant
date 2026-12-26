@@ -258,6 +258,7 @@ function drawShell() {
   const s = state.settings;
   const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null);
   root.replaceChildren(h("div", { class: "shell" },
+    h("button", { class: "skip", type: "button", onClick: () => document.getElementById("main")?.focus() }, t("skip_main")),
     h("header", { class: "top" },
       h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "/resources/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app_name")), h("small", {}, s.school_name))),
       h("div", { class: "tabs", role: "tablist", "aria-label": t("main_menu") }, GROUPS.map((g) => h("button", { class: "tab", role: "tab", type: "button", "data-group": g, "data-need": g === "admin" ? "admin" : null, hidden: g === "admin" ? true : null, "aria-selected": "false", onClick: () => setGroup(g) }, t(`grp_${g}`), g === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null))),

@@ -23,7 +23,7 @@ export async function renderChat(root) {
 
   function drawLog() {
     if (!chat.messages.length) {
-      log.replaceChildren(h("div", { class: "chat-empty" }, icon("spark")));
+      log.replaceChildren(h("div", { class: "chat-empty" }, icon("spark"), h("p", { class: "muted" }, t(ai.ready ? "chat_empty" : "chat_empty_off"))));
     } else {
       log.replaceChildren(...chat.messages.map((m) => h("div", { class: `bubble ${m.role}${m.error ? " err" : ""}` },
         h("div", { class: "bubble-text" }, m.content),

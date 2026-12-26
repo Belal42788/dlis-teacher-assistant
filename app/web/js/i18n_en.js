@@ -488,7 +488,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
  err_class_not_linked: "You are not linked to this class on the school server yet. Open Timetable and press «Take my timetable from the school», or ask the administration to add you to the class.",
  err_bad_week_plan: "Homework, links and quiz alerts must be written as text, one item per line.",
  page_stuck: "It is taking too long. Check the connection, then try again. If it keeps happening, close the program and open it again.",
- gr_of: "of {n}", gr_summary: "Class summary", gr_n_students: "{n} {n|student|students}", gr_avg_class: "Class average", gr_highest: "Highest", gr_lowest: "Lowest", gr_absences: "Absences", gr_absent_kept: "An absent student's marks are kept and counted in the average", gr_empty_cells: "Boxes still empty", gr_all_filled: "Every box is filled", gr_next_box: "next box", gr_box_below: "box below",
+ gr_of: "of {n}", gr_summary: "Class summary", gr_n_students: "{n} {n|student|students}", gr_avg_class: "Class average", gr_highest: "Highest", gr_lowest: "Lowest", gr_absences: "Absences", gr_absent_kept: "An absent student's marks are kept and counted in the average", gr_filled_cells: "Boxes filled", gr_all_filled: "Every box is filled", gr_next_box: "next box", gr_box_below: "box below",
   
  gr_max_is: "The most this box accepts is {n}", gr_bad_banner: "{n} {n|mark is|marks are} above the maximum (in red). {n|It is|They are} NOT saved until corrected; everything else is saved.",
   err_yearend_server_failed: "The school server stopped the end of the year and undid everything: its data is exactly as it was and nothing there changed. This computer is already in the new year; the server is still in the old one. After the problem is fixed, press the button again: running it again is safe.", ye_srv_failed: "The school server stopped the end of the year and undid everything: its data is exactly as it was and nothing there changed. This computer is already in the new year; the server is still in the old one. After the problem is fixed, press the button again: running it again is safe.",
@@ -573,4 +573,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   err_backup_damaged: "The backup copy did not pass its check and was removed. Try again.",
   err_backup_not_verified: "The backup was written but did not pass its own check, so do not trust it. Make it again.",
   err_bad_path: "Pick a backup zip from the app's backup folder.",
+  show_pw: "Show password", hide_pw: "Hide password", cl_forgot: "Forgot your password? Ask the school administration to reset it.",
+  chat_empty: "Ask for anything: a lesson plan, questions, a note to a parent. The answer comes from your own sources.", chat_empty_off: "The AI is not switched on yet. Open Settings, add the service key, then write here.",
+  skip_main: "Skip to the content",
 };

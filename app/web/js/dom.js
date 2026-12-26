@@ -48,6 +48,7 @@ const ICONS = {
   chevron: '<path d="M9 5l7 7-7 7"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5h.01"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -114,10 +115,25 @@ export function toast(message, kind = "ok") {
   setTimeout(() => el.remove(), kind === "error" ? 6500 : 2600);
 }
 
+// A password box with an eye button: shows what was typed, so a long password is not typed blind.
+export function passBox(input) {
+  const b = h("button", { type: "button", class: "btn icon ghost eye", "aria-pressed": "false", "aria-label": t("show_pw"), title: t("show_pw") }, icon("eye"));
+  b.addEventListener("click", () => { const on = input.type === "password"; input.type = on ? "text" : "password"; b.setAttribute("aria-pressed", String(on)); const l = t(on ? "hide_pw" : "show_pw"); b.setAttribute("aria-label", l); b.title = l; });
+  return h("span", { class: "pwrow" }, input, b);
+}
+
 export function modal({ title, body, actions = [], onClose, wide = false }) {
   const overlay = h("div", { class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": title });
-  const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); onClose && onClose(); };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const opener = document.activeElement;      // focus goes back there when the window closes, so the keyboard does not start again from the top of the page
+  const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); onClose && onClose(); };
+  const onKey = (e) => {
+    if (e.key === "Escape") { if (overlay.isConnected && overlay === [...document.querySelectorAll(".overlay")].pop()) close(); return; }
+    if (e.key !== "Tab" || overlay !== [...document.querySelectorAll(".overlay")].pop()) return;
+    const f = [...overlay.querySelectorAll("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])")].filter((x) => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && (document.activeElement === f[0] || !overlay.contains(document.activeElement))) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (document.activeElement === f[f.length - 1] || !overlay.contains(document.activeElement))) { e.preventDefault(); f[0].focus(); }
+  };
   document.addEventListener("keydown", onKey);
   const box = h("div", { class: "modal", style: wide ? { width: "min(820px, 100%)" } : null },
     h("header", {}, h("h3", {}, title), h("button", { class: "btn icon ghost", "aria-label": t("close"), onClick: close }, icon("close"))),

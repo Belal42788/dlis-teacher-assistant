@@ -106,10 +106,10 @@ export async function renderGrades(root) {
     side.lo.textContent = lo ? String(lo.v) : "—"; side.loWho.textContent = lo ? lo.who : "";
     side.abs.textContent = String(absent); side.absOf.textContent = t("gr_of", { n: inputs.length });
     side.absNote.hidden = !absent;
-    side.empty.textContent = String(empty); side.emptyOf.textContent = t("gr_of", { n: cells });
+    side.empty.textContent = String(cells - empty); side.emptyOf.textContent = t("gr_of", { n: cells });
     side.emptyBar.style.width = cells ? `${((cells - empty) / cells) * 100}%` : "0";
     side.emptyCard.classList.toggle("done", cells > 0 && empty === 0);
-    side.emptyLabel.textContent = cells > 0 && empty === 0 ? t("gr_all_filled") : t("gr_empty_cells");
+    side.emptyLabel.textContent = cells > 0 && empty === 0 ? t("gr_all_filled") : t("gr_filled_cells");
   }
   const stat = (cls) => h("b", { class: cls });
   const side = { avg: stat("gr-big"), avgOf: h("span", { class: "muted small" }), avgBar: h("i", {}), hi: stat("gr-big"), hiWho: h("span", { class: "muted small gr-who" }),
@@ -130,15 +130,22 @@ export async function renderGrades(root) {
       const row = h("tr", {}, h("td", { class: "c-chk" }, abs), h("td", { class: "gr-name" }, shown, " ", tag), ...data.parts.map((p) => h("td", {}, parts[p.key])), lms ? h("td", {}, lms) : null, h("td", { class: "gr-tot" }, total));
       return { name: s.name, shown, abs, parts, lms, total, tag, row };
     });
-    // Enter goes down the same column, Tab goes across (the browser's own order); a box is selected when it is entered, so typing replaces what was there
+    // Enter and the up/down arrows go along the same column, the left/right arrows go across (Tab does too); a box is selected when it is entered, so typing replaces what was there
     const keys = [...data.parts.map((p) => p.key), ...(hasLms ? ["lms"] : [])];
     inputs.forEach((r, i) => keys.forEach((k) => {
       const el = k === "lms" ? r.lms : r.parts[k];
       el.addEventListener("focus", () => el.select());
       el.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
+        const cell = (row, key) => { const r2 = inputs[row]; return r2 && (key === "lms" ? r2.lms : r2.parts[key]); };
+        const rtl = getComputedStyle(document.documentElement).direction === "rtl";
+        let to = null;
+        if (e.key === "Enter" || e.key === "ArrowDown") to = cell(i + (e.shiftKey ? -1 : 1), k);
+        else if (e.key === "ArrowUp") to = cell(i - 1, k);
+        else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && el.selectionStart === 0 && el.selectionEnd === el.value.length) {     // sideways only while the whole value is selected, so the caret still moves inside a number
+          const step = (e.key === "ArrowLeft") === rtl ? 1 : -1, j = keys.indexOf(k) + step;
+          to = j >= 0 && j < keys.length ? cell(i, keys[j]) : null;
+        } else return;
         e.preventDefault();
-        const next = inputs[i + 1], to = next && (k === "lms" ? next.lms : next.parts[k]);
         if (to) to.focus();
       });
     }));
