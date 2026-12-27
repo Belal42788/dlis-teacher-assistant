@@ -116,13 +116,7 @@ html.lp_page{font-size:16px}
 .lp_cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-top:1.8rem}
 .lp_card3{background:#fff;border-radius:16px;padding:1.2rem;border:1px solid var(--lp-rule);display:flex;gap:.9rem}
 .lp_card3 .lp_ico{color:var(--lp-green)}
-.lp_nw{display:flex;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--lp-rule)}
 .lp_tag{flex:none;width:82px;text-align:center;align-self:flex-start;background:var(--lp-pencil-wash);color:#4f7a0d;border-radius:12px;padding:.45rem .3rem;font-weight:800;font-size:.8rem;line-height:1.4}
-.lp_nw b{display:block;font-size:1.05rem}
-.lp_nw span{color:var(--lp-muted);font-size:.95rem}
-.lp_nw>div:last-child{min-width:0}
-.lp_nw .lp_nwbody{display:block;white-space:pre-line;overflow-wrap:anywhere}
-.lp_nw .lp_nwimg{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-top:.7rem}
 .lp_qcard{margin-top:1.2rem;background:linear-gradient(140deg,#2a2350,#22707e);color:#fff;border-radius:20px;padding:1.6rem;box-shadow:0 18px 40px rgba(28,31,77,.22);position:relative;overflow:hidden}
 .lp_qcard:before{content:"";position:absolute;inset-inline-end:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(160,200,56,.2)}
 .lp_qcard p{color:#fff;font-size:1.05rem;line-height:1.9;position:relative}
@@ -274,10 +268,6 @@ html.lp_page{font-size:16px}
   .lp_mini span{display:block;margin-top:.12rem;font-size:.92rem;line-height:1.4}
 }
 
-/* the news block, back in the design after the pictures and before contact */
-.lp_news .lp_newslist{max-width:56rem;margin-top:1.2rem}
-.lp_news .lp_nw:last-child{border-bottom:0}
-@media(min-width:900px){.lp_news .lp_newslist{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(19rem,1fr));gap:0 2.2rem;margin-top:1.6rem;align-items:start}.lp_news .lp_nw{border-bottom:1px solid var(--lp-rule)}.lp_news .lp_nw>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.1rem}.lp_news .lp_nw b{grid-column:1;grid-row:1}.lp_news .lp_nw .lp_nwbody{grid-column:1;grid-row:2}.lp_news .lp_nw .lp_nwimg{grid-column:2;grid-row:1/span 2;width:132px;height:88px;max-height:none;object-fit:cover;border-radius:10px;margin:0;align-self:start}}
 
 /* reduced motion: the strip does not move on its own, so it must scroll by hand. These rules come last, so they win
    over the overflow:hidden and animation:none set above for the moving strip. */

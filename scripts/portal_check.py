@@ -37,7 +37,6 @@ DB = {
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 LOSE = {"on": True}
-NEWS = {"fail": False}                       # the public news view of the school page
 seen = []
 UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
 
@@ -55,7 +54,6 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "/rest/v1/" not in url.path: return self._send({}, 404)          # a picture from storage
         name = url.path.split("/rest/v1/")[1]; qs = urllib.parse.parse_qs(url.query)
         if name == "public_news":
-            if NEWS["fail"]: return self._send({"message": "down"}, 500)
             return self._send([r for r in DB.get("public_news", [])][:3])
         if name == "profiles": return self._send([{"role": ROLE["v"]}])
         if name == "parent_students": return self._send([{"student_code": "s1"}] if ROLE["v"] == "parent" and not ROLE.get("nokids") else [])
@@ -287,22 +285,15 @@ with sync_playwright() as p:
     got = pg.evaluate("""async () => { const d = await import('/js/data.js'); const r = await d.grades({code: 's1', class_id: 'c1'}); return [r.length, new Set(r.map(x => x.item)).size]; }""")
     assert got == [1008, 1008], f"a child's 1008 mark rows must all be read once, got {got}"
     assert not errs, errs; pg.context.close()
-    # ------------------------------------------------ the school page's news: written-in items until the server has real ones, and never anything but what the view returns
-    seen.clear(); DB["public_news"] = []; NEWS["fail"] = False; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(500)
-    assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي") and pg.locator(".lp_nw").count() == 2, "with nothing ticked the page shows the written-in news"
-    pg.context.close()
-    DB["public_news"] = [{"id": "n1", "title": "افتتاح المعمل", "body": "الأحد القادم\nالساعة ١٠", "title_en": "Lab opening", "body_en": "", "image_path": "pics/a.jpg", "image_path_en": "", "starts_on": "2026-11-29", "created_at": "2026-11-29T07:00:00Z"}]
-    pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_selector("text=افتتاح المعمل")
-    assert pg.locator(".lp_nw").count() == 1 and not pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "a ticked item replaces the written-in news"
-    assert pg.get_attribute(".lp_nwimg", "src").endswith("/storage/v1/object/public/announce/pics/a.jpg"), "the picture comes from the public announcements bucket"
-    if SHOTS: os.makedirs(SHOTS, exist_ok=True); pg.locator("#news").screenshot(path=f"{SHOTS}/16-landing-news.png")
+    # ------------------------------------------------ the school page has no news block any more and asks the server for nothing (the announcements stay in the portal and the programs)
+    seen.clear(); DB["public_news"] = [{"id": "n1", "title": "افتتاح المعمل", "body": "x", "title_en": "Lab opening", "body_en": "", "image_path": "pics/a.jpg", "image_path_en": "", "starts_on": "2026-11-29", "created_at": "2026-11-29T07:00:00Z"}]
+    pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(700)
+    assert pg.locator("#news, .lp_news, .lp_nw").count() == 0 and not pg.is_visible("text=افتتاح المعمل") and not pg.is_visible("text=إعلانات المدرسة"), "the school page shows no announcements"
+    assert not pg.locator("a[href='#news']").count(), "and has no link to them"
+    assert not [x for x in seen if "public_news" in x[1] or "announcements" in x[1] or "/storage/" in x[1]], "the school page reads no announcement and no picture of one"
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "sideways scroll at 390px"
-    assert [x for x in seen if x[1].startswith("/rest/v1/public_news")] and not [x for x in seen if x[1].startswith("/rest/v1/announcements")], "the public page may only read the public view"
-    pg.click(".lp_lang"); pg.wait_for_selector("text=Lab opening"); pg.wait_for_selector(".lp_nw >> text=الأحد القادم")      # English title; the body falls back to the Arabic one
-    assert not errs, errs; pg.context.close()
-    NEWS["fail"] = True; pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(700)
-    assert pg.is_visible("text=يوم تعريفي لاستقبال العام الدراسي"), "with the server down the written-in news stays"
-    NEWS["fail"] = False; DB["public_news"] = []; pg.context.close()
+    pg.click(".lp_lang"); pg.wait_for_selector("a[href='#contact'] >> text=Contact", state="attached"); assert not pg.locator("text=News").count() and not pg.locator("text=Lab opening").count(), "no news in English either"
+    assert not errs, errs; pg.context.close(); DB["public_news"] = []
     # ------------------------------------------------ the Android back button steps back through the screens and closes the app only from the first one
     DB["threads"] = [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}]
     ROLE.update(v="parent", nokids=False); pg, errs = fresh(b, 390, landing=True)
