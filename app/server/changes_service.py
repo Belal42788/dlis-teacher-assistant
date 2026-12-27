@@ -26,6 +26,7 @@ class ChangesMixin:
         if action == "restore":
             tt.overrides.pop(iso, None)
             store.save_timetable(tt)
+            self.lesson_changes_after_change(iso)
             return self.today(iso)
 
         ov = tt.overrides.setdefault(iso, {})
@@ -40,6 +41,7 @@ class ChangesMixin:
             if not ov["cancel"] and not ov["extra"] and not ov["cancel_duties"]:
                 tt.overrides.pop(iso, None)
             store.save_timetable(tt)
+            self.lesson_changes_after_change(iso)
             return self.today(iso)
 
         def base(p):  # the normal lesson in period p, if not cancelled
@@ -108,4 +110,5 @@ class ChangesMixin:
         if not ov["cancel"] and not ov["extra"] and not ov["cancel_duties"]:
             tt.overrides.pop(iso, None)
         store.save_timetable(tt)
+        self.lesson_changes_after_change(iso)
         return self.today(iso)

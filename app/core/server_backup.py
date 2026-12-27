@@ -22,7 +22,7 @@ REST_TABLES = (
     "profiles", "user_roles", "announcements", "students", "parent_students", "student_accounts", "grades", "publications", "week_plans", "activation_codes",
     "claim_attempts", "teacher_status", "teacher_classes", "threads", "messages", "thread_reads", "message_reports", "class_timetable", "results", "results_release",
     "school_settings", "school_years", "year_archive", "classes", "subjects", "staff", "audit_log", "grade_settings", "school_map", "audit_seen", "audit_quiet",
-    "class_subjects", "year_end_runs", "school_changes", "followup_columns",
+    "class_subjects", "year_end_runs", "school_changes", "followup_columns", "lesson_changes",
 )
 
 README = (

@@ -74,6 +74,12 @@ export const classTimetable = (k) => cached("tt" + k.code, async () => {
   try { return await api("GET", `/rest/v1/class_timetable?select=day,period,subject,teacher,start_time,end_time&class_id=eq.${cls(k)}&limit=500`); }
   catch (e) { if (e.status === 404) return []; throw e; }
 }, 120000);
+// what teachers changed for one day (cancelled, moved, covered), for the days of this week; a school that has not set up the table yet simply has none
+export const lessonChanges = (k) => cached("lc" + k.code, async () => {
+  const from = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  try { return await api("GET", `/rest/v1/lesson_changes?select=day,period,kind,from_period,subject,teacher_name,note&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`); }
+  catch (e) { if (e.status === 404) return []; throw e; }
+}, 60000);
 const NEWS_Q = "&order=starts_on.desc,created_at.desc&limit=40";
 export const news = () => cached("news", async () => {
   try { return await api("GET", `/rest/v1/announcements?select=id,title,body,title_en,body_en,starts_on,image_path,image_path_en,created_at${NEWS_Q}`); }

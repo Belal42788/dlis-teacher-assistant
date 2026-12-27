@@ -1250,6 +1250,33 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count("anon", "school_settings"), 0)
         self.assertGreater(self.count(P2, "school_settings"), 0)
 
+    def test_46_a_teachers_one_day_change_is_seen_by_the_families_of_that_class_and_by_nobody_else(self):
+        ins = "insert into lesson_changes (day, class_id, period, kind) values (current_date, '%s', '%s', '%s');"
+        self.ok(T1, ins % ("c1", "1", "cancelled"))                                           # his own class
+        self.no(T1, ins % ("c2", "1", "cancelled"))                                           # a class he does not teach: he cannot cancel or move it ...
+        self.ok(T1, ins % ("c2", "2", "cover"))                                               # ... but he can cover a colleague's lesson there
+        self.no(T1, ins % ("zz9", "1", "cover"))                                              # a class the school does not have
+        self.no(T1, f"insert into lesson_changes (teacher_id, day, class_id, period, kind) values ('{T2}', current_date, 'c1', '3', 'cover');")      # only in his own name
+        self.no(T1, "insert into lesson_changes (day, class_id, period, kind) values (current_date + 5, 'c1', '4', 'cover');")                       # only about now
+        self.no(T1, "insert into lesson_changes (day, class_id, period, kind) values (current_date, 'c1', '4', 'deleted');")
+        self.no(T1, "insert into lesson_changes (day, class_id, period, kind, note) values (current_date, 'c1', '5', 'cover', '" + "x" * 81 + "');")
+        self.no(P1, ins % ("c1", "6", "cover"))                                               # a family writes nothing
+        self.assertEqual(self.count(P1, "lesson_changes", "class_id = 'c1'"), 1)              # the family of c1 sees c1 ...
+        self.assertEqual(self.count(P1, "lesson_changes", "class_id = 'c2'"), 0)              # ... and no other class
+        self.assertEqual(self.count(T2, "lesson_changes"), 0)                                 # another teacher sees only his own rows
+        self.assertEqual(self.count(T1, "lesson_changes"), 2)
+        self.assertGreaterEqual(self.count(ADMIN, "lesson_changes"), 2)
+        self.no("anon", "select 1 from lesson_changes;")
+        self.untouched(T2, "delete from lesson_changes where true;")                         # nobody removes another teacher's rows
+        self.untouched(P1, "delete from lesson_changes where true;")
+        self.run_sql(f"update profiles set disabled_at = now() where id = '{T1}';")
+        try:
+            self.no(T1, ins % ("c1", "7", "cover"))                                           # a disabled account writes nothing, even with a live token
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id = '{T1}';")
+        self.ok(T1, "delete from lesson_changes where true;")                                 # the teacher takes his changes back
+        self.assertEqual(self.count(ADMIN, "lesson_changes"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

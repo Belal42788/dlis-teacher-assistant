@@ -69,6 +69,7 @@ main { max-width: 68rem; margin: 0 auto; padding: 1.2rem 1.2rem 6rem; }
 .chip { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .65rem; border-radius: 999px; border: 1px solid #b9d8e6; background: #fff; color: #1f6f95; font-size: .8rem; line-height: 1.6; white-space: nowrap; }
 .chip.green { background: var(--green-wash); border-color: #bfe0c7; color: #2f7541; }
 .chip.indigo { background: #ececf8; border-color: #cfcfe9; color: var(--indigo); }
+.chip.red { background: var(--margin-wash); border-color: #efc4bf; color: #a43a31; }
 .chip.amber { background: #fdf1da; border-color: #f2d9a3; color: #8a5a00; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 36px; padding: 0 1em; border-radius: 9px; border: 1px solid var(--rule-strong); background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; transition: background-color .12s, border-color .12s; }
 .btn:hover { border-color: var(--blue); background: var(--blue-wash); }
@@ -257,6 +258,8 @@ table.tt-week th, table.tt-week td { white-space: normal; vertical-align: middle
 table.tt-week td small { display: block; color: var(--muted); font-size: .72rem; font-weight: 400; }
 table.tt-week td.free { color: #b3bfcb; } table.tt-week th.today, table.tt-week td.today { background: var(--blue-wash); }
 table.tt-week td:first-child { min-width: 4.8rem; }
+.tt-row.off .tt-body b, table.tt-week td.off b { text-decoration: line-through; color: var(--muted); } .tt-row .chip { margin-top: .15rem; }
+table.tt-week td small.tt-tag { color: #a43a31; font-weight: 600; } table.tt-week td.off small.tt-tag { color: #a43a31; }
 
 /* messages: sending state, "new messages" line, links; announcement picture */
 .bubble.pending { opacity: .65; } .bubble.failed { border: 1px solid var(--margin); }

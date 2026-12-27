@@ -1208,6 +1208,35 @@ create trigger tg_note_school after insert or update or delete on school_setting
 drop trigger if exists tg_note_year_end on year_end_runs;
 create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');
 
+-- ============================================================ one-day changes to a lesson
+-- A teacher who cancels, moves or covers a lesson for TODAY tells the school server, so the families of that class see it on the timetable.
+-- Per row: in class `class_id`, on `day`, the lesson of `period` is  cancelled  /  moved (a lesson now sits in this period; `from_period` says where it came from)  /  cover (a colleague's lesson taken over).
+-- A teacher writes and removes only his own rows, for yesterday, today and tomorrow (clock differences), and cancels or moves only the classes he teaches. Families read their own class.
+create table if not exists lesson_changes (
+  teacher_id uuid not null default auth.uid() references auth.users on delete cascade,
+  day date not null, class_id text not null check (length(class_id) between 1 and 40), period text not null check (length(period) between 1 and 12),
+  kind text not null check (kind in ('cancelled','moved','cover')),
+  from_period text not null default '' check (length(from_period) <= 12),
+  subject text not null default '' check (length(subject) <= 60),
+  teacher_name text not null default '' check (length(teacher_name) <= 80),
+  note text not null default '' check (length(note) <= 80),
+  primary key (teacher_id, day, class_id, period, kind)
+);
+create index if not exists i_lc_class on lesson_changes (class_id, day);
+alter table lesson_changes enable row level security;
+drop policy if exists p_lc_read on lesson_changes;
+create policy p_lc_read on lesson_changes for select using ((select my_role()) = 'admin' or teacher_id = (select auth.uid()) or class_id in (select my_classes()));
+drop policy if exists p_lc_ins on lesson_changes;
+create policy p_lc_ins on lesson_changes for insert with check (
+  (select my_role()) in ('teacher','admin') and account_active() and teacher_id = (select auth.uid())
+  and day between current_date - 1 and current_date + 1
+  and class_id in (select id from classes)
+  and (kind = 'cover' or (select my_role()) = 'admin' or class_id in (select my_taught_classes()) or class_id in (select my_timetable_classes())));
+drop policy if exists p_lc_del on lesson_changes;
+create policy p_lc_del on lesson_changes for delete using ((select my_role()) = 'admin' or teacher_id = (select auth.uid()));
+revoke all on lesson_changes from public, anon, authenticated;
+grant select, insert, delete on lesson_changes to authenticated;
+
 -- ============================================================ «get my classes and students from the school»
 -- A teacher who works with the school does not type classes or students: the app takes them from here. The classes are the ones the administration's class timetable gives the teacher
 -- (by name), or that are already linked to him. Works before the first link exists (a new computer), and a teacher gets no other class. Archived students are not given.
