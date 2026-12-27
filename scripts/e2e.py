@@ -229,6 +229,10 @@ try:
         page.fill(".modal input[type=number] >> nth=0", "12"); page.fill(".modal input[type=number] >> nth=1", "30"); page.fill(".modal input[type=text] >> nth=1", "ابدأ بكويز")
         page.click(".modal footer .btn.primary"); page.wait_for_selector(".last-log .remember"); page.wait_for_selector("text=عدّل التسجيل"); shot("17g_log_today")
         page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/log']"); page.wait_for_selector(".tasks-table td >> text=Hardware"); shot("17h_log_page")
+        page.click(".chip >> text=أسبوع أسبوع"); page.wait_for_selector(".tasks-table td >> text=Hardware")                 # this week: today's lesson is in it
+        page.click(".chip >> text=الأسبوع اللي بعده"); page.wait_for_selector("text=مفيش حصص مسجلة في الأسبوع ده"); assert not page.is_visible(".tasks-table"), "next week has no lessons yet"
+        page.click(".chip >> text=الأسبوع ده"); page.wait_for_selector(".tasks-table td >> text=Hardware"); page.click(".chip >> text=الأسبوع اللي قبله"); page.wait_for_selector("text=مفيش حصص مسجلة في الأسبوع ده")
+        page.click(".chip >> text=كل الحصص"); page.wait_for_selector(".tasks-table td >> text=Hardware"); shot("17h_log_weeks")
         page.click("a.seg-btn[href='#/progress']"); page.wait_for_selector(".bar"); shot("17h2_progress")
         page.click("text=ملف التفتيش")
         page.click(".nav a[data-page=today]"); page.wait_for_selector(".today-tasks")

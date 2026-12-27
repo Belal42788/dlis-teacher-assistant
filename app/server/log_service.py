@@ -41,9 +41,20 @@ class LogMixin:
             last[e["room_id"]] = e
         return {"last": last}
 
-    def log_list(self, room: str = "", day: str = "", limit: int = 200) -> dict:
-        """Newest first. `limit` entries are returned (the page asks for more with «show older»); `total` says how many there are, so nothing is silently left out."""
+    def log_list(self, room: str = "", day: str = "", limit: int = 200, start: str = "", end: str = "") -> dict:
+        """Newest first. `limit` entries are returned (the page asks for more with «show older»); `total` says how many there are, so nothing is silently left out.
+        `start` and `end` (both included) show one week, or any other stretch of days."""
         items = self._log_data()["entries"]
+        for v in (start, end):
+            if v:
+                try:
+                    date.fromisoformat(str(v))
+                except ValueError as e:
+                    raise AppError("bad_date", "The date is not valid.", status=400) from e
+        if start:
+            items = [e for e in items if e["date"] >= str(start)]
+        if end:
+            items = [e for e in items if e["date"] <= str(end)]
         if room:
             items = [e for e in items if e["room_id"] == room]
         if day:

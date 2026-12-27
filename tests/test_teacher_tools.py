@@ -257,6 +257,14 @@ class TestLessonLog(unittest.TestCase):
         self.assertEqual(len(svc.log_list("g4-a", limit=400)["entries"]), 250)
         self.assertEqual(len(svc.log_list("g4-a", limit="nonsense")["entries"]), 200)
         self.assertEqual(len(svc.log_list("g4-a", limit=0)["entries"]), 200)
+        week = svc.log_list("g4-a", start="2026-01-04", end="2026-01-10")             # one week: Sunday 4 to Saturday 10 January
+        self.assertEqual((week["total"], [e["topic"] for e in week["entries"]][::-1][0], week["entries"][0]["topic"]), (7, "L3", "L9"))
+        self.assertEqual(svc.log_list("g4-a", start="2026-01-04")["total"], 247)      # from a day on
+        self.assertEqual(svc.log_list("g4-a", end="2026-01-01")["total"], 1)           # up to a day
+        self.assertEqual(svc.log_list("g4-a", start="2027-01-01")["total"], 0)
+        with self.assertRaises(AppError) as e:
+            svc.log_list("g4-a", start="not a date")
+        self.assertEqual(e.exception.code, "bad_date")
         d.cleanup()
 
 
