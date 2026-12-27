@@ -33,6 +33,12 @@ $$ select case when exists (select 1 from profiles where id = auth.uid() and dis
 create or replace function my_role() returns text language sql stable security definer set search_path = public as
 $$ select case my_real_role() when 'it' then 'admin' else my_real_role() end $$;
 
+-- false for an account the administration disabled. The roles above already see «none» for it; this is for the rules that look at the person's own links
+-- (their children, their classes, their conversations): a token that was issued before the account was disabled keeps working until it expires, and without
+-- this check it would still read those rows for up to an hour.
+create or replace function account_active() returns boolean language sql stable security definer set search_path = public as
+$$ select not exists (select 1 from profiles where id = auth.uid() and disabled_at is not null) $$;
+
 -- is this person an administrator (main role or one of their roles)? IT may not change an administrator's data, roles or password
 create or replace function is_admin_person(p_user uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from profiles where id = p_user and role = 'admin') or exists (select 1 from user_roles where user_id = p_user and role = 'admin') $$;
@@ -141,8 +147,8 @@ alter table grades enable row level security;         alter table publications e
 alter table week_plans enable row level security;     alter table student_accounts enable row level security;
 
 create or replace function my_classes() returns setof text language sql stable security definer set search_path = public as
-$$ select s.class_id from students s join parent_students p on p.student_code = s.code where p.parent_id = auth.uid() and s.archived_at is null
-   union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() and s.archived_at is null $$;
+$$ select s.class_id from students s join parent_students p on p.student_code = s.code where p.parent_id = auth.uid() and s.archived_at is null and account_active()
+   union select s.class_id from students s join student_accounts a on a.student_code = s.code where a.user_id = auth.uid() and s.archived_at is null and account_active() $$;
 
 drop policy if exists p_profiles_self on profiles;   create policy p_profiles_self on profiles for select using (id = (select auth.uid()) or (select my_role()) = 'admin');
 -- the administration (and IT) change people's rows, but IT never an administrator's (name, data, roles)
@@ -325,13 +331,13 @@ alter table thread_reads enable row level security;   alter table message_report
 
 -- The students a parent / a student account may see: a student who has left (archived) is no longer theirs. The link stays, so the administration can bring the student back.
 create or replace function parent_codes() returns setof text language sql stable security definer set search_path = public as
-$$ select p.student_code from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and s.archived_at is null $$;
+$$ select p.student_code from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and s.archived_at is null and account_active() $$;
 create or replace function student_codes() returns setof text language sql stable security definer set search_path = public as
-$$ select a.student_code from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and s.archived_at is null $$;
+$$ select a.student_code from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and s.archived_at is null and account_active() $$;
 create or replace function is_parent_of(p_student text) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and p.student_code = p_student and s.archived_at is null) $$;
+$$ select exists (select 1 from parent_students p join students s on s.code = p.student_code where p.parent_id = auth.uid() and p.student_code = p_student and s.archived_at is null and account_active()) $$;
 create or replace function is_student_account(p_student text) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and a.student_code = p_student and s.archived_at is null) $$;
+$$ select exists (select 1 from student_accounts a join students s on s.code = a.student_code where a.user_id = auth.uid() and a.student_code = p_student and s.archived_at is null and account_active()) $$;
 create or replace function teaches_student(p_teacher uuid, p_student text) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from teacher_classes tc join students s on s.class_id = tc.class_id where tc.teacher_id = p_teacher and s.code = p_student)
    and (my_real_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or is_student_account(p_student)) $$;      -- answers only about the caller's own child or own teaching: it is not a way to look up other people's students
@@ -340,13 +346,13 @@ $$ select exists (select 1 from teacher_classes tc join students s on s.class_id
 -- thread_can_see looks only at the values it is given (it never reads the threads table), so the rule can be applied to a row that is being inserted:
 -- INSERT ... RETURNING (what the apps do) checks the READ rule on the new row before the row exists, and a rule that searched the table would not find it.
 create or replace function thread_can_see(p_teacher uuid, p_student text, p_kind text) returns boolean language sql stable security definer set search_path = public as
-$$ select my_real_role() = 'admin' or p_teacher = auth.uid() or is_parent_of(p_student) or (p_kind = 'student_teacher' and is_student_account(p_student)) $$;
+$$ select my_real_role() = 'admin' or (p_teacher = auth.uid() and account_active()) or is_parent_of(p_student) or (p_kind = 'student_teacher' and is_student_account(p_student)) $$;
 create or replace function thread_visible(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from threads t where t.id = p_thread and thread_can_see(t.teacher_id, t.student_code, t.kind)) $$;
 -- who may WRITE in it: the teacher; the parents in a parent talk; the student in a student talk (parents only watch those)
 create or replace function thread_writable(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from threads t where t.id = p_thread and (
-     (t.teacher_id = auth.uid() and my_real_role() in ('teacher','admin'))
+     (t.teacher_id = auth.uid() and account_active() and my_real_role() in ('teacher','admin'))
      or (t.kind = 'parent_teacher' and my_real_role() = 'parent' and is_parent_of(t.student_code))
      or (t.kind = 'student_teacher' and my_real_role() = 'student' and is_student_account(t.student_code)))) $$;
 create or replace function message_visible(p_message uuid) returns boolean language sql stable security definer set search_path = public as
@@ -357,7 +363,7 @@ $$ select exists (select 1 from messages m where m.id = p_message and thread_vis
 -- as a set. The rule is the same as thread_can_see above (which stays for inserts and for thread_writable).
 drop policy if exists p_thr_read on threads;
 create policy p_thr_read on threads for select using (
-  teacher_id = (select auth.uid())
+  (teacher_id = (select auth.uid()) and (select account_active()))
   or (select my_real_role()) = 'admin'
   or ((select my_real_role()) <> 'it' and student_code in (select parent_codes()))      -- a link opens a conversation for everyone but IT acting as IT (it holds a parent role only through the parent door, where it acts as a parent)
   or ((select my_real_role()) <> 'it' and kind = 'student_teacher' and student_code in (select student_codes())));
@@ -447,9 +453,9 @@ create policy p_ctt_write on class_timetable for all using ((select my_role()) =
 -- A teacher is linked to a class by the administration's class timetable (the name on the lessons is the account's name), or by the administration directly.
 -- Everything a teacher reads or writes about children (students, grades, files, plans, messages) is limited to the classes they are linked to.
 create or replace function my_taught_classes() returns setof text language sql stable security definer set search_path = public as
-$$ select class_id from teacher_classes where teacher_id = auth.uid() $$;
+$$ select class_id from teacher_classes where teacher_id = auth.uid() and account_active() $$;
 create or replace function my_timetable_classes() returns setof text language sql stable security definer set search_path = public as
-$$ select distinct t.class_id from class_timetable t, (select lower(regexp_replace(full_name, '\s', '', 'g')) as me from profiles where id = auth.uid()) p
+$$ select distinct t.class_id from class_timetable t, (select lower(regexp_replace(full_name, '\s', '', 'g')) as me from profiles where id = auth.uid() and disabled_at is null) p
    where p.me <> '' and p.me = any (select lower(regexp_replace(x, '\s', '', 'g')) from unnest(regexp_split_to_array(t.teacher, '\s*[,/&;+]\s*')) x) $$;      -- spaces and capitals do not count: the app finds a teacher in the same way
 
 drop policy if exists p_tc_write on teacher_classes;      -- the first version let a teacher link themselves to ANY class; a leftover policy would still allow it (policies add up)
@@ -473,7 +479,7 @@ create policy p_ps_read on parent_students for select using (parent_id = (select
 -- may read them and take them over (the next send of that week or term writes over them and they become his). A row is "mine to work with" when I teach the child's class
 -- and its owner is me, nobody, or a teacher who no longer teaches that class. Another teacher who still teaches the class keeps his own rows apart.
 create or replace function grade_row_mine(p_student text, p_owner uuid) returns boolean language sql stable security definer set search_path = public as
-$$ select exists (select 1 from students s join teacher_classes me on me.class_id = s.class_id and me.teacher_id = auth.uid() where s.code = p_student)
+$$ select exists (select 1 from students s join teacher_classes me on me.class_id = s.class_id and me.teacher_id = auth.uid() where s.code = p_student and account_active())
    and (p_owner is null or p_owner = auth.uid()
         or not exists (select 1 from students s join teacher_classes o on o.class_id = s.class_id and o.teacher_id = p_owner where s.code = p_student)) $$;
 revoke all on function grade_row_mine(text, uuid) from public, anon;  grant execute on function grade_row_mine(text, uuid) to authenticated;
@@ -605,7 +611,7 @@ create policy p_results_write on results for all
     and not exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code)));
 
 drop policy if exists p_settings_read on school_settings;
-create policy p_settings_read on school_settings for select using ((select my_role()) is not null);
+create policy p_settings_read on school_settings for select using ((select my_role()) <> 'none');      -- my_role() is never null (it says «none»), so the old test let a person who is not signed in read it too
 drop policy if exists p_settings_write on school_settings;
 create policy p_settings_write on school_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 

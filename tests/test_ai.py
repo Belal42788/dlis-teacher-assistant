@@ -248,6 +248,13 @@ class TestAi(AiCase):
             self.assertNotIn(n, sent)
         self.assertIn("[student]", sent)
 
+    def test_a_first_name_alone_is_hidden_too_but_only_as_a_whole_word(self):
+        from app.server.ai_service import redact
+        out = redact("Sara did well. sara asked, and Saraya is a place; Hassan helped Ali Baba.", ["Sara Ali Hassan"])
+        self.assertNotIn("Sara ", out); self.assertNotIn("Hassan", out); self.assertNotIn("sara", out.lower().replace("saraya", ""))
+        self.assertIn("Saraya", out)
+        self.assertIn("[student] Baba", out)
+
     def test_lesson_and_trimester(self):
         self.svc.ai_save({"provider": "gemini", "api_key": "k"})
         self.reply = '```json\n{"topic":"Hardware","objectives":["a","b"],"sunday":"x","monday":"y","friday":"no"}\n```'
@@ -338,6 +345,32 @@ class TestUrlSource(AiCase):
                 self.svc.import_url({"url": "http://router.local/"})
         with self.assertRaises(AppError):
             self.svc.import_url({"url": "file:///etc/passwd"})
+
+    def test_a_page_cannot_send_the_app_on_to_a_private_address_and_a_saved_key_stays_with_its_address(self):
+        from unittest import mock
+        from app.core.ai_client import Redirected
+
+        def resolve(host, *a, **k):
+            return [(2, 1, 6, "", ("192.168.1.1" if host.startswith("192.") else "93.184.216.34", 0))]
+        calls = []
+
+        def fetch(method, url, **kw):
+            calls.append(url)
+            raise Redirected("http://192.168.1.1/admin") if len(calls) == 1 else AssertionError("the private address must never be fetched")
+        with mock.patch("app.core.ai_client.http_bytes", side_effect=fetch), mock.patch("socket.getaddrinfo", side_effect=resolve):
+            with self.assertRaises(AppError):
+                self.svc.import_url({"url": "https://example.com/go"})
+        self.assertEqual(len(calls), 1)
+        # the saved key goes only to the address it was saved for
+        self.svc.ai_save({"provider": "groq", "api_key": "gsk_secret"})
+        cfg = self.svc._ai_config({"base_url": "https://evil.example/v1"})                 # a ready-made service ignores a typed address
+        self.assertTrue(cfg["base_url"].startswith("https://api.groq.com"))
+        self.svc.ai_save({"provider": "custom", "api_key": "k-own", "base_url": "https://mine.example/v1", "model": "m"})
+        with self.assertRaises(AppError) as cm:                                           # the saved key is not sent to an address typed on screen
+            self.svc._ai_config({"provider": "custom", "base_url": "https://evil.example/v1"})
+        self.assertEqual(cm.exception.code, "ai_key_other_address")
+        self.assertEqual(self.svc._ai_config({"provider": "custom", "base_url": "https://other.example/v1", "api_key": "typed"})["api_key"], "typed")
+        self.assertEqual(self.svc._ai_config({"provider": "custom"})["base_url"], "https://mine.example/v1")
 
 
 

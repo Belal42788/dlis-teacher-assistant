@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from ..core import paths
 from ..core.cloud import Cloud, clean_url
 from ..core.errors import AppError
-from ..core.upload_check import check_document, check_picture
+from ..core.upload_check import SHARE_EXT, check_document, check_picture
 from .grades_service import norm_name
 
 def _small_jpeg(b64: str, side: int = 1280) -> bytes:
@@ -328,14 +328,14 @@ class CloudMixin:
         self._sync_identity()                  # first: the classes below are linked under this name
         try:
             self.cloud_sync_classes()          # so parents and students can pick this teacher; a failure here never blocks the sign-in
-        except Exception:
-            pass
+        except Exception as e:
+            _cloud_log("sync-classes-failed", type(e).__name__)      # said in cloud.log, so «parents cannot find me» can be explained later
         if role == "teacher":
             try:
                 if not self._need_store().load_calendar().trimesters:       # a teacher with no school year yet gets the school's, so Today, Create and Grades open at once (nothing is replaced)
                     self.calendar_from_school()
-            except Exception:                                               # not published yet / server slow: the page offers the button
-                pass
+            except Exception as e:                                          # not published yet / server slow: the page offers the button
+                _cloud_log("calendar-pull-failed", type(e).__name__)
         return self.get_cloud()
 
     def calendar_publish(self) -> dict:
@@ -838,7 +838,11 @@ class CloudMixin:
                 raise AppError("file_unreadable", status=400) from e
             if len(raw) > 15 * 1024 * 1024:
                 raise AppError("file_too_big", "The file is bigger than 15 MB. Share a link instead.", status=400)
+            if not str(f.get("filename") or "").lower().endswith(SHARE_EXT):       # families open these: a page, a script or a program is not one of them
+                raise AppError("bad_value", "Share a Word, PowerPoint, Excel, PDF, text or picture file.", status=400)
             check_document(str(f.get("filename") or ""), raw)
+            if str(f.get("filename") or "").lower().endswith((".png", ".jpg", ".jpeg")):
+                check_picture(raw)                                                  # a picture is believed only when it opens as one
             name = re.sub(r"[^A-Za-z0-9._-]", "_", str(f.get("filename") or "file"))[-60:]
             path = f"{ids[0]}/{uuid.uuid4().hex[:10]}-{name}"
             c.upload("files", path, raw, "application/octet-stream")

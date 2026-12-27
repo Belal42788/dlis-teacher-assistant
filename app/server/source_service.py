@@ -242,30 +242,46 @@ class SourceMixin:
         self._src_save(src)
         return self._src_brief(src)
 
-    def import_url(self, b: dict) -> dict:
-        """A web page (or a PDF on the web) becomes a source: its readable text is cut into pages of about 2500 characters."""
+    @staticmethod
+    def _need_public(u) -> None:
+        """Only public web sites: never this computer or the school network."""
         import ipaddress
         import socket
-        from html.parser import HTMLParser
-        from urllib.parse import urlparse
-        from ..core.ai_client import http_bytes
-        url = str(b.get("url") or "").strip()
-        if "://" not in url:
-            url = "https://" + url
-        u = urlparse(url)
-        if u.scheme not in ("http", "https") or not u.hostname:
-            raise AppError("bad_value", "Write a web address that starts with http:// or https://", status=400)
-        try:  # only public web sites: never this computer or the school network
+        try:
             for _fam, _t, _p, _c, addr in socket.getaddrinfo(u.hostname, None):
                 ip = ipaddress.ip_address(addr[0])
                 if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
                     raise AppError("bad_value", "This address is not a public web site.", status=400)
         except socket.gaierror as e:
             raise AppError("ai_offline", "Could not reach this web site. Check the address and the internet connection.", status=502) from e
+
+    def import_url(self, b: dict) -> dict:
+        """A web page (or a PDF on the web) becomes a source: its readable text is cut into pages of about 2500 characters."""
+        from html.parser import HTMLParser
+        from urllib.parse import urljoin, urlparse
+        from ..core.ai_client import Redirected, http_bytes
+        url = str(b.get("url") or "").strip()
+        if "://" not in url:
+            url = "https://" + url
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            raise AppError("bad_value", "Write a web address that starts with http:// or https://", status=400)
+        self._need_public(u)
         host = (u.hostname or "").lower()
         if host in ("youtu.be", "youtube.com") or host.endswith(".youtube.com"):
             return self._import_youtube(url, str(b.get("transcript") or ""))
-        raw = http_bytes("GET", url, headers={"Accept": "text/html,application/pdf,*/*"}, timeout=45)[:12_000_000]
+        raw = None
+        for _hop in range(5):          # every address on the way is checked, not only the first: a page may answer «go to http://192.168.1.1/»
+            try:
+                raw = http_bytes("GET", url, headers={"Accept": "text/html,application/pdf,*/*"}, timeout=45, follow=False)[:12_000_000]
+                break
+            except Redirected as r:
+                url = urljoin(url, r.location); u = urlparse(url)
+                if u.scheme not in ("http", "https") or not u.hostname:
+                    raise AppError("bad_value", "This address is not a public web site.", status=400) from r
+                self._need_public(u)
+        if raw is None:
+            raise AppError("bad_value", "This page sends you round in circles.", status=400)
         if raw[:4] == b"%PDF":
             pages, name = extract_pdf(raw), (u.path.rsplit("/", 1)[-1] or u.hostname)
         else:

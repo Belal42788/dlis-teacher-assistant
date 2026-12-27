@@ -53,8 +53,8 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 363 |
-| `GradesMixin` | `app/server/grades_service.py` | 363 |
+| `InsightsMixin` | `app/server/grades_service.py` | 368 |
+| `GradesMixin` | `app/server/grades_service.py` | 368 |
 | `ResultsMixin` | `app/server/results_service.py` | 217 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 156 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
@@ -63,13 +63,13 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 83 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1080 |
+| `CloudMixin` | `app/server/cloud_service.py` | 1084 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 195 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 418 |
-| `AiMixin` | `app/server/ai_service.py` | 424 |
+| `AiMixin` | `app/server/ai_service.py` | 434 |
 | `AiChatMixin` | `app/server/ai_chat_service.py` | 101 |
 | `ChatsMixin` | `app/server/chats_service.py` | 62 |
 | `AlarmsMixin` | `app/server/alarms_service.py` | 88 |
@@ -78,7 +78,7 @@ Feature files (each is a mixin of `Service`):
 | `SlidesMixin` | `app/server/slides_service.py` | 373 |
 | `RevisionMixin` | `app/server/revision_service.py` | 104 |
 | `MapMixin` | `app/server/map_service.py` | 136 |
-| `SourceMixin` | `app/server/source_service.py` | 515 |
+| `SourceMixin` | `app/server/source_service.py` | 531 |
 | `WeekMixin` | `app/server/week_service.py` | 62 |
 | `WeeklyMixin` | `app/server/weekly_service.py` | 142 |
 <!-- /AUTO:features -->

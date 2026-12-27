@@ -11,6 +11,8 @@ from .errors import AppError
 _ZIP = b"PK\x03\x04"
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"          # the old .doc / .ppt / .xls container
 _ZIP_EXT = (".docx", ".pptx", ".xlsx", ".xlsm")
+# what a teacher may put in front of families (anything else, like .html, .svg, .js or .exe, is refused)
+SHARE_EXT = (".docx", ".pptx", ".xlsx", ".pdf", ".doc", ".ppt", ".xls", ".txt", ".csv", ".png", ".jpg", ".jpeg")
 MAX_ENTRIES = 10_000
 MAX_UNPACKED = 600 * 1024 * 1024
 MAX_PIXELS = 100_000_000                              # a 10000 x 10000 picture

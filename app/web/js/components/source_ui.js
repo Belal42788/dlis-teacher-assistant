@@ -66,6 +66,7 @@ export function sourceTools({ ai, reload }) {
   const adder = (extra) => h("details", { class: "panel add-src" },
     h("summary", {}, icon("upload"), h("b", {}, t("src_add_title"))),
     h("p", { class: "muted small" }, t("src_add_lead")),
+    h("p", { class: "banner info small" }, icon("info"), t("src_img_warn")),
     h("div", { class: "row" }, h("button", { class: "btn primary", onClick: () => file.click() }, icon("upload"), t("src_choose")), file),
     extra || null);
 

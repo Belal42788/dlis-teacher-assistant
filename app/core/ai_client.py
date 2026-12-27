@@ -35,13 +35,30 @@ def _http(method: str, url: str, headers: dict, body: dict | None = None, timeou
     return _http_once(method, url, headers, body, timeout, ssl.create_default_context())
 
 
-def http_bytes(method: str, url: str, headers: dict | None = None, body: dict | None = None, timeout: int = 120) -> bytes:
-    """Like `_http` but returns the raw answer (a picture). Same certificate fallback."""
+class Redirected(Exception):
+    """The page answered «go to this other address»: the caller decides whether that address is allowed (see http_bytes(follow=False))."""
+    def __init__(self, location: str):
+        super().__init__(location)
+        self.location = location
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise Redirected(newurl)
+
+
+def http_bytes(method: str, url: str, headers: dict | None = None, body: dict | None = None, timeout: int = 120, follow: bool = True) -> bytes:
+    """Like `_http` but returns the raw answer (a picture). Same certificate fallback.
+    With follow=False a redirect is not followed: `Redirected` is raised with the new address, so a page cannot send us on to a private address."""
     def once(ctx):
         data = json.dumps(body).encode("utf-8") if body is not None else None
         req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": "DLIS-Teacher-Assistant", **(headers or {})})
         try:
-            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+            if follow:
+                opened = urllib.request.urlopen(req, timeout=timeout, context=ctx)
+            else:
+                opened = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ctx)).open(req, timeout=timeout)
+            with opened as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             detail = ""

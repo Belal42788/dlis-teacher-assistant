@@ -8,6 +8,7 @@ import base64
 import csv
 import io
 import re
+import threading
 import urllib.parse
 from datetime import date
 
@@ -82,6 +83,8 @@ def _num(v):
         return 1e18 if x > 0 else -1e18
     return int(x) if x == int(x) else round(x, 2)
 
+
+_GRADES_FILE_LOCK = threading.RLock()     # read the grades file, change one sheet, write it back: nobody else may write in between (a send to the portal is slow and runs outside the other lock)
 
 class GradesMixin:
     def _grades_path(self):
@@ -176,10 +179,11 @@ class GradesMixin:
                 keep["lms"] = v
             if keep:
                 marks[name] = keep
-        data = self._grades()
-        key = self._gkey(room, tri, week)
-        data[key] = {"absent": absent, "marks": marks, "lms_max": lms_max, "uploaded": data.get(key, {}).get("uploaded", "")}
-        self._need_store().write_json(self._grades_path(), data)
+        with _GRADES_FILE_LOCK:
+            data = self._grades()
+            key = self._gkey(room, tri, week)
+            data[key] = {"absent": absent, "marks": marks, "lms_max": lms_max, "uploaded": data.get(key, {}).get("uploaded", "")}
+            self._need_store().write_json(self._grades_path(), data)
         return self.grades_get(room, tri, week)
 
     def grades_import(self, b: dict) -> dict:
@@ -303,11 +307,12 @@ class GradesMixin:
             have = q(",".join('"' + i + '"' for i in items), safe='(),"')
             who = ",".join(q(x, safe="") for x in codes)
             c.delete("grades", f"student_code=in.({who})&trimester=eq.{tri}&week=eq.{week}&subject=eq.{q(subject, safe='')}&item=not.in.({have})")
-        data = self._grades()
-        key = self._gkey(room, tri, week)
-        if key in data and (rows or gone):        # a sheet nobody received is not "uploaded"
-            data[key]["uploaded"] = date.today().isoformat()
-            self._need_store().write_json(self._grades_path(), data)
+        with _GRADES_FILE_LOCK:                   # read again only now, after the slow network part, and write at once
+            data = self._grades()
+            key = self._gkey(room, tri, week)
+            if key in data and (rows or gone):    # a sheet nobody received is not "uploaded"
+                data[key]["uploaded"] = date.today().isoformat()
+                self._need_store().write_json(self._grades_path(), data)
         return {"sent": len({r["student_code"] for r in rows}), "rows": len(rows), "missing": missing, "ambiguous": ambiguous, "refused": [name_of.get(x, x) for x in sorted(refused_codes)]}
 
 

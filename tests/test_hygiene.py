@@ -70,7 +70,7 @@ class TestLayers(unittest.TestCase):
 
 class TestDeadCode(unittest.TestCase):
     # Names that are called from outside Python: the window's JavaScript bridge, the web server's own method names, the HTML parser's hooks.
-    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "_days", "_time", "_title", "_summer"}
+    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "redirect_request", "_days", "_time", "_title", "_summer"}
 
     def test_every_function_in_app_is_used_somewhere(self):
         texts = {p: p.read_text(encoding="utf-8") for p in py_files(ROOT) if ".git" not in p.parts}
@@ -93,6 +93,19 @@ class TestWebFiles(unittest.TestCase):
                     if m.group(1) not in ("rv_lead", "rv_topic_ph"):
                         bad.append(f"{p.name}: {m.group(1)}")
         self.assertEqual(bad, [])
+
+    def test_every_error_code_has_a_message_in_both_languages_and_no_key_is_written_twice(self):
+        """An error the teacher can meet must be said in the teacher's language: a code with no err_ text shows the server's English sentence.
+        A key written twice means one of the two texts is never shown."""
+        codes = set()
+        for p in APP.rglob("*.py"):
+            codes |= set(re.findall(r'AppError\(\s*"([a-z0-9_]+)"', p.read_text(encoding="utf-8")))
+        for lang in ("ar", "en"):
+            text = (APP / "web" / "js" / f"i18n_{lang}.js").read_text(encoding="utf-8")
+            allkeys = re.findall(r"\b(err_[a-z0-9_]+): ", text)
+            twice = sorted(k for k, n in collections.Counter(allkeys).items() if n > 1)
+            self.assertEqual(twice, [], f"{lang}: written twice")
+            self.assertEqual(sorted(c for c in codes if f"err_{c}" not in set(allkeys)), [], f"{lang}: codes with no message")
 
     def test_every_javascript_file_parses(self):
         node = shutil.which("node")

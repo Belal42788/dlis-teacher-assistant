@@ -320,6 +320,13 @@ class TestCloud(unittest.TestCase):
                 self.assertTrue([x for x in log if x[0] == "ins"][-1][1][0]["visible_from"].startswith("2026-11-05T00:00:00"))
                 svc.add_publication({"class_id": "g4-a", "kind": "presentation", "title": "Slides", "file": {"filename": "a b.pptx", "data_b64": base64.b64encode(_tiny_zip()).decode()}})
                 self.assertTrue(any(x[0] == "up" and "/object/files/g4-a/" in x[1] for x in log))
+                before = len(log)
+                for bad in ("page.html", "pic.svg", "run.exe", "x.js", "noext"):       # families open these files: only documents and pictures go through
+                    with self.assertRaises(AppError, msg=bad):
+                        svc.add_publication({"class_id": "g4-a", "kind": "other", "title": "Bad", "file": {"filename": bad, "data_b64": base64.b64encode(b"<script>alert(1)</script>").decode()}})
+                with self.assertRaises(AppError):                                       # a «picture» that is not one
+                    svc.add_publication({"class_id": "g4-a", "kind": "other", "title": "Bad", "file": {"filename": "p.png", "data_b64": base64.b64encode(b"not a picture").decode()}})
+                self.assertEqual(len(log), before, "a refused file must not reach the server")
                 svc.set_publication("22222222-2222-2222-2222-222222222222", {"approved": True})
                 self.assertEqual([x for x in log if x[0] == "patch"][-1][2], {"approved": True})
                 # one file for all the classes of a grade: uploaded once, one item per class, visible at once

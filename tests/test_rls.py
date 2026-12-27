@@ -1227,5 +1227,29 @@ class TestServerRules(unittest.TestCase):
         run("postgres", "drop database restored;")
 
 
+    def test_45_a_disabled_account_with_a_live_token_reads_nothing_and_a_stranger_reads_no_settings(self):
+        # a token issued before the administration disabled the account still reaches the database for up to an hour: the rules must already say «no»
+        self.run_sql(f"""insert into parent_students (parent_id, student_code) values ('{P2}', 'st1') on conflict do nothing;
+            insert into grades (student_code, trimester, week, subject, item, score, max_score, teacher_id) values ('st1', 1, 9, 'ICT', 'zz45', 3, 4, '{T1}') on conflict do nothing;
+            insert into school_settings (key, value) values ('school_name', '"DLIS"') on conflict do nothing;
+            update students set archived_at = null where code = 'st1';""")
+        mine = "student_code = 'st1' and item = 'zz45'"
+        self.assertEqual(self.count(P2, "grades", mine), 1)
+        self.assertEqual(self.count(T1, "grades", mine), 1)
+        self.run_sql(f"update profiles set disabled_at = now() where id in ('{P2}', '{T1}');")
+        try:
+            self.assertEqual(self.count(P2, "grades", mine), 0, "a disabled parent still reads the child's marks")
+            self.assertEqual(self.count(P2, "threads", "student_code = 'st1'"), 0)
+            self.assertEqual(self.count(T1, "grades", mine), 0, "a disabled teacher still reads the marks of the class")
+            self.assertEqual(self.count(T1, "students", "true"), 0)
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id in ('{P2}', '{T1}');")
+        self.assertEqual(self.count(P2, "grades", mine), 1)                            # enabled again: all back
+        self.assertEqual(self.count(T1, "grades", mine), 1)
+        # somebody who is not signed in reads no setting of the school (the old rule tested «is not null», and the role is never null: it says «none»)
+        self.assertEqual(self.count("anon", "school_settings"), 0)
+        self.assertGreater(self.count(P2, "school_settings"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

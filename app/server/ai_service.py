@@ -57,11 +57,16 @@ def rank_models(ids: list[str], provider_id: str = "") -> list[str]:
 
 
 def redact(text: str, names: list[str]) -> str:
-    """Replace every known student name. Longest first so 'Ali Omar Hassan' goes before 'Ali Omar'."""
+    """Replace every known student name, then every part of one (a first name alone, a family name alone).
+    Longest first so 'Ali Omar Hassan' goes before 'Ali Omar'. A part is replaced only as a whole word (so 'Ali' does not touch 'Alibaba')."""
     out = text
-    for n in sorted({" ".join(n.split()) for n in names if n and len(n.strip()) >= 3}, key=len, reverse=True):
+    clean = {" ".join(n.split()) for n in names if n and len(n.strip()) >= 3}
+    for n in sorted(clean, key=len, reverse=True):
         pattern = r"\s+".join(re.escape(p) for p in n.split())
         out = re.sub(pattern, "[student]", out, flags=re.I)
+    parts = {p for n in clean for p in n.split() if len(p) >= 3}
+    for p in sorted(parts, key=len, reverse=True):
+        out = re.sub(r"(?<!\w)" + re.escape(p) + r"(?!\w)", "[student]", out, flags=re.I)
     return out
 
 
@@ -170,9 +175,14 @@ class AiMixin:
             raise AppError("ai_not_set", "Choose an AI service in Settings first.", status=409)
         p = self._provider(pid)
         saved = (d.get("providers") or {}).get(pid, {})
-        key = (over.get("api_key") or "").strip() or saved.get("api_key", "")
+        typed_key = (over.get("api_key") or "").strip()
+        key = typed_key or saved.get("api_key", "")
         model = (over.get("model") or "").strip() or saved.get("model") or ""
-        base = (over.get("base_url") or "").strip() or saved.get("base_url") or p["base_url"]
+        own = saved.get("base_url") or p["base_url"] if p.get("custom") else p["base_url"]            # a ready-made service always goes to its own address
+        base = (over.get("base_url") or "").strip() if p.get("custom") else ""
+        base = base or own
+        if base.rstrip("/") != own.rstrip("/") and not typed_key:                    # the saved key is never sent to an address typed on screen: it must be typed again with it
+            raise AppError("ai_key_other_address", "You changed the service address. Type the key again to use it with the new address.", status=409)
         if p.get("needs_key") and not key:
             raise AppError("ai_no_key", "Paste your key first.", status=409)
         if not key.isascii():
