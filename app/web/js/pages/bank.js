@@ -139,7 +139,10 @@ export async function renderBank(root) {
     if (r) { basket = r; drawBasket(); refreshList(); }
     return r;
   }
-  async function toggle(it) {
+  // one tick after another: a second tick made before the first one is saved must add to it, not replace it
+  let ticks = Promise.resolve();
+  const toggle = (it) => { ticks = ticks.then(() => tick(it)); return ticks; };
+  async function tick(it) {
     if (basket.ids.includes(it.id)) { await setBasket(basket.ids.filter((i) => i !== it.id)); return; }
     if (basket.ids.length && basket.grade_id && basket.grade_id !== it.grade_id) {
       if (!(await confirmBox(t("bk_basket_other_grade"), { danger: false, okLabel: t("bk_start_new") }))) return;

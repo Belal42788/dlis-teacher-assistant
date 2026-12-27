@@ -321,6 +321,8 @@ try:
         page.fill(".modal input[type=text]", "Hardware")
         page.fill(".modal textarea", "1. What is the CPU?\na) The brain\nb) A screen\nAnswer: a\n\n2. Name an input device.\nAnswer: mouse\n\n3. The ___ stores files.\nAnswer: disk")
         page.click(".modal footer .btn.primary"); page.wait_for_selector(".bk-card >> nth=2"); assert page.locator(".bk-topic:has-text('Hardware')").count() == 1
+        # a slow save (as on a slow computer): the second tick, made before the first is saved, must add to it
+        page.evaluate("const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'PUT' && String(u).includes('/api/bank/basket') ? new Promise((r) => setTimeout(r, 800)).then(() => f(u, o)) : f(u, o))")
         page.click(".bk-card >> nth=0 >> .chip"); page.click(".bk-card >> nth=1 >> .chip"); page.wait_for_selector(".bk-basket:not([hidden]):has-text('2')")
         page.reload(); page.wait_for_selector(".bk-basket:not([hidden]):has-text('2')"); shot("17r_bank")
         page.click(".bk-basket .btn.primary"); page.wait_for_selector(".modal .bk-row >> nth=1")
