@@ -36,7 +36,7 @@ def why_stuck(pg):
         print("STUCK. could not list the requests:", e)
     t0 = time.time()
     try:
-        print("server answers:", urllib.request.urlopen(url, timeout=8).status, f"in {time.time() - t0:.2f}s")
+        print("server answers:", urllib.request.urlopen(url.split("?")[0] + "js/main.js", timeout=8).status, f"in {time.time() - t0:.2f}s")
     except Exception as e:
         print("server does NOT answer within 8s:", repr(e))
     try:
@@ -556,7 +556,7 @@ try:
         assert not mp.evaluate("document.documentElement.classList.contains('still')")
         mp.close()
         # the page's security policy (only our own files may run or load) must not break any page: open them all with the policy in force
-        strict = b.new_context(viewport={"width": 1280, "height": 860}); sp = strict.new_page(); csp_errors = []
+        strict = b.new_context(viewport={"width": 1280, "height": 860}); strict.add_cookies(ctx.cookies()); sp = strict.new_page(); csp_errors = []
         sp.on("console", lambda m: csp_errors.append(m.text) if ("Content Security Policy" in m.text or "Refused to" in m.text) else None)
         sp.on("pageerror", lambda e: csp_errors.append(str(e)))
         sp.goto(url); sp.wait_for_selector(".shell")

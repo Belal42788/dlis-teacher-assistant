@@ -264,7 +264,7 @@ def _selftest(server, out_file: str) -> int:
         with urllib.request.urlopen(server.url, timeout=10) as r:
             if r.status != 200 or b"<html" not in r.read(4000).lower():
                 problems.append("home page did not load")
-        with urllib.request.urlopen(server.url.rstrip("/") + "/js/main.js", timeout=10) as r:
+        with urllib.request.urlopen(server.base_url.rstrip("/") + "/js/main.js", timeout=10) as r:
             if r.status != 200:
                 problems.append("main.js did not load")
     except Exception as e:
@@ -669,7 +669,7 @@ def _main(argv: list[str] | None = None) -> int:
         except Exception:
             pass   # _run_app_window reports it and falls back to the browser
     loader.join()
-    server = loaded["AppServer"](port=args.port)
+    server = loaded["AppServer"](port=args.port, locked=not args.selftest)
     server.start_in_thread()
     paths.startup_mark("server ready")
     if args.selftest:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import hmac
 import json
 import mimetypes
 import re
@@ -10,6 +11,7 @@ import secrets
 import threading
 import time
 import traceback
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -25,6 +27,9 @@ _CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'
         "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 _COMPRESSIBLE = {"text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml"}
 _gzip_cache: dict[str, bytes] = {}
+_LOCKED_PAGE = ("<!doctype html><meta charset=utf-8><title>DLIS</title><body style=\"font-family:sans-serif;text-align:center;margin-top:20vh\">"
+                "<p>افتح البرنامج من أيقونة DLIS، ولو كان مفتوحًا أغلقه وافتحه من جديد.</p>"
+                "<p>Open the app from the DLIS icon. If it is already open, close it and open it again.</p>").encode("utf-8")
 
 
 def _gzipped(key: str, data: bytes) -> bytes:
@@ -46,8 +51,13 @@ class AppServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, service: Service | None = None, port: int = 0):
+    def __init__(self, service: Service | None = None, port: int = 0, locked: bool = False):
         super().__init__(("127.0.0.1", port), Handler)
+        # locked (the real app): the page, which carries the secret token, is handed only to whoever opened the address with the one-time key
+        # that the launcher holds, and from then on to that browser/window alone (a cookie). Another program on this computer that just asks for "/" gets nothing.
+        self.locked = locked
+        self.launch_key = secrets.token_urlsafe(24) if locked else ""
+        self.session_key = secrets.token_urlsafe(24) if locked else ""
         self.service = service or Service()
         self.token = secrets.token_urlsafe(24)
         self.last_ping = time.time()
@@ -58,8 +68,24 @@ class AppServer(ThreadingHTTPServer):
         self.allowed_hosts = {f"127.0.0.1:{self.port_number}", f"localhost:{self.port_number}"}
 
     @property
-    def url(self) -> str:
+    def base_url(self) -> str:
         return f"http://127.0.0.1:{self.port_number}/"
+
+    @property
+    def url(self) -> str:
+        """The address to open the app with (with the one-time key while it is unused)."""
+        return self.base_url + (f"?k={self.launch_key}" if self.launch_key else "")
+
+    def let_in(self, key: str, cookie: str) -> str:
+        """"ok" (cookie is right), "ticket" (first visit with the one-time key: give the cookie), or "no"."""
+        if not self.locked:
+            return "ok"
+        if cookie and hmac.compare_digest(cookie, self.session_key):
+            return "ok"
+        if key and self.launch_key and hmac.compare_digest(key, self.launch_key):
+            self.launch_key = ""      # used once
+            return "ticket"
+        return "no"
 
     def start_in_thread(self) -> threading.Thread:
         t = threading.Thread(target=self.serve_forever, daemon=True)
@@ -138,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._api(method, path, query)
             if method != "GET":
                 return self._json(405, {"error": "method_not_allowed"})
-            return self._static(path)
+            return self._static(path, url.query)
         except AppError as e:
             self._json(e.status, e.to_dict())
         except (BrokenPipeError, ConnectionResetError):
@@ -188,9 +214,22 @@ class Handler(BaseHTTPRequestHandler):
             cls._preload_cache = "\n  ".join(rows).encode()
         return cls._preload_cache
 
-    def _static(self, path: str):
+    def _static(self, path: str, query: str = ""):
         if path in ("", "/"):
             path = "/index.html"
+        if path == "/index.html":
+            cookie = ""
+            try:
+                jar = SimpleCookie(self.headers.get("Cookie") or "")
+                cookie = jar["dlis"].value if "dlis" in jar else ""
+            except Exception:
+                cookie = ""
+            key = parse_qs(query).get("k", [""])[0]
+            verdict = self.server.let_in(key, cookie)
+            if verdict == "no":
+                return self._send(403, _LOCKED_PAGE, "text/html; charset=utf-8")
+            if verdict == "ticket":
+                return self._send(302, b"", "text/plain", {"Location": "/", "Set-Cookie": f"dlis={self.server.session_key}; Path=/; HttpOnly; SameSite=Strict"})
         if path in ("/resources/logo.svg", "/resources/logo-mark.svg", "/resources/logo-white.svg", "/resources/logo.png", "/resources/logo-mark.png"):
             f = paths.resources_dir() / path.rsplit("/", 1)[1]
         else:

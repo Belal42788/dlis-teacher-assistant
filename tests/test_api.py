@@ -61,6 +61,36 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             urllib.request.urlopen(self.base + "/%2e%2e/core/store.py")
 
+    def test_01b_the_page_with_the_token_goes_only_to_the_window_that_opened_with_the_key(self):
+        import http.client
+        srv = AppServer(locked=True)
+        srv.start_in_thread()
+        try:
+            def get(path, cookie=None):
+                c = http.client.HTTPConnection("127.0.0.1", srv.port_number)
+                c.request("GET", path, headers={"Cookie": cookie} if cookie else {})
+                r = c.getresponse()
+                return r.status, r.getheader("Set-Cookie"), r.getheader("Location"), r.read()
+            st, _, _, body = get("/")                                         # another program just asking for the page
+            self.assertEqual(st, 403)
+            self.assertNotIn(srv.session_key.encode(), body)
+            self.assertEqual(get("/?k=wrong")[0], 403)
+            self.assertEqual(get("/index.html")[0], 403)
+            self.assertEqual(get("/js/main.js")[0], 200)                      # the scripts hold no secret
+            self.assertIn("?k=", srv.url)
+            st, cookie, loc, _ = get("/?" + srv.url.split("?")[1])            # the window, with the one-time key
+            self.assertEqual((st, loc), (302, "/"))
+            self.assertIn("HttpOnly", cookie)
+            self.assertIn("SameSite=Strict", cookie)
+            jar = cookie.split(";")[0]
+            st, _, _, page = get("/", cookie=jar)                             # then the cookie is enough, also after a reload
+            self.assertEqual(st, 200)
+            self.assertIn(srv.token.encode(), page)
+            self.assertEqual(get("/")[0], 403)                                # the key is used up: asking again without the cookie gets nothing
+            self.assertEqual(srv.url, srv.base_url)
+        finally:
+            srv.shutdown()
+
     # ---- first run flow
     def test_02_flow(self):
         b = self.call("GET", "/api/bootstrap")
