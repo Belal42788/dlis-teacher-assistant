@@ -44,7 +44,7 @@ export default {
   ch_term: "الفصل الدراسي", wc_auto: "اتعلّمت لوحدها: الملف موجود",
   wc_g_attendance: "الحضور", wc_g_presentation: "البريزنتيشن", wc_g_lesson_plan: "خطة الدرس", wc_g_quiz: "الكويز", wc_g_weekly_plan: "الخطة الأسبوعية",
   wc_c_attendance: "حضور الأسبوع", wc_c_presentation_made: "اتعملت", wc_c_presentation_lms: "اترفعت على الـ LMS", wc_c_lesson_plan_made: "اتعملت", wc_c_lesson_plan_sent: "اتبعتت لمستر شريف",
-  wc_c_quiz_made: "اتعمل", wc_c_quiz_sent: "اتبعت لمستر شريف", wc_c_weekly_plan: "خطة الأسبوع الجاي",
+  wc_c_quiz_made: "اتعمل", wc_c_quiz_sent: "اتبعت لمستر شريف", wc_c_weekly_plan: "الخطة الأسبوعية",
   nav_docs: "إنشاء", nav_tasks: "المهام والتنبيهات", docs_lead: "كل اللي تقدر تعمله هنا: ملفات المدرسة الرسمية وأدوات الذكاء الاصطناعي. اختار واحد، وبعدين اختار الصف والأسبوع جواه. والملفات اللي تتعمل بتتحفظ في «ملفاتي».",
   d_need_rooms: "أضف فصولك أولًا.", d_need_calendar: "حدد تواريخ الفصول الدراسية أولًا.", d_class: "الفصل", d_trimester: "الفصل الدراسي", d_week: "الأسبوع",
   d_lp_title: "خطة الدرس الأسبوعية", d_lp_lead: "خطة واحدة لكل صف للأسبوع المختار. الترويسة والتواريخ ومدة الحصة تتعبأ تلقائيًا.",

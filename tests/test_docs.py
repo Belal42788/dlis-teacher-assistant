@@ -65,7 +65,7 @@ class TestDocsAndTasks(unittest.TestCase):
     def test_weekly_checklist(self):
         w = self.svc.get_weekly(0, 8)
         self.assertEqual(w["tasks"][0], "attendance"); self.assertEqual(len(w["rows"]), 2); self.assertEqual(w["done"], 0)
-        self.assertEqual([c["key"] for c in w["columns"]], ["attendance", "presentation_made", "presentation_lms", "lesson_plan_made", "lesson_plan_sent", "quiz_made", "quiz_sent", "weekly_plan"])
+        self.assertEqual([c["key"] for c in w["columns"]], ["attendance", "weekly_plan", "presentation_made", "presentation_lms", "lesson_plan_made", "lesson_plan_sent", "quiz_made", "quiz_sent"])
         self.assertEqual((w["source"], w["locked"], w["total"]), ("own", False, 16))
         w = self.svc.set_weekly({"trimester": 0, "week": 8, "grade_id": "g4", "task": "quiz_sent", "state": "done"})
         self.assertEqual(next(r for r in w["rows"] if r["grade_id"] == "g4")["states"]["quiz_sent"], "done"); self.assertEqual(w["done"], 1)
@@ -105,17 +105,17 @@ class TestDocsAndTasks(unittest.TestCase):
         self.svc.make_lesson_plan({"grade_id": "g4", "trimester": 0, "week": 8, "content": {"topic": "Hardware", "objectives": "- Name parts"}})
         plans = self.svc._plans(); plans.setdefault("slides", {})["g4|0|8"] = {"count": 12, "file": "x.pptx"}
         self.svc.store.write_json(self.svc._plans_path(), plans)
-        self.svc.log_save({"room_id": "g4-a", "date": "2026-10-18", "topic": "Input", "slide": 5, "total": 12, "next_note": "Bring mice"})
-        sessions = self.svc.today("2026-10-25")["sessions"]
+        self.svc.log_save({"room_id": "g4-a", "date": "2026-10-25", "topic": "Input", "slide": 5, "total": 12, "next_note": "Bring mice"})
+        sessions = self.svc.today("2026-11-01")["sessions"]
         plan = next(x for x in sessions if x["room_id"] == "g4-a")["plan"]
         self.assertEqual((plan["topic"], plan["slides"]), ("Hardware", 12))
-        r = self.svc.make_cover_sheet({"date": "2026-10-25"})
+        r = self.svc.make_cover_sheet({"date": "2026-11-01"})
         self.assertEqual(r["lessons"], 2)
         d = Document(r["path"]); text = "\n".join(p.text for p in d.paragraphs)
         for w in ("substitute", "Hardware", "12 slides", "slide 5 of 12", "Bring mice", "Grade 4"):
             self.assertIn(w, text)
         with self.assertRaises(AppError):
-            self.svc.make_cover_sheet({"date": "2026-10-23"})   # Friday: no lessons
+            self.svc.make_cover_sheet({"date": "2026-10-30"})   # Friday: no lessons
 
     def test_four_documents(self):
         from docx import Document
@@ -130,7 +130,7 @@ class TestDocsAndTasks(unittest.TestCase):
         self.assertIn("Term 1 Week 8", doc.paragraphs[0].text)
         r = self.svc.make_trimester_plan({"grade_id": "g4", "trimester": 0, "lessons": ["L1", "L2"]})
         txt = " ".join(c.text for t in Document(r["path"]).tables for row in t.rows for c in row.cells)
-        self.assertIn("From 06/09 to 10/09", txt); self.assertIn("L2", txt); self.assertIn("Week 12", txt)
+        self.assertIn("From 13/09 to 17/09", txt); self.assertIn("L2", txt); self.assertIn("Week 11", txt)
         r = self.svc.make_quiz({"grade_id": "g4", "trimester": 0, "week": 8, "number": 1, "text": "1. Q?\na) x\nb) y\nAnswer: a", "with_answers": True})
         self.assertEqual(r["questions"], 1)
         r = self.svc.make_grading_sheet({"room_id": "g4-a", "trimester": 0, "week": 8})
@@ -412,21 +412,21 @@ class TestDocsAndTasks(unittest.TestCase):
         self.assertEqual(d.tables[0].rows[1].cells[1].text, "Hardware")
 
     def test_tasks(self):
-        self.svc.store.write_json(self.svc._tasks_path(), {"tasks": [], "dismissed": [], "tracking_start": "2026-10-19"})
-        t = self.svc.list_tasks(date(2026, 10, 25))
+        self.svc.store.write_json(self.svc._tasks_path(), {"tasks": [], "dismissed": [], "tracking_start": "2026-10-26"})
+        t = self.svc.list_tasks(date(2026, 11, 1))
         ids = {x["id"] for x in t["auto"]}
-        self.assertIn("lesson_plan:g4:0:7", ids)   # week 7 started 18 Oct, nothing written: overdue
+        self.assertIn("lesson_plan:g4:0:7", ids)   # week 7 started 25 Oct, nothing written: overdue
         self.assertIn("lesson_plan:g4:0:9", ids)   # next week
         self.assertEqual(len([i for i in ids if i.startswith("lesson_plan:kg1")]), len([i for i in ids if i.startswith("lesson_plan:g4")]))
         self.svc.make_lesson_plan({"grade_id": "g4", "trimester": 0, "week": 8})
-        ids = {x["id"] for x in self.svc.list_tasks(date(2026, 10, 25))["auto"]}
+        ids = {x["id"] for x in self.svc.list_tasks(date(2026, 11, 1))["auto"]}
         self.assertNotIn("lesson_plan:g4:0:8", ids)    # written -> disappears by itself
-        t = self.svc.add_task({"title": "Print quizzes", "importance": "high", "deadline": "2026-10-26"})
+        t = self.svc.add_task({"title": "Print quizzes", "importance": "high", "deadline": "2026-11-02"})
         tid = t["tasks"][0]["id"]
         self.svc.update_task(tid, {"done": True})
         self.assertTrue(self.svc.list_tasks()["tasks"][0]["done"])
         self.svc.dismiss_task("lesson_plan:g4:0:9")
-        self.assertNotIn("lesson_plan:g4:0:9", {x["id"] for x in self.svc.list_tasks(date(2026, 10, 25))["auto"]})
+        self.assertNotIn("lesson_plan:g4:0:9", {x["id"] for x in self.svc.list_tasks(date(2026, 11, 1))["auto"]})
         self.svc.delete_task(tid)
         self.assertEqual(self.svc.list_tasks()["tasks"], [])
 

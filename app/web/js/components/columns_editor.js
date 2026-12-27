@@ -2,9 +2,9 @@ import { h, icon, modal } from "../dom.js";
 import { t } from "../i18n.js";
 
 // The standard columns (the same eight as DEFAULT_COLUMNS in weekly_service.py and the first rows of followup_columns in schema.sql).
-export const STANDARD_COLUMNS = [["attendance", "حضور الأسبوع", "Week attendance"], ["presentation_made", "البريزنتيشن: اتعملت", "Presentation: made"], ["presentation_lms", "البريزنتيشن: اترفعت على الـ LMS", "Presentation: on the LMS"],
+export const STANDARD_COLUMNS = [["attendance", "حضور الأسبوع", "Week attendance"], ["weekly_plan", "الخطة الأسبوعية", "Weekly plan"], ["presentation_made", "البريزنتيشن: اتعملت", "Presentation: made"], ["presentation_lms", "البريزنتيشن: اترفعت على الـ LMS", "Presentation: on the LMS"],
   ["lesson_plan_made", "خطة الدرس: اتعملت", "Lesson plan: made"], ["lesson_plan_sent", "خطة الدرس: اتبعتت لمستر شريف", "Lesson plan: sent to Mr Sherif"], ["quiz_made", "الكويز: اتعمل", "Quiz: made"],
-  ["quiz_sent", "الكويز: اتبعت لمستر شريف", "Quiz: sent to Mr Sherif"], ["weekly_plan", "خطة الأسبوع الجاي", "Next week's weekly plan"]].map(([key, ar, en]) => ({ key, ar, en }));
+  ["quiz_sent", "الكويز: اتبعت لمستر شريف", "Quiz: sent to Mr Sherif"]].map(([key, ar, en]) => ({ key, ar, en }));
 
 // The columns of the week follow-up: a list the person edits (a label in Arabic and in English, order, add, remove).
 // `save(columns)` stores them and gives back something true when it worked; `reset()` puts the standard ones back. Used by the administration (for the whole school) and by a teacher who works alone (for himself).

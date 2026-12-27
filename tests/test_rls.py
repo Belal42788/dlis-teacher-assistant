@@ -1277,6 +1277,24 @@ class TestServerRules(unittest.TestCase):
         self.ok(T1, "delete from lesson_changes where true;")                                 # the teacher takes his changes back
         self.assertEqual(self.count(ADMIN, "lesson_changes"), 0)
 
+    def test_47_the_weekly_plan_column_is_second_and_an_old_standard_list_is_moved_once(self):
+        order = "select string_agg(key, ',' order by position, key) from followup_columns where position <= 2;"
+        self.assertEqual(self.run_sql(order), "attendance,weekly_plan,presentation_made")                   # a new server
+        text = SCHEMA.read_text(encoding="utf-8")
+        block = text[text.index("do $$ begin\n  if exists (select 1 from followup_columns where key = 'weekly_plan'"):]
+        block = block[:block.index("end $$;") + len("end $$;")]
+        self.run_sql("update followup_columns set position = position - 1 where position between 2 and 7 and key <> 'weekly_plan';"            # the old list: the plan last, with its old name
+                     "update followup_columns set position = 7, label_ar = 'خطة الأسبوع الجاي', label_en = 'Next week''s weekly plan' where key = 'weekly_plan';")
+        self.assertEqual(self.run_sql("select key from followup_columns where position = 7 and key <> 'extra';"), "weekly_plan")
+        self.run_sql(block)
+        self.assertEqual(self.run_sql(order), "attendance,weekly_plan,presentation_made")
+        self.assertEqual(self.run_sql("select label_en from followup_columns where key = 'weekly_plan';"), "Weekly plan")
+        self.run_sql(block)                                                                                  # a second run changes nothing
+        self.assertEqual(self.run_sql(order), "attendance,weekly_plan,presentation_made")
+        self.run_sql("update followup_columns set position = 7, label_en = 'Plan (changed by the administration)' where key = 'weekly_plan';")   # the administration made its own choice: left alone
+        self.run_sql(block)
+        self.assertEqual(self.run_sql("select position::text || label_en from followup_columns where key = 'weekly_plan';"), "7Plan (changed by the administration)")
+
 
 if __name__ == "__main__":
     unittest.main()

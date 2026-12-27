@@ -250,10 +250,26 @@ class TestSortAndPaste(unittest.TestCase):
         from datetime import date
         cal = Calendar.model_validate(json.loads((paths.resources_dir() / "school_calendar.json").read_text(encoding="utf-8")))
         a = AcademicCalendar(cal, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"])
-        self.assertEqual(a.position(date(2026, 10, 25))["week"], 8)
+        self.assertEqual(a.position(date(2026, 10, 25))["week"], 7)
         self.assertFalse(a.is_school_day(date(2026, 10, 6)))
         self.assertTrue(a.is_school_day(date(2026, 10, 25)))
         self.assertEqual(a.position(date(2026, 12, 1))["trimester"], 1)
+
+    def test_the_school_years_week_numbers_start_on_13_september(self):
+        """Week 1 is the week of Sunday 13 September 2026 (6-10 September are the welcome days, before it); the numbers go on through the terms."""
+        from app.core import paths
+        cal = Calendar.model_validate(json.loads((paths.resources_dir() / "school_calendar.json").read_text(encoding="utf-8")))
+        a = AcademicCalendar(cal, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"])
+        for day, label in ((date(2026, 9, 13), 1), (date(2026, 9, 19), 1), (date(2026, 9, 20), 2), (date(2026, 11, 22), 11),
+                           (date(2026, 11, 29), 12), (date(2026, 12, 27), 16), (date(2026, 12, 31), 16), (date(2027, 1, 3), 17)):
+            self.assertEqual(a.position(day)["week_label"], label, day)
+        self.assertEqual(a.position(date(2026, 9, 6))["week_label"], 1)              # the welcome days still show week 1, not week 0
+        self.assertEqual([len(a.trimester_weeks(i)) for i in range(3)][:2], [11, 14])
+        self.assertEqual(a.trimester_weeks(0)[0]["start"], "2026-09-13")
+        self.assertEqual(a.trimester_weeks(1)[0]["label"], 12)
+        # the parents' site reads the same dates and counts (made from this file; a test keeps the two files in step)
+        site = json.loads((paths.resources_dir().parent / "portal" / "calendar.json").read_text(encoding="utf-8"))["terms"]
+        self.assertEqual([(t["week1"], t["weeks"]) for t in site][:2], [("2026-09-13", 11), ("2026-11-29", 14)])
 
 
 class TestRoster(unittest.TestCase):

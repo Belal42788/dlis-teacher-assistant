@@ -1269,14 +1269,22 @@ revoke all on followup_columns from anon;
 insert into followup_columns (key, label_ar, label_en, position)
 select * from (values
   ('attendance', 'حضور الأسبوع', 'Week attendance', 0),
-  ('presentation_made', 'البريزنتيشن: اتعملت', 'Presentation: made', 1),
-  ('presentation_lms', 'البريزنتيشن: اترفعت على الـ LMS', 'Presentation: on the LMS', 2),
-  ('lesson_plan_made', 'خطة الدرس: اتعملت', 'Lesson plan: made', 3),
-  ('lesson_plan_sent', 'خطة الدرس: اتبعتت لمستر شريف', 'Lesson plan: sent to Mr Sherif', 4),
-  ('quiz_made', 'الكويز: اتعمل', 'Quiz: made', 5),
-  ('quiz_sent', 'الكويز: اتبعت لمستر شريف', 'Quiz: sent to Mr Sherif', 6),
-  ('weekly_plan', 'خطة الأسبوع الجاي', 'Next week''s weekly plan', 7)) v(key, label_ar, label_en, position)
+  ('weekly_plan', 'الخطة الأسبوعية', 'Weekly plan', 1),
+  ('presentation_made', 'البريزنتيشن: اتعملت', 'Presentation: made', 2),
+  ('presentation_lms', 'البريزنتيشن: اترفعت على الـ LMS', 'Presentation: on the LMS', 3),
+  ('lesson_plan_made', 'خطة الدرس: اتعملت', 'Lesson plan: made', 4),
+  ('lesson_plan_sent', 'خطة الدرس: اتبعتت لمستر شريف', 'Lesson plan: sent to Mr Sherif', 5),
+  ('quiz_made', 'الكويز: اتعمل', 'Quiz: made', 6),
+  ('quiz_sent', 'الكويز: اتبعت لمستر شريف', 'Quiz: sent to Mr Sherif', 7)) v(key, label_ar, label_en, position)
 where not exists (select 1 from followup_columns);
+-- a server that already has the old standard list (the plan was last and called "Next week's weekly plan"): the same list in the new order and name, once.
+-- If the administration changed that column or its place, nothing happens here.
+do $$ begin
+  if exists (select 1 from followup_columns where key = 'weekly_plan' and position = 7 and label_en = 'Next week''s weekly plan') then
+    update followup_columns set position = position + 1 where position between 1 and 6 and key <> 'weekly_plan';
+    update followup_columns set position = 1, label_ar = 'الخطة الأسبوعية', label_en = 'Weekly plan' where key = 'weekly_plan';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------- a backup that is complete
 -- The administration's backup reads EVERY table of the school server through these two functions, not through the tables' own rules (those would hide rows from

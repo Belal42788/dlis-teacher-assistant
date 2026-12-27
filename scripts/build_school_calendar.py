@@ -76,7 +76,7 @@ def days(a, b):
 cal = {
     "academic_year": "2026-2027",
     "trimesters": [
-        {"name": "T1", "start": "2026-09-06", "end": "2026-11-26", "week1_start": "2026-09-06"},
+        {"name": "T1", "start": "2026-09-06", "end": "2026-11-26", "week1_start": "2026-09-13"},
         {"name": "T2", "start": "2026-11-29", "end": "2027-03-04", "week1_start": "2026-11-29"},
         {"name": "T3", "start": "2027-03-14", "end": "2027-06-24", "week1_start": "2027-03-14"},
     ],

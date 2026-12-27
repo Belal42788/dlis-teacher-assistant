@@ -46,7 +46,7 @@ export default {
   ch_term: "Term", wc_auto: "ticked by itself: the file exists",
   wc_g_attendance: "Attendance", wc_g_presentation: "Presentation", wc_g_lesson_plan: "Lesson plan", wc_g_quiz: "Quiz", wc_g_weekly_plan: "Weekly plan",
   wc_c_attendance: "Week attendance", wc_c_presentation_made: "Made", wc_c_presentation_lms: "On the LMS", wc_c_lesson_plan_made: "Made", wc_c_lesson_plan_sent: "Sent to Mr Sherif",
-  wc_c_quiz_made: "Made", wc_c_quiz_sent: "Sent to Mr Sherif", wc_c_weekly_plan: "Next week's weekly plan",
+  wc_c_quiz_made: "Made", wc_c_quiz_sent: "Sent to Mr Sherif", wc_c_weekly_plan: "Weekly plan",
   nav_docs: "Create", nav_tasks: "Tasks & reminders", docs_lead: "Everything you can make is here: the school's official files and the AI tools. Pick one, then choose the class and week inside it. Finished files are saved in «My files».",
   d_need_rooms: "Add your classes first.", d_need_calendar: "Set the trimester dates first.", d_class: "Class", d_trimester: "Trimester", d_week: "Week",
   d_lp_title: "Weekly lesson plan", d_lp_lead: "One plan per grade for the chosen week. The header, dates and period length are filled in for you.",

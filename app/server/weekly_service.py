@@ -12,13 +12,13 @@ from .docs_service import _safe
 # connected -> the administration's columns (table followup_columns on the school server) and the teacher cannot change them; alone -> his own list in weekly.json.
 DEFAULT_COLUMNS = [
     {"key": "attendance", "ar": "حضور الأسبوع", "en": "Week attendance"},
+    {"key": "weekly_plan", "ar": "الخطة الأسبوعية", "en": "Weekly plan"},        # the plan of this week, second column
     {"key": "presentation_made", "ar": "البريزنتيشن: اتعملت", "en": "Presentation: made"},
     {"key": "presentation_lms", "ar": "البريزنتيشن: اترفعت على الـ LMS", "en": "Presentation: on the LMS"},
     {"key": "lesson_plan_made", "ar": "خطة الدرس: اتعملت", "en": "Lesson plan: made"},
     {"key": "lesson_plan_sent", "ar": "خطة الدرس: اتبعتت لمستر شريف", "en": "Lesson plan: sent to Mr Sherif"},
     {"key": "quiz_made", "ar": "الكويز: اتعمل", "en": "Quiz: made"},
     {"key": "quiz_sent", "ar": "الكويز: اتبعت لمستر شريف", "en": "Quiz: sent to Mr Sherif"},
-    {"key": "weekly_plan", "ar": "خطة الأسبوع الجاي", "en": "Next week's weekly plan"},
 ]
 MAX_COLUMNS, MAX_LABEL = 20, 60
 _OLD = {"presentation": "presentation_made", "lms": "presentation_lms", "lesson_plan": "lesson_plan_sent", "quiz": "quiz_sent"}  # first version

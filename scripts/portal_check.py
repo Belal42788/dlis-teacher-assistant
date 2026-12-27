@@ -146,7 +146,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".tt-row.off .chip.red >> text=اتنقلت للحصة 2"); assert pg.evaluate("getComputedStyle(document.querySelector('.tt-row.off .tt-body b')).textDecorationLine") == "line-through", "a cancelled lesson is crossed out"
     assert pg.is_visible(".tt-row.changed >> text=اتنقلت من الحصة 1") and pg.is_visible(".tt-row.changed >> text=حصة تغطية"), "a moved lesson and a cover lesson are marked"; shot(pg, "05a-timetable-changes")
     assert pg.locator(".tt-row.changed").count() == 2 and not pg.is_visible(".tt-row.changed >> text=English"), "the moved lesson takes the place of the normal one"
-    sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 13"); pg.wait_for_selector(".mo-wk >> text=13"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
+    sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 12"); pg.wait_for_selector(".mo-wk >> text=12"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")
     assert any(x[1].startswith("/rest/v1/school_years") for x in seen), "the calendar asks the school server first"
