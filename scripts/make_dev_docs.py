@@ -9,11 +9,11 @@ DOC = ROOT / "docs" / "DEVELOPER.md"
 
 
 def routes() -> str:
-    text = (ROOT / "app/server/http.py").read_text(encoding="utf-8")
-    rows = ["| Method | Route | Service method |", "|---|---|---|"]
-    for m in re.finditer(r'\("(GET|POST|PUT|DELETE)", r"([^"]+)", (.*)\),?\s*$', text, re.M):
-        call = re.search(r"svc\.(\w+)", m.group(3))
-        rows.append(f"| {m.group(1)} | `{m.group(2)}` | {('`' + call.group(1) + '`') if call else ''} |")
+    text = (ROOT / "app/server/routes.py").read_text(encoding="utf-8")
+    rows = ["| Method | Route | Who | Service method |", "|---|---|---|---|"]
+    for m in re.finditer(r'^    Route\("(GET|POST|PUT|DELETE)", r"([^"]+)", (\w+), (.*)\),.*$', text, re.M):
+        call = re.search(r"\bs\.(\w+)", m.group(4))
+        rows.append(f"| {m.group(1)} | `{m.group(2)}` | {m.group(3).lower()} | {('`' + call.group(1) + '`') if call else ''} |")
     return "\n".join(rows)
 
 

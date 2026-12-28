@@ -17,7 +17,7 @@ Windows installer: `build_windows.bat` (needs Python and Inno Setup) or the GitH
 | Folder | What is in it |
 |---|---|
 | `app/core` | No web code. `paths` (folders, prefs, log), `store` (reads/writes the data folder, backups), `documents` (fills the Word templates, grade table), `pptx_builder`, `ai_client` (OpenAI-compatible and Anthropic adapters, urllib only), `image_client`, `models` (pydantic), `academic` (calendar, weeks), `timetable`, `translit`. |
-| `app/server` | `Service` is built from one mixin per feature (list below). `http.py` is a small router: a list of `(method, regex, handler)`. |
+| `app/server` | `Service` is built from one mixin per feature (list below). `http.py` is the plumbing (token, files, errors); `routes.py` is the table of addresses: `(method, regex, who, handler)`. |
 | `app/web` | Vanilla ES modules. `js/pages/*` one file per page, `js/components/*` shared pieces, `js/i18n.js` (lookup) with the words in `js/i18n_en.js` and `js/i18n_ar.js` (only the language in use is loaded), `js/help_content.json` (the in-app guide), `css/style.css`. |
 | `app/launcher.py` | The window, tray icon, single instance, title bar controls (`WindowControls`), native reminder sound. |
 | `resources` | Word templates, logo, bell schedule, official calendar, built-in roster, school map seed, AI provider list and prompts. |
@@ -118,7 +118,7 @@ Rules the tests enforce: `app/core` never imports `app/server` or the launcher; 
 Habits that keep it simple: one feature = one `*_service.py` + one page + its keys in both languages + a test; a new data file goes through `Store.read_json/write_json`; when the shape of a data file changes, raise `DATA_VERSION` in `core/store.py` and add the step to `MIGRATIONS`; when you replace something, delete the old one in the same change.
 
 ## Adding things
-* **A page:** `js/pages/x.js` with `export async function renderX(root)`, an entry in `PAGES` in `js/main.js`, keys in `i18n_en.js` and `i18n_ar.js` (both languages), a route in `http.py`, a Service method, a test.
+* **A page:** `js/pages/x.js` with `export async function renderX(root)`, an entry in `PAGES` in `js/main.js`, keys in `i18n_en.js` and `i18n_ar.js` (both languages), a row in `routes.py` (with who may use it), a Service method, a test.
 * **A provider:** one entry in `ai_providers.json`.
 * **A language:** add a dictionary file `js/i18n_xx.js` (same keys as `i18n_en.js`), allow its code in `loadLang`, and set `dir` in `setLang`.
 * **Version:** `app/core/paths.py`, `installer/dlis.iss` and a new entry in `resources/whats_new.json` (`{"1.0.1": {"ar": [...], "en": [...]}}`, the "What is new" window teachers see once after updating). `python scripts/check_release.py v1.0.1` says what is still missing; tests enforce the same.
@@ -163,271 +163,271 @@ A published result is stamped `released_class` with the class the child sits in 
 `DLIS_REQUIRE_DB=1` makes the server-rule tests (`tests/test_rls.py`) fail instead of skip when PostgreSQL is missing; CI sets it on Linux. A plain local run on a machine without PostgreSQL skips them, so a green local run alone proves nothing about the security rules. Test-only libraries are in `requirements-test.txt`.
 
 ## HTTP routes
-The server listens on 127.0.0.1 only and every request carries the secret token (`X-DLIS-Token`, set when the page is served). Errors come back with the status of the `AppError` (see `core/errors.py`); the front end shows a translated message when `err_<code>` exists.
+The server listens on 127.0.0.1 only and every request carries the secret token (`X-DLIS-Token`, set when the page is served). The table of addresses is `app/server/routes.py`; every row says who may use it: `local` (this computer's own data), `school` (needs the school server, a signed-in account) or `admin` (administration only: the service refuses everybody else, and `tests/test_routes.py` checks it by calling every address as a teacher). A row without that word fails the test. Errors come back with the status of the `AppError` (see `core/errors.py`); the front end shows a translated message when `err_<code>` exists.
 
 <!-- AUTO:routes -->
-| Method | Route | Service method |
-|---|---|---|
-| GET | `/api/ping` |  |
-| GET | `/api/bootstrap` | `bootstrap` |
-| PUT | `/api/prefs` | `set_language` |
-| POST | `/api/data-folder` | `set_data_folder` |
-| GET | `/api/reminders/sounds` | `sounds_list` |
-| POST | `/api/reminders/sounds` | `sound_add` |
-| POST | `/api/reminders/sounds/remove` | `sound_remove` |
-| GET | `/api/reminders/sound-data` | `sound_data` |
-| GET | `/api/reminders` | `get_reminders` |
-| GET | `/api/sources` | `list_sources` |
-| GET | `/api/sources/pick` | `list_pickable_sources` |
-| POST | `/api/sources/use` | `use_source` |
-| POST | `/api/sources/import` | `import_source` |
-| POST | `/api/sources/url` | `import_url` |
-| GET | `/api/sources/([0-9a-f]{10})` | `get_source` |
-| POST | `/api/sources/([0-9a-f]{10})/read` | `read_source` |
-| POST | `/api/sources/([0-9a-f]{10})/digest` | `digest_source` |
-| POST | `/api/sources/([0-9a-f]{10})/delete` | `delete_source` |
-| GET | `/api/weekly` | `get_weekly` |
-| PUT | `/api/weekly` | `set_weekly` |
-| PUT | `/api/weekly/columns` | `set_weekly_columns` |
-| GET | `/api/followup/columns` | `followup_columns_get` |
-| PUT | `/api/followup/columns` | `followup_columns_save` |
-| POST | `/api/usage` | `record_usage` |
-| POST | `/api/feedback` | `add_feedback` |
-| POST | `/api/feedback/export` | `export_feedback` |
-| GET | `/api/parent-week` | `get_parent_week` |
-| PUT | `/api/parent-week` | `save_parent_week` |
-| POST | `/api/parent-week/publish` | `save_parent_week` |
-| POST | `/api/parent-week/unpublish` | `save_parent_week` |
-| GET | `/api/docs/revision-cover` | `revision_cover_suggest` |
-| POST | `/api/docs/revision-cover` | `make_revision_cover` |
-| GET | `/api/tomorrow` | `tomorrow_prep` |
-| GET | `/api/insights` | `insights_get` |
-| GET | `/api/grades` | `grades_get` |
-| PUT | `/api/grades` | `grades_put` |
-| POST | `/api/grades/import` | `grades_import` |
-| POST | `/api/grades/upload` | `grades_upload` |
-| GET | `/api/grades/parts` | `_parts` |
-| PUT | `/api/grades/parts` | `grade_parts_put` |
-| GET | `/api/results` | `results_get` |
-| PUT | `/api/results` | `results_put` |
-| POST | `/api/results/upload` | `results_upload` |
-| POST | `/api/results/remove` | `results_remove` |
-| GET | `/api/links` | `links_get` |
-| POST | `/api/links/add` | `link_add` |
-| POST | `/api/links/remove` | `link_remove` |
-| GET | `/api/results/admin/classes` | `results_admin_classes` |
-| GET | `/api/results/admin` | `results_admin_overview` |
-| POST | `/api/results/release` | `results_release` |
-| PUT | `/api/results/scale` | `results_scale_put` |
-| POST | `/api/results/certificates` | `results_certificates` |
-| GET | `/api/week-prep` | `week_prep_status` |
-| GET | `/api/tools` | `tools_catalog` |
-| POST | `/api/tools/run` | `tools_run` |
-| POST | `/api/tools/word` | `tools_word` |
-| GET | `/api/scheme` | `scheme_get` |
-| PUT | `/api/scheme` | `scheme_put` |
-| GET | `/api/library` | `library_list` |
-| POST | `/api/library/share` | `library_share` |
-| POST | `/api/library/visible` | `library_visible` |
-| POST | `/api/library/upload` | `library_upload` |
-| POST | `/api/library/message` | `library_message_add` |
-| POST | `/api/library/message/set` | `library_message_set` |
-| POST | `/api/library/message/delete` | `library_message_delete` |
-| POST | `/api/library/link` | `library_link_add` |
-| POST | `/api/library/link/delete` | `library_link_delete` |
-| POST | `/api/library/place` | `library_place` |
-| POST | `/api/library/place/add` | `library_place_add` |
-| POST | `/api/library/place/delete` | `library_place_delete` |
-| POST | `/api/library/source` | `library_source` |
-| POST | `/api/library/public` | `library_set_public` |
-| POST | `/api/library/unshare` | `library_unshare` |
-| GET | `/api/coverage` | `coverage` |
-| POST | `/api/inspection-pack` | `inspection_pack` |
-| POST | `/api/status/push` | `push_status` |
-| GET | `/api/status/staff` | `staff_status` |
-| GET | `/api/cloud` | `get_cloud` |
-| PUT | `/api/cloud` | `put_cloud` |
-| POST | `/api/cloud/code` | `cloud_code_make` |
-| POST | `/api/cloud/classes` | `cloud_sync_classes` |
-| POST | `/api/cloud/join` | `cloud_join` |
-| POST | `/api/cloud/forget` | `cloud_forget_school` |
-| POST | `/api/cloud/login` | `cloud_login` |
-| POST | `/api/cloud/logout` | `cloud_logout` |
-| GET | `/api/announcements` | `list_announcements` |
-| POST | `/api/announcements` | `post_announcement` |
-| POST | `/api/announcements/([0-9a-f-]{36})/update` | `update_announcement` |
-| POST | `/api/announcements/([0-9a-f-]{36})/delete` | `delete_announcement` |
-| GET | `/api/messages` | `msg_threads` |
-| GET | `/api/messages/unread` | `msg_unread` |
-| GET | `/api/messages/notices` | `msg_notices` |
-| POST | `/api/messages/refresh` | `msg_threads` |
-| GET | `/api/messages/students` | `msg_students` |
-| GET | `/api/messages/reports` | `msg_reports` |
-| POST | `/api/messages/start` | `msg_start` |
-| POST | `/api/messages/send` | `msg_send` |
-| POST | `/api/messages/read` | `msg_read` |
-| GET | `/api/messages/([0-9a-f-]{36})` | `msg_thread` |
-| POST | `/api/messages/([0-9a-f-]{36})/hide` | `msg_hide` |
-| POST | `/api/reports/([0-9a-f-]{36})/done` | `msg_report_done` |
-| GET | `/api/publications` | `list_publications` |
-| POST | `/api/publications` | `add_publication` |
-| POST | `/api/publications/([0-9a-f-]{36})` | `set_publication` |
-| POST | `/api/publications/([0-9a-f-]{36})/delete` | `delete_publication` |
-| GET | `/api/codes` | `codes_status` |
-| POST | `/api/codes/prepare` | `prepare_codes` |
-| POST | `/api/codes/reissue` | `reissue_parent_code` |
-| POST | `/api/cloud/backup` | `cloud_backup` |
-| POST | `/api/cloud/backup/check` | `cloud_backup_check` |
-| POST | `/api/cloud/test` | `cloud_test` |
-| POST | `/api/cloud/check` | `cloud_check` |
-| GET | `/api/map` | `get_map` |
-| PUT | `/api/map` | `put_map` |
-| PUT | `/api/reminders` | `put_reminders` |
-| GET | `/api/background` | `get_background` |
-| PUT | `/api/background` | `put_background` |
-| GET | `/api/alarms` | `list_alarms` |
-| POST | `/api/alarms` | `add_alarm` |
-| POST | `/api/alarms/clear-done` | `clear_done_alarms` |
-| POST | `/api/alarms/([a-z0-9_-]+)/update` | `update_alarm` |
-| POST | `/api/alarms/([a-z0-9_-]+)/delete` | `delete_alarm` |
-| GET | `/api/school-calendar` | `school_calendar` |
-| POST | `/api/school-calendar/publish` | `calendar_publish` |
-| POST | `/api/school-calendar/pull` | `calendar_from_school` |
-| GET | `/api/school-changes` | `school_changes` |
-| POST | `/api/school-changes/seen` | `school_changes_seen` |
-| POST | `/api/school-changes/apply` | `school_changes_apply` |
-| POST | `/api/fs/native` | `pick_folder_native` |
-| GET | `/api/fs/list` | `fs_list` |
-| POST | `/api/fs/mkdir` | `fs_mkdir` |
-| GET | `/api/settings` | `get_settings` |
-| PUT | `/api/settings` | `put_settings` |
-| POST | `/api/setup/finish` | `finish_setup` |
-| GET | `/api/structure` | `get_structure` |
-| PUT | `/api/structure` | `put_structure` |
-| POST | `/api/structure/build` | `build_structure` |
-| POST | `/api/structure/from-school` | `school_classes_pull` |
-| GET | `/api/rooms/([a-z0-9_-]+)/students` | `get_students` |
-| PUT | `/api/rooms/([a-z0-9_-]+)/students` | `put_students` |
-| GET | `/api/yearend` | `yearend_preview` |
-| POST | `/api/yearend` | `yearend_run` |
-| POST | `/api/yearend/server` | `yearend_server_run` |
-| GET | `/api/admin/people` | `admin_people` |
-| POST | `/api/admin/people/disable` | `admin_person_disable` |
-| POST | `/api/admin/people/reset-password` | `admin_person_reset_password` |
-| GET | `/api/admin/grade-setup` | `admin_grade_setup` |
-| POST | `/api/admin/grade-setup` | `admin_grade_setup_save` |
-| GET | `/api/admin/unseen` | `admin_unseen` |
-| POST | `/api/admin/seen` | `admin_seen` |
-| POST | `/api/admin/people` | `admin_person_save` |
-| GET | `/api/admin/classes` | `admin_classes` |
-| POST | `/api/admin/classes` | `admin_class_save` |
-| POST | `/api/admin/classes/add` | `admin_class_add` |
-| GET | `/api/admin/subjects` | `admin_subjects` |
-| POST | `/api/admin/subjects` | `admin_subject_save` |
-| GET | `/api/admin/audit` | `admin_audit` |
-| GET | `/api/admin/grade-settings` | `admin_grade_settings` |
-| POST | `/api/admin/grade-settings` | `admin_grade_setting_save` |
-| GET | `/api/teacher-accounts` | `teacher_accounts_overview` |
-| POST | `/api/teacher-accounts` | `teacher_accounts_create` |
-| GET | `/api/cover` | `cover_overview` |
-| POST | `/api/cover` | `cover_save` |
-| GET | `/api/cover/timetable` | `cover_timetable` |
-| GET | `/api/class-timetables` | `class_timetables_overview` |
-| POST | `/api/class-timetables/import` | `class_timetables_import` |
-| POST | `/api/class-timetables/fix-times` | `class_timetables_fix_times` |
-| GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_get` |
-| PUT | `/api/class-timetables/([a-z0-9_-]{1,64})` | `class_timetable_save` |
-| POST | `/api/students/import-all/preview` | `students_all_preview` |
-| POST | `/api/students/import-all` | `students_all_import` |
-| POST | `/api/students/export` | `export_students` |
-| GET | `/api/students/all` | `all_students` |
-| POST | `/api/students/parse` | `parse_students` |
-| GET | `/api/timetable` | `get_timetable` |
-| GET | `/api/timetable/from-school` | `timetable_from_school` |
-| POST | `/api/timetable/from-school-preview` | `timetable_from_school` |
-| POST | `/api/timetable/from-school` | `timetable_from_school` |
-| PUT | `/api/timetable` | `put_timetable` |
-| GET | `/api/bell` | `get_bell` |
-| PUT | `/api/bell` | `put_bell` |
-| POST | `/api/bell/reset` | `reset_bell` |
-| GET | `/api/calendar` | `get_calendar` |
-| PUT | `/api/calendar` | `put_calendar` |
-| POST | `/api/today/change` | `change_today` |
-| GET | `/api/log/last` | `log_last` |
-| GET | `/api/log` | `log_list` |
-| POST | `/api/log` | `log_save` |
-| POST | `/api/log/([a-z0-9_-]+)/delete` | `log_delete` |
-| GET | `/api/overview` | `overview` |
-| GET | `/api/today` | `today` |
-| POST | `/api/import/legacy` | `import_old` |
-| POST | `/api/backup` | `backup` |
-| GET | `/api/docs/context` | `docs_context` |
-| POST | `/api/docs/lesson-plan` | `make_lesson_plan` |
-| POST | `/api/docs/trimester-plan` | `make_trimester_plan` |
-| POST | `/api/docs/quiz` | `make_quiz` |
-| POST | `/api/docs/quiz-export` | `export_quiz` |
-| POST | `/api/docs/revision` | `make_revision` |
-| POST | `/api/docs/cover-sheet` | `make_cover_sheet` |
-| POST | `/api/docs/certificates` | `make_certificates` |
-| POST | `/api/docs/grading-sheet` | `make_grading_sheet` |
-| POST | `/api/open` | `open_file` |
-| GET | `/api/ai` | `ai_state` |
-| POST | `/api/ai/save` | `ai_save` |
-| POST | `/api/ai/off` | `ai_off` |
-| POST | `/api/ai/test` | `ai_test` |
-| POST | `/api/ai/models` | `ai_models` |
-| GET | `/api/ai/prompts` | `ai_prompts_get` |
-| PUT | `/api/ai/prompts` | `ai_prompts_put` |
-| POST | `/api/ai/chat` | `ai_chat` |
-| GET | `/api/chats` | `chats_list` |
-| POST | `/api/chats` | `chat_save` |
-| GET | `/api/chats/([a-z0-9]+)` | `chat_get` |
-| PUT | `/api/chats/([a-z0-9]+)` | `chat_save` |
-| POST | `/api/chats/([a-z0-9]+)/delete` | `chat_delete` |
-| GET | `/api/slides/topics` | `slide_topics` |
-| POST | `/api/slides/notebooklm` | `notebooklm_prompt` |
-| GET | `/api/slides/image-config` | `image_state` |
-| PUT | `/api/slides/image-config` | `image_save` |
-| POST | `/api/slides/image-test` | `image_test` |
-| POST | `/api/slides/image` | `slide_image` |
-| POST | `/api/slides/plan` | `slide_plan` |
-| POST | `/api/slides/build` | `slide_build` |
-| POST | `/api/slides/source` | `notebooklm_source` |
-| POST | `/api/ai/lesson` | `ai_generate_lesson` |
-| POST | `/api/ai/quiz` | `ai_generate_quiz` |
-| POST | `/api/ai/revision` | `ai_generate_revision` |
-| POST | `/api/ai/trimester` | `ai_generate_trimester` |
-| GET | `/api/behavior` | `behavior_list` |
-| POST | `/api/behavior` | `behavior_save` |
-| POST | `/api/behavior/([a-z0-9_-]+)/done` | `behavior_done` |
-| POST | `/api/behavior/([a-z0-9_-]+)/delete` | `behavior_delete` |
-| GET | `/api/seating` | `seating_get` |
-| PUT | `/api/seating` | `seating_save` |
-| GET | `/api/update` | `check_update` |
-| POST | `/api/update/dismiss` | `dismiss_update` |
-| POST | `/api/update/install` | `update_install` |
-| GET | `/api/update/progress` | `update_progress` |
-| POST | `/api/update/launch` | `update_launch` |
-| GET | `/api/bank` | `bank_list` |
-| POST | `/api/bank` | `bank_add` |
-| POST | `/api/bank/pick` | `bank_pick` |
-| GET | `/api/bank/topics` | `bank_topics` |
-| GET | `/api/bank/basket` | `bank_basket` |
-| PUT | `/api/bank/basket` | `bank_basket_set` |
-| POST | `/api/bank/exam` | `bank_exam` |
-| PUT | `/api/bank/([a-z0-9]+)` | `bank_update` |
-| POST | `/api/bank/([a-z0-9]+)/delete` | `bank_delete` |
-| GET | `/api/health` | `health` |
-| POST | `/api/health/restore` | `backup_restore` |
-| GET | `/api/whats-new` | `whats_new` |
-| POST | `/api/whats-new/seen` | `mark_whats_new_seen` |
-| POST | `/api/update/setting` | `set_update_check` |
-| POST | `/api/open-url` | `open_url` |
-| GET | `/api/tasks` | `list_tasks` |
-| POST | `/api/tasks` | `add_task` |
-| POST | `/api/tasks/([a-z0-9_:-]+)/update` | `update_task` |
-| POST | `/api/tasks/([a-z0-9_:-]+)/delete` | `delete_task` |
-| POST | `/api/tasks/dismiss` | `dismiss_task` |
+| Method | Route | Who | Service method |
+|---|---|---|---|
+| GET | `/api/ping` | local |  |
+| GET | `/api/bootstrap` | local | `bootstrap` |
+| PUT | `/api/prefs` | local | `set_language` |
+| POST | `/api/data-folder` | local | `set_data_folder` |
+| GET | `/api/reminders/sounds` | local | `sounds_list` |
+| POST | `/api/reminders/sounds` | local | `sound_add` |
+| POST | `/api/reminders/sounds/remove` | local | `sound_remove` |
+| GET | `/api/reminders/sound-data` | local | `sound_data` |
+| GET | `/api/reminders` | local | `get_reminders` |
+| GET | `/api/sources` | local | `list_sources` |
+| GET | `/api/sources/pick` | local | `list_pickable_sources` |
+| POST | `/api/sources/use` | local | `use_source` |
+| POST | `/api/sources/import` | local | `import_source` |
+| POST | `/api/sources/url` | local | `import_url` |
+| GET | `/api/sources/([0-9a-f]{10})` | local | `get_source` |
+| POST | `/api/sources/([0-9a-f]{10})/read` | local | `read_source` |
+| POST | `/api/sources/([0-9a-f]{10})/digest` | local | `digest_source` |
+| POST | `/api/sources/([0-9a-f]{10})/delete` | local | `delete_source` |
+| GET | `/api/weekly` | local | `get_weekly` |
+| PUT | `/api/weekly` | local | `set_weekly` |
+| PUT | `/api/weekly/columns` | local | `set_weekly_columns` |
+| GET | `/api/followup/columns` | admin | `followup_columns_get` |
+| PUT | `/api/followup/columns` | admin | `followup_columns_save` |
+| POST | `/api/usage` | local | `record_usage` |
+| POST | `/api/feedback` | local | `add_feedback` |
+| POST | `/api/feedback/export` | local | `export_feedback` |
+| GET | `/api/parent-week` | local | `get_parent_week` |
+| PUT | `/api/parent-week` | local | `save_parent_week` |
+| POST | `/api/parent-week/publish` | school | `save_parent_week` |
+| POST | `/api/parent-week/unpublish` | school | `save_parent_week` |
+| GET | `/api/docs/revision-cover` | local | `revision_cover_suggest` |
+| POST | `/api/docs/revision-cover` | local | `make_revision_cover` |
+| GET | `/api/tomorrow` | local | `tomorrow_prep` |
+| GET | `/api/insights` | local | `insights_get` |
+| GET | `/api/grades` | local | `grades_get` |
+| PUT | `/api/grades` | local | `grades_put` |
+| POST | `/api/grades/import` | local | `grades_import` |
+| POST | `/api/grades/upload` | school | `grades_upload` |
+| GET | `/api/grades/parts` | local | `_parts` |
+| PUT | `/api/grades/parts` | local | `grade_parts_put` |
+| GET | `/api/results` | local | `results_get` |
+| PUT | `/api/results` | local | `results_put` |
+| POST | `/api/results/upload` | school | `results_upload` |
+| POST | `/api/results/remove` | school | `results_remove` |
+| GET | `/api/links` | admin | `links_get` |
+| POST | `/api/links/add` | admin | `link_add` |
+| POST | `/api/links/remove` | admin | `link_remove` |
+| GET | `/api/results/admin/classes` | admin | `results_admin_classes` |
+| GET | `/api/results/admin` | admin | `results_admin_overview` |
+| POST | `/api/results/release` | admin | `results_release` |
+| PUT | `/api/results/scale` | admin | `results_scale_put` |
+| POST | `/api/results/certificates` | admin | `results_certificates` |
+| GET | `/api/week-prep` | local | `week_prep_status` |
+| GET | `/api/tools` | local | `tools_catalog` |
+| POST | `/api/tools/run` | local | `tools_run` |
+| POST | `/api/tools/word` | local | `tools_word` |
+| GET | `/api/scheme` | local | `scheme_get` |
+| PUT | `/api/scheme` | local | `scheme_put` |
+| GET | `/api/library` | local | `library_list` |
+| POST | `/api/library/share` | school | `library_share` |
+| POST | `/api/library/visible` | school | `library_visible` |
+| POST | `/api/library/upload` | local | `library_upload` |
+| POST | `/api/library/message` | local | `library_message_add` |
+| POST | `/api/library/message/set` | school | `library_message_set` |
+| POST | `/api/library/message/delete` | school | `library_message_delete` |
+| POST | `/api/library/link` | local | `library_link_add` |
+| POST | `/api/library/link/delete` | school | `library_link_delete` |
+| POST | `/api/library/place` | school | `library_place` |
+| POST | `/api/library/place/add` | local | `library_place_add` |
+| POST | `/api/library/place/delete` | school | `library_place_delete` |
+| POST | `/api/library/source` | local | `library_source` |
+| POST | `/api/library/public` | school | `library_set_public` |
+| POST | `/api/library/unshare` | school | `library_unshare` |
+| GET | `/api/coverage` | local | `coverage` |
+| POST | `/api/inspection-pack` | local | `inspection_pack` |
+| POST | `/api/status/push` | school | `push_status` |
+| GET | `/api/status/staff` | admin | `staff_status` |
+| GET | `/api/cloud` | local | `get_cloud` |
+| PUT | `/api/cloud` | local | `put_cloud` |
+| POST | `/api/cloud/code` | admin | `cloud_code_make` |
+| POST | `/api/cloud/classes` | school | `cloud_sync_classes` |
+| POST | `/api/cloud/join` | local | `cloud_join` |
+| POST | `/api/cloud/forget` | local | `cloud_forget_school` |
+| POST | `/api/cloud/login` | local | `cloud_login` |
+| POST | `/api/cloud/logout` | local | `cloud_logout` |
+| GET | `/api/announcements` | school | `list_announcements` |
+| POST | `/api/announcements` | admin | `post_announcement` |
+| POST | `/api/announcements/([0-9a-f-]{36})/update` | admin | `update_announcement` |
+| POST | `/api/announcements/([0-9a-f-]{36})/delete` | admin | `delete_announcement` |
+| GET | `/api/messages` | school | `msg_threads` |
+| GET | `/api/messages/unread` | school | `msg_unread` |
+| GET | `/api/messages/notices` | school | `msg_notices` |
+| POST | `/api/messages/refresh` | school | `msg_threads` |
+| GET | `/api/messages/students` | school | `msg_students` |
+| GET | `/api/messages/reports` | admin | `msg_reports` |
+| POST | `/api/messages/start` | school | `msg_start` |
+| POST | `/api/messages/send` | school | `msg_send` |
+| POST | `/api/messages/read` | school | `msg_read` |
+| GET | `/api/messages/([0-9a-f-]{36})` | school | `msg_thread` |
+| POST | `/api/messages/([0-9a-f-]{36})/hide` | admin | `msg_hide` |
+| POST | `/api/reports/([0-9a-f-]{36})/done` | admin | `msg_report_done` |
+| GET | `/api/publications` | school | `list_publications` |
+| POST | `/api/publications` | school | `add_publication` |
+| POST | `/api/publications/([0-9a-f-]{36})` | school | `set_publication` |
+| POST | `/api/publications/([0-9a-f-]{36})/delete` | school | `delete_publication` |
+| GET | `/api/codes` | school | `codes_status` |
+| POST | `/api/codes/prepare` | admin | `prepare_codes` |
+| POST | `/api/codes/reissue` | admin | `reissue_parent_code` |
+| POST | `/api/cloud/backup` | admin | `cloud_backup` |
+| POST | `/api/cloud/backup/check` | local | `cloud_backup_check` |
+| POST | `/api/cloud/test` | local | `cloud_test` |
+| POST | `/api/cloud/check` | local | `cloud_check` |
+| GET | `/api/map` | local | `get_map` |
+| PUT | `/api/map` | local | `put_map` |
+| PUT | `/api/reminders` | local | `put_reminders` |
+| GET | `/api/background` | local | `get_background` |
+| PUT | `/api/background` | local | `put_background` |
+| GET | `/api/alarms` | local | `list_alarms` |
+| POST | `/api/alarms` | local | `add_alarm` |
+| POST | `/api/alarms/clear-done` | local | `clear_done_alarms` |
+| POST | `/api/alarms/([a-z0-9_-]+)/update` | local | `update_alarm` |
+| POST | `/api/alarms/([a-z0-9_-]+)/delete` | local | `delete_alarm` |
+| GET | `/api/school-calendar` | local | `school_calendar` |
+| POST | `/api/school-calendar/publish` | admin | `calendar_publish` |
+| POST | `/api/school-calendar/pull` | school | `calendar_from_school` |
+| GET | `/api/school-changes` | school | `school_changes` |
+| POST | `/api/school-changes/seen` | school | `school_changes_seen` |
+| POST | `/api/school-changes/apply` | school | `school_changes_apply` |
+| POST | `/api/fs/native` | local | `pick_folder_native` |
+| GET | `/api/fs/list` | local | `fs_list` |
+| POST | `/api/fs/mkdir` | local | `fs_mkdir` |
+| GET | `/api/settings` | local | `get_settings` |
+| PUT | `/api/settings` | local | `put_settings` |
+| POST | `/api/setup/finish` | local | `finish_setup` |
+| GET | `/api/structure` | local | `get_structure` |
+| PUT | `/api/structure` | local | `put_structure` |
+| POST | `/api/structure/build` | local | `build_structure` |
+| POST | `/api/structure/from-school` | school | `school_classes_pull` |
+| GET | `/api/rooms/([a-z0-9_-]+)/students` | local | `get_students` |
+| PUT | `/api/rooms/([a-z0-9_-]+)/students` | local | `put_students` |
+| GET | `/api/yearend` | local | `yearend_preview` |
+| POST | `/api/yearend` | local | `yearend_run` |
+| POST | `/api/yearend/server` | admin | `yearend_server_run` |
+| GET | `/api/admin/people` | admin | `admin_people` |
+| POST | `/api/admin/people/disable` | admin | `admin_person_disable` |
+| POST | `/api/admin/people/reset-password` | admin | `admin_person_reset_password` |
+| GET | `/api/admin/grade-setup` | admin | `admin_grade_setup` |
+| POST | `/api/admin/grade-setup` | admin | `admin_grade_setup_save` |
+| GET | `/api/admin/unseen` | admin | `admin_unseen` |
+| POST | `/api/admin/seen` | admin | `admin_seen` |
+| POST | `/api/admin/people` | admin | `admin_person_save` |
+| GET | `/api/admin/classes` | admin | `admin_classes` |
+| POST | `/api/admin/classes` | admin | `admin_class_save` |
+| POST | `/api/admin/classes/add` | admin | `admin_class_add` |
+| GET | `/api/admin/subjects` | admin | `admin_subjects` |
+| POST | `/api/admin/subjects` | admin | `admin_subject_save` |
+| GET | `/api/admin/audit` | admin | `admin_audit` |
+| GET | `/api/admin/grade-settings` | admin | `admin_grade_settings` |
+| POST | `/api/admin/grade-settings` | admin | `admin_grade_setting_save` |
+| GET | `/api/teacher-accounts` | admin | `teacher_accounts_overview` |
+| POST | `/api/teacher-accounts` | admin | `teacher_accounts_create` |
+| GET | `/api/cover` | admin | `cover_overview` |
+| POST | `/api/cover` | admin | `cover_save` |
+| GET | `/api/cover/timetable` | admin | `cover_timetable` |
+| GET | `/api/class-timetables` | admin | `class_timetables_overview` |
+| POST | `/api/class-timetables/import` | admin | `class_timetables_import` |
+| POST | `/api/class-timetables/fix-times` | admin | `class_timetables_fix_times` |
+| GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | admin | `class_timetable_get` |
+| PUT | `/api/class-timetables/([a-z0-9_-]{1,64})` | admin | `class_timetable_save` |
+| POST | `/api/students/import-all/preview` | local | `students_all_preview` |
+| POST | `/api/students/import-all` | local | `students_all_import` |
+| POST | `/api/students/export` | local | `export_students` |
+| GET | `/api/students/all` | local | `all_students` |
+| POST | `/api/students/parse` | local | `parse_students` |
+| GET | `/api/timetable` | local | `get_timetable` |
+| GET | `/api/timetable/from-school` | school | `timetable_from_school` |
+| POST | `/api/timetable/from-school-preview` | school | `timetable_from_school` |
+| POST | `/api/timetable/from-school` | school | `timetable_from_school` |
+| PUT | `/api/timetable` | local | `put_timetable` |
+| GET | `/api/bell` | local | `get_bell` |
+| PUT | `/api/bell` | local | `put_bell` |
+| POST | `/api/bell/reset` | local | `reset_bell` |
+| GET | `/api/calendar` | local | `get_calendar` |
+| PUT | `/api/calendar` | local | `put_calendar` |
+| POST | `/api/today/change` | local | `change_today` |
+| GET | `/api/log/last` | local | `log_last` |
+| GET | `/api/log` | local | `log_list` |
+| POST | `/api/log` | local | `log_save` |
+| POST | `/api/log/([a-z0-9_-]+)/delete` | local | `log_delete` |
+| GET | `/api/overview` | local | `overview` |
+| GET | `/api/today` | local | `today` |
+| POST | `/api/import/legacy` | local | `import_old` |
+| POST | `/api/backup` | local | `backup` |
+| GET | `/api/docs/context` | local | `docs_context` |
+| POST | `/api/docs/lesson-plan` | local | `make_lesson_plan` |
+| POST | `/api/docs/trimester-plan` | local | `make_trimester_plan` |
+| POST | `/api/docs/quiz` | local | `make_quiz` |
+| POST | `/api/docs/quiz-export` | local | `export_quiz` |
+| POST | `/api/docs/revision` | local | `make_revision` |
+| POST | `/api/docs/cover-sheet` | local | `make_cover_sheet` |
+| POST | `/api/docs/certificates` | local | `make_certificates` |
+| POST | `/api/docs/grading-sheet` | local | `make_grading_sheet` |
+| POST | `/api/open` | local | `open_file` |
+| GET | `/api/ai` | local | `ai_state` |
+| POST | `/api/ai/save` | local | `ai_save` |
+| POST | `/api/ai/off` | local | `ai_off` |
+| POST | `/api/ai/test` | local | `ai_test` |
+| POST | `/api/ai/models` | local | `ai_models` |
+| GET | `/api/ai/prompts` | local | `ai_prompts_get` |
+| PUT | `/api/ai/prompts` | local | `ai_prompts_put` |
+| POST | `/api/ai/chat` | local | `ai_chat` |
+| GET | `/api/chats` | local | `chats_list` |
+| POST | `/api/chats` | local | `chat_save` |
+| GET | `/api/chats/([a-z0-9]+)` | local | `chat_get` |
+| PUT | `/api/chats/([a-z0-9]+)` | local | `chat_save` |
+| POST | `/api/chats/([a-z0-9]+)/delete` | local | `chat_delete` |
+| GET | `/api/slides/topics` | local | `slide_topics` |
+| POST | `/api/slides/notebooklm` | local | `notebooklm_prompt` |
+| GET | `/api/slides/image-config` | local | `image_state` |
+| PUT | `/api/slides/image-config` | local | `image_save` |
+| POST | `/api/slides/image-test` | local | `image_test` |
+| POST | `/api/slides/image` | local | `slide_image` |
+| POST | `/api/slides/plan` | local | `slide_plan` |
+| POST | `/api/slides/build` | local | `slide_build` |
+| POST | `/api/slides/source` | local | `notebooklm_source` |
+| POST | `/api/ai/lesson` | local | `ai_generate_lesson` |
+| POST | `/api/ai/quiz` | local | `ai_generate_quiz` |
+| POST | `/api/ai/revision` | local | `ai_generate_revision` |
+| POST | `/api/ai/trimester` | local | `ai_generate_trimester` |
+| GET | `/api/behavior` | local | `behavior_list` |
+| POST | `/api/behavior` | local | `behavior_save` |
+| POST | `/api/behavior/([a-z0-9_-]+)/done` | local | `behavior_done` |
+| POST | `/api/behavior/([a-z0-9_-]+)/delete` | local | `behavior_delete` |
+| GET | `/api/seating` | local | `seating_get` |
+| PUT | `/api/seating` | local | `seating_save` |
+| GET | `/api/update` | local | `check_update` |
+| POST | `/api/update/dismiss` | local | `dismiss_update` |
+| POST | `/api/update/install` | local | `update_install` |
+| GET | `/api/update/progress` | local | `update_progress` |
+| POST | `/api/update/launch` | local | `update_launch` |
+| GET | `/api/bank` | local | `bank_list` |
+| POST | `/api/bank` | local | `bank_add` |
+| POST | `/api/bank/pick` | local | `bank_pick` |
+| GET | `/api/bank/topics` | local | `bank_topics` |
+| GET | `/api/bank/basket` | local | `bank_basket` |
+| PUT | `/api/bank/basket` | local | `bank_basket_set` |
+| POST | `/api/bank/exam` | local | `bank_exam` |
+| PUT | `/api/bank/([a-z0-9]+)` | local | `bank_update` |
+| POST | `/api/bank/([a-z0-9]+)/delete` | local | `bank_delete` |
+| GET | `/api/health` | local | `health` |
+| POST | `/api/health/restore` | local | `backup_restore` |
+| GET | `/api/whats-new` | local | `whats_new` |
+| POST | `/api/whats-new/seen` | local | `mark_whats_new_seen` |
+| POST | `/api/update/setting` | local | `set_update_check` |
+| POST | `/api/open-url` | local | `open_url` |
+| GET | `/api/tasks` | local | `list_tasks` |
+| POST | `/api/tasks` | local | `add_task` |
+| POST | `/api/tasks/([a-z0-9_:-]+)/update` | local | `update_task` |
+| POST | `/api/tasks/([a-z0-9_:-]+)/delete` | local | `delete_task` |
+| POST | `/api/tasks/dismiss` | local | `dismiss_task` |
 <!-- /AUTO:routes -->
 
 ## Next
