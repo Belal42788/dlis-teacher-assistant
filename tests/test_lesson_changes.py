@@ -87,12 +87,12 @@ class TestLessonChanges(unittest.TestCase):
             @classmethod
             def today(cls):
                 return real.fromisoformat(DAY)
-        from app.server import cloud_service
-        cloud_service.date = Fixed
+        from app.server import lesson_changes_service
+        lesson_changes_service.date = Fixed
         try:
             svc.lesson_changes_retry()
         finally:
-            cloud_service.date = real
+            lesson_changes_service.date = real
         self.assertEqual(len(srv.rows), 1)
         self.assertFalse(svc._lesson_pending_path().exists())
 

@@ -3,7 +3,7 @@ from unittest import mock
 
 from helpers import AiCase
 from app.core.errors import AppError
-from app.server import cloud_service
+from app.server import announcements_service
 
 AID = "11111111-1111-1111-1111-111111111111"
 
@@ -34,7 +34,7 @@ class TestAnnouncementsBatchL(AiCase):
     def run_with(self, fake, fn, role="admin"):
         cfg = {"role": role, "url": "http://x", "key": "k", "refresh": "r"}
         with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=fake), \
-                mock.patch.object(cloud_service, "_small_jpeg", return_value=b"jpg"):
+                mock.patch.object(announcements_service, "_small_jpeg", return_value=b"jpg"):
             return fn()
 
     def post(self, fake, **b):

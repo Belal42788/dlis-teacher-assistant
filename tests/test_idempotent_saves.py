@@ -4,7 +4,7 @@ from unittest import mock
 
 from helpers import AiCase   # sets the import path and blocks the real internet
 from app.core.errors import AppError
-from app.server import cloud_service
+from app.server import announcements_service
 
 ADMIN = {"role": "admin", "url": "http://x", "key": "k", "refresh": "r", "uid": "u1"}
 
@@ -40,7 +40,7 @@ class Server:
 class TestSavesAreRepeatable(AiCase):
     def run_with(self, srv, fn, cfg=ADMIN):
         with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=srv), \
-                mock.patch.object(cloud_service, "_small_jpeg", return_value=b"jpg"):
+                mock.patch.object(announcements_service, "_small_jpeg", return_value=b"jpg"):
             return fn()
 
     # ---------------------------------------------------------------- announcements (M13)

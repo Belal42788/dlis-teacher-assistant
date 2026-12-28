@@ -30,7 +30,12 @@ from .chats_service import ChatsMixin
 from .parent_week_service import ParentWeekMixin
 from .coverage_service import CoverageMixin
 from .update_service import UpdateMixin
+from .announcements_service import AnnouncementsMixin
 from .cloud_service import CloudMixin
+from .codes_service import CodesMixin
+from .lesson_changes_service import LessonChangesMixin
+from .publications_service import PublicationsMixin
+from .school_sync_service import SchoolSyncMixin
 from .messages_service import MessagesMixin
 from .changes_service import ChangesMixin
 from .docs_service import DocsMixin
@@ -75,7 +80,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, CoverMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, CoverMixin, SchoolSyncMixin, LessonChangesMixin, AnnouncementsMixin, PublicationsMixin, CodesMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")

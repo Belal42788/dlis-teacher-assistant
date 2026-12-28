@@ -47,6 +47,11 @@ Feature files (each is a mixin of `Service`):
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
+| `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
+| `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
+| `AnnouncementsMixin` | `app/server/announcements_service.py` | 214 |
+| `PublicationsMixin` | `app/server/publications_service.py` | 148 |
+| `CodesMixin` | `app/server/codes_service.py` | 201 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
@@ -64,7 +69,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 83 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1171 |
+| `CloudMixin` | `app/server/cloud_service.py` | 408 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 195 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |

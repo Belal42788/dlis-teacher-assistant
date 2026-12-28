@@ -6,7 +6,7 @@ from helpers import AiCase
 from app.core import results as R
 from app.core.cloud import Cloud
 from app.core.errors import AppError
-from app.server import cloud_service
+from app.server import announcements_service
 
 from test_batch_m import AdminFake
 from test_batch_p import TeacherCase
@@ -61,7 +61,7 @@ class TestAnnouncementWrites(AiCase):
     def run_with(self, fake, fn):
         cfg = {"role": "admin", "url": "http://x", "key": "k", "refresh": "r"}
         with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=fake), \
-                mock.patch.object(cloud_service, "_small_jpeg", return_value=b"jpg"):
+                mock.patch.object(announcements_service, "_small_jpeg", return_value=b"jpg"):
             return fn()
 
     def test_a_picture_is_taken_back_out_of_storage_when_the_announcement_is_refused(self):

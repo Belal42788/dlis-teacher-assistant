@@ -343,7 +343,7 @@ class TestCloud(unittest.TestCase):
                     svc.add_publication({"class_id": "g4-a", "kind": "message", "title": "Hi", "body": "  "})
                 # announcement picture: big photo becomes a small jpeg
                 im = Image.new("RGB", (4000, 3000), (200, 30, 30)); buf = io.BytesIO(); im.save(buf, "PNG")
-                from app.server.cloud_service import _small_jpeg
+                from app.server.announcements_service import _small_jpeg
                 out = Image.open(io.BytesIO(_small_jpeg(base64.b64encode(buf.getvalue()).decode())))
                 self.assertEqual((out.format, max(out.size)), ("JPEG", 1280))
                 with self.assertRaises(AppError):
@@ -437,7 +437,7 @@ class TestUsageNotes(unittest.TestCase):
 
 class TestOneStudentOneCode(unittest.TestCase):
     def test_names_on_the_server_are_found_before_new_codes_are_made(self):
-        from app.server.cloud_service import CloudMixin
+        from app.server.codes_service import CodesMixin
 
         class C:
             def select(self, t, q):
@@ -448,7 +448,7 @@ class TestOneStudentOneCode(unittest.TestCase):
                 if t == "activation_codes":
                     return [{"code": "P1", "student_code": "sA", "kind": "parent"}, {"code": "P2", "student_code": "sB", "kind": "parent"}, {"code": "S2", "student_code": "sB", "kind": "student"}]
                 return []
-        got = CloudMixin._server_students(CloudMixin(), C(), "g4-a")
+        got = CodesMixin._server_students(CodesMixin(), C(), "g4-a")
         self.assertEqual(got["علي حسن"], {"code": "sB", "parent": "P2", "student": "S2"})         # two copies of one name: the one a parent already uses is kept
         self.assertEqual(got["ali hassan"]["code"], "sB")
         self.assertEqual(got["ساره عمر"], {"code": "sC", "parent": "", "student": ""})             # a student with no code yet is still the same student
@@ -496,7 +496,8 @@ if __name__ == "__main__":
 class TestStudentNames(unittest.TestCase):
     def test_typed_name_and_old_copies(self):
         from app.core.translit import to_arabic
-        from app.server.cloud_service import CloudMixin, _typed_name
+        from app.server.cloud_service import _typed_name
+        from app.server.codes_service import CodesMixin
         self.assertEqual(_typed_name(to_arabic("Belal Ahmed"), "Belal Ahmed"), "Belal Ahmed")        # typed in English: the machine's Arabic is not shown as typed
         self.assertEqual(_typed_name("بلال أحمد", "Belal Ahmed"), "بلال أحمد")                          # typed in Arabic: kept
         self.assertEqual(_typed_name("بلال أحمد", ""), "بلال أحمد")
@@ -511,9 +512,9 @@ class TestStudentNames(unittest.TestCase):
             def update(self, t, q, row): self.calls.append(("update", t, q, row))
             def delete(self, t, q): self.calls.append(("delete", t, q))
         c = C()
-        self.assertEqual(CloudMixin._archive_stale_students(c, {"g4-a"}, {"new"}), (1, 1))         # the unused old copy is archived, the one a parent already uses stays as it is
+        self.assertEqual(CodesMixin._archive_stale_students(c, {"g4-a"}, {"new"}), (1, 1))         # the unused old copy is archived, the one a parent already uses stays as it is
         self.assertEqual([x for x in c.calls if x[0] == "update"][0][:3], ("update", "students", "code=in.(old-free)"))
         self.assertEqual(list([x for x in c.calls if x[0] == "update"][0][3]), ["archived_at"])
         self.assertFalse([x for x in c.calls if x[0] == "delete"])                                   # nothing is ever deleted
         self.assertIn("archived_at=is.null", [x for x in c.calls if x[0] == "select" and x[1] == "students"][0][2])   # already archived ones are not archived again
-        self.assertEqual(CloudMixin._archive_stale_students(C(), set(), set()), (0, 0))                 # a class without a local list is never emptied
+        self.assertEqual(CodesMixin._archive_stale_students(C(), set(), set()), (0, 0))                 # a class without a local list is never emptied
