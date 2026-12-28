@@ -6,7 +6,8 @@ import { state } from "../state.js";
 import { sourcePicker } from "../components/source_pick.js";
 
 // The open conversation stays here while the teacher visits other tabs; every conversation is also saved in the data folder.
-export const chat = { id: "", messages: [], busy: false, student: null };  // student: { ar, en } chosen for a parent message
+export const chat = { id: "", conv: { id: "" }, messages: [], busy: false, student: null };  // student: { ar, en } chosen for a parent message; conv: the saved copy of THIS conversation (its id, once saved)
+let saves = Promise.resolve();      // saves go one after another: a second one never starts before the first has told us the chat's id (else it made a second chat), and opening a chat waits for them
 
 export async function renderChat(root) {
   const [ai, structure, pr] = await Promise.all([api.get("/api/ai"), api.get("/api/structure"), api.get("/api/ai/prompts")]);
@@ -118,18 +119,21 @@ export async function renderChat(root) {
         chats = r.items; if (chat.id === c.id) newChat(); else drawHist();
       } }, icon("trash")))));
   }
-  async function saveChat() {
-    const body = { messages: chat.messages.filter((m) => !m.error), grade_id: gradeSel.value };
-    const r = await guarded(() => chat.id ? api.put(`/api/chats/${chat.id}`, body) : api.post("/api/chats", body));
-    if (r) { chat.id = r.id; await loadChats(); }
+  function saveChat() {
+    const conv = chat.conv, body = { messages: chat.messages.filter((m) => !m.error).map((m) => ({ ...m })), grade_id: gradeSel.value };
+    return (saves = saves.then(async () => {
+      const r = await guarded(() => conv.id ? api.put(`/api/chats/${conv.id}`, body) : api.post("/api/chats", body));
+      if (r) { conv.id = r.id; if (chat.conv === conv) chat.id = r.id; await loadChats(); }
+    }).catch(() => {}));
   }
   async function openChat(id) {
     if (chat.busy) return;
+    await saves;                  // what was just said is saved before it is read back
     const c = await guarded(() => api.get(`/api/chats/${id}`)); if (!c) return;
-    chat.id = c.id; chat.messages = c.messages || []; gradeSel.value = c.grade_id || ""; chat.student = null;
+    chat.id = c.id; chat.conv = { id: c.id }; chat.messages = c.messages || []; gradeSel.value = c.grade_id || ""; chat.student = null;
     drawLog(); drawHist(); input.focus();
   }
-  function newChat() { if (chat.busy) return; chat.id = ""; chat.messages = []; input.value = ""; grow(); drawLog(); drawHist(); input.focus(); }
+  function newChat() { if (chat.busy) return; chat.id = ""; chat.conv = { id: "" }; chat.messages = []; input.value = ""; grow(); drawLog(); drawHist(); input.focus(); }
 
   // ---------- the two helpers sit in a small tray above the box
   let tray = "";
@@ -156,5 +160,5 @@ export async function renderChat(root) {
       h("section", { class: "chat-main" },
         h("div", { class: "chat-top" }, h("h1", {}, t("nav_chat")), h("label", { class: "chat-grade" }, gradeSel)),
         log, composer))));
-  drawLog(); grow(); drawTray(); loadChats();
+  drawLog(); grow(); drawTray(); saves.then(loadChats);      // (after a save still running: the list shows the chat that was just made)
 }

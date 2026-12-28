@@ -256,6 +256,9 @@ try:
         assert page.input_value(".main .panel textarea >> visible=true >> nth=0") == "مسودة مهمة" and page.input_value(".panel:not(.sticky-pick):visible input[type=text] >> nth=0") == "Topic X"
         # AI chat: prompt helper fills the box, send, answer shows, history survives a tab change; prompts editable
         page.click(".nav a[data-page=chat]"); page.wait_for_selector(".chat-log"); 
+        chats0 = page.locator(".chat-item").count()
+        # a slow computer: saving a chat takes a while, and the chat must still end up as ONE chat with every message, and opening it must wait for the save
+        page.evaluate("const f = window.fetch; window.fetch = (u, o) => (o && /^(POST|PUT)$/.test(o.method) && /\\/api\\/chats(\\/|$)/.test(String(u)) && !/delete/.test(String(u)) ? new Promise((r) => setTimeout(r, 700)).then(() => f(u, o)) : f(u, o))")
         page.click(".chat-tool >> text=طلبات جاهزة"); page.click(".chip >> text=اشرح فكرة ببساطة"); page.fill(".chat-tray input[type=text]", "input devices")
         assert "input devices" in page.input_value(".chat-input"), "builder did not fill"
         page.fill(".chat-input", "Explain input devices. Sara is confused"); page.press(".chat-input", "Shift+Enter")
@@ -273,6 +276,7 @@ try:
         # history: the chat was saved; a new chat starts empty, the old one opens again from the list
         page.wait_for_selector(".chat-item.on"); page.click(".chat-new"); assert page.locator(".bubble").count() == 0
         page.click(".chat-item >> nth=0"); page.wait_for_function("document.querySelectorAll('.bubble').length == 4"); shot("17i_chat_hist")
+        assert page.locator(".chat-item").count() == chats0 + 1, "two messages sent while the first save was still running must stay ONE chat"
         page.click(".nav a[data-page=settings]"); page.click(".seg-btn[data-tab=ai]"); page.fill(".panel:visible textarea >> nth=0", "You are a pirate."); page.click("text=احفظ نسختي"); page.wait_for_selector("text=بتستخدم نسختك")
         page.click("text=ارجع للافتراضي"); page.wait_for_selector("text=بتستخدم الافتراضي")
         # slides: NotebookLM prompt from a typed topic, then the AI source text
