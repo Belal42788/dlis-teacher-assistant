@@ -19,3 +19,5 @@ resources/teacher_timetables.json
 android_app/node_modules/
 android_app/www/
 android_app/android/
+.coverage
+htmlcov/

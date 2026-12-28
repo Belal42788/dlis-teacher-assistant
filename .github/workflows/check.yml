@@ -37,9 +37,15 @@ jobs:
         if: runner.os == 'Linux'
         run: sh scripts/check_i18n.sh
       - name: Unit tests (also the code-health rules)
+        if: runner.os != 'Linux'
         run: python -m unittest discover -s tests
+      - name: Unit tests with the coverage count (also the code-health rules)
+        if: runner.os == 'Linux'
+        run: |
+          python -m coverage run -m unittest discover -s tests
+          python -m coverage report
         env:
-          DLIS_REQUIRE_DB: ${{ runner.os == 'Linux' && '1' || '' }}      # the server-rule tests must RUN on Linux, not be skipped
+          DLIS_REQUIRE_DB: "1"      # the server-rule tests must RUN on Linux, not be skipped
       - name: A school year of data, many requests at once, a folder name in Arabic, a damaged file
         run: python scripts/stress.py
       - name: Screen tests (the whole app, Arabic and English)

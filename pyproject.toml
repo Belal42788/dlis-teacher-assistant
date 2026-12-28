@@ -1,4 +1,4 @@
-# Only the code-checker's settings live here (nothing is packaged from this file).
+# Only the code-checker's and the coverage count's settings live here (nothing is packaged from this file).
 [tool.ruff]
 line-length = 200            # this code is written in long lines on purpose; we only look for real mistakes
 target-version = "py313"
@@ -8,3 +8,11 @@ extend-exclude = ["resources"]
 # F: unused or missing names, E9: syntax errors, B904: keep the original error when raising a new one,
 # B007/B017: loop variable not used / "any error" in a test, RUF100: leftover "noqa"
 select = ["F", "E9", "B904", "B007", "B017", "RUF100"]
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+# The unit tests alone (the screen tests run the program in another process and are not counted). The number may go up, it must not fall under this one.
+fail_under = 80
+skip_empty = true
