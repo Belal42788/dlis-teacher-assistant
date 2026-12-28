@@ -74,11 +74,17 @@ export const classTimetable = (k) => cached("tt" + k.code, async () => {
   try { return await api("GET", `/rest/v1/class_timetable?select=day,period,subject,teacher,start_time,end_time&class_id=eq.${cls(k)}&limit=500`); }
   catch (e) { if (e.status === 404) return []; throw e; }
 }, 120000);
-// what teachers changed for one day (cancelled, moved, covered), for the days of this week; a school that has not set up the table yet simply has none
+// what teachers changed for one day (cancelled, moved, covered) and the cover the administration gave for an absent teacher, for the days of this week; a school that has not set up
+// a table yet simply has none of it. The administration's cover wins over a teacher's own change of the same lesson.
 export const lessonChanges = (k) => cached("lc" + k.code, async () => {
   const from = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  try { return await api("GET", `/rest/v1/lesson_changes?select=day,period,kind,from_period,subject,teacher_name,note&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`); }
-  catch (e) { if (e.status === 404) return []; throw e; }
+  const read = async (path) => { try { return await api("GET", path); } catch (e) { if (e.status === 404) return []; throw e; } };
+  const [own, cover] = await Promise.all([
+    read(`/rest/v1/lesson_changes?select=day,period,kind,from_period,subject,teacher_name,note&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`),
+    read(`/rest/v1/substitutions?select=day,period,subject,sub_name&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`).catch(() => []),
+  ]);
+  const given = cover.map((c) => ({ day: c.day, period: c.period, kind: "cover", from_period: "", subject: c.subject || "", teacher_name: c.sub_name || "", note: "" }));
+  return [...own.filter((c) => !given.some((g) => g.day === c.day && g.period === c.period)), ...given];
 }, 60000);
 const NEWS_Q = "&order=starts_on.desc,created_at.desc&limit=40";
 export const news = () => cached("news", async () => {

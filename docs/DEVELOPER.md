@@ -46,6 +46,7 @@ Feature files (each is a mixin of `Service`):
 | `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 210 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
+| `CoverMixin` | `app/server/cover_service.py` | 221 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
 | `BankMixin` | `app/server/bank_service.py` | 227 |
@@ -63,7 +64,7 @@ Feature files (each is a mixin of `Service`):
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 83 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |
-| `CloudMixin` | `app/server/cloud_service.py` | 1164 |
+| `CloudMixin` | `app/server/cloud_service.py` | 1171 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 195 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |
@@ -86,13 +87,13 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `map`, `followup`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `cover`, `map`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
-`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_changes_pending.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `school_numbers.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
+`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_changes_pending.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `school_covers.json`, `school_numbers.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
 <!-- /AUTO:datafiles -->
 
 ## Keeping the code healthy
@@ -323,6 +324,9 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/admin/grade-settings` | `admin_grade_setting_save` |
 | GET | `/api/teacher-accounts` | `teacher_accounts_overview` |
 | POST | `/api/teacher-accounts` | `teacher_accounts_create` |
+| GET | `/api/cover` | `cover_overview` |
+| POST | `/api/cover` | `cover_save` |
+| GET | `/api/cover/timetable` | `cover_timetable` |
 | GET | `/api/class-timetables` | `class_timetables_overview` |
 | POST | `/api/class-timetables/import` | `class_timetables_import` |
 | POST | `/api/class-timetables/fix-times` | `class_timetables_fix_times` |

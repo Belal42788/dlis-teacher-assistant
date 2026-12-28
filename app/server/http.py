@@ -44,7 +44,7 @@ _TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".c
           ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf"}
 
 
-_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/school-changes|/api/structure/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
+_SLOW = re.compile(r"/api/ai/(chat|test|models|lesson|quiz|trimester|revision)|/api/tools/run|/api/grades/upload|/api/results/(upload|remove|release|scale|certificates|admin)|/api/slides/(source|plan|image|image-test)|/api/sources/use|/api/cloud/(login|test|check|backup|classes)|/api/class-timetables/import|/api/timetable/from-school|/api/school-changes|/api/structure/from-school|/api/teacher-accounts|/api/announcements|/api/messages|/api/reports/|/api/yearend/server|/api/class-timetables|/api/cover|/api/publications|/api/library/|/api/codes/(prepare|reissue)|/api/links|/api/inspection-pack|/api/parent-week/|/api/status/|/api/sources/(import|url|[0-9a-f]+/(read|digest))")
 
 
 class AppServer(ThreadingHTTPServer):
@@ -422,6 +422,9 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/admin/grade-settings", lambda m, b: svc.admin_grade_setting_save(b)),
             ("GET", r"/api/teacher-accounts", lambda m, b: svc.teacher_accounts_overview()),
             ("POST", r"/api/teacher-accounts", lambda m, b: svc.teacher_accounts_create(b)),
+            ("GET", r"/api/cover", lambda m, b: svc.cover_overview(q)),
+            ("POST", r"/api/cover", lambda m, b: svc.cover_save(b)),
+            ("GET", r"/api/cover/timetable", lambda m, b: svc.cover_timetable(q)),
             ("GET", r"/api/class-timetables", lambda m, b: svc.class_timetables_overview()),
             ("POST", r"/api/class-timetables/import", lambda m, b: svc.class_timetables_import(b)),
             ("POST", r"/api/class-timetables/fix-times", lambda m, b: svc.class_timetables_fix_times()),

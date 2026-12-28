@@ -65,6 +65,12 @@ class TestClassTimetablePage(unittest.TestCase):
 
 
 
+class TestCoverPage(unittest.TestCase):
+    @unittest.skipUnless(HAVE, "playwright is not installed")
+    def test_cover_page_in_a_browser(self):
+        run_check(self, "cover_check.py", "cover ok")
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -1165,12 +1165,12 @@ grant execute on function run_year_end(text, text[]) to authenticated;
 create table if not exists school_changes (
   id bigserial primary key,
   at timestamptz not null default now(),
-  kind text not null check (kind in ('timetable','calendar','students','year_end','grades','school')),
+  kind text not null check (kind in ('timetable','calendar','students','year_end','grades','school','cover')),
   txid bigint not null default txid_current()
 );
 create index if not exists i_school_changes_tx on school_changes (txid, kind);
 alter table school_changes drop constraint if exists school_changes_kind_check;
-alter table school_changes add constraint school_changes_kind_check check (kind in ('timetable','calendar','students','year_end','grades','school'));
+alter table school_changes add constraint school_changes_kind_check check (kind in ('timetable','calendar','students','year_end','grades','school','cover'));
 alter table school_changes enable row level security;
 drop policy if exists p_school_changes_read on school_changes;
 create policy p_school_changes_read on school_changes for select using ((select my_role()) in ('admin','teacher'));
@@ -1205,6 +1205,29 @@ end $$;
 revoke all on function note_school_basics() from public, anon, authenticated;
 drop trigger if exists tg_note_school on school_settings;
 create trigger tg_note_school after insert or update or delete on school_settings for each row execute function note_school_basics();
+-- ============================================================ cover for an absent teacher
+-- The administration says: on this day, in this class, in this period, THIS teacher takes the lesson. One row per class, day and period.
+-- The substitute reads his own rows (they appear on his Today and he gets a notice), the families read their class's rows (the timetable shows a cover lesson); only the administration writes.
+create table if not exists substitutions (
+  day date not null, class_id text not null check (length(class_id) between 1 and 40), period text not null check (length(period) between 1 and 12),
+  subject text not null default '' check (length(subject) <= 60),
+  absent_name text not null default '' check (length(absent_name) <= 80),
+  sub_id uuid not null references auth.users on delete cascade,
+  sub_name text not null default '' check (length(sub_name) <= 80),
+  at timestamptz not null default now(),
+  primary key (day, class_id, period)
+);
+create index if not exists i_subst_sub on substitutions (sub_id, day);
+alter table substitutions enable row level security;
+drop policy if exists p_subst_read on substitutions;
+create policy p_subst_read on substitutions for select using ((select my_role()) = 'admin' or (sub_id = (select auth.uid()) and account_active()) or class_id in (select my_classes()));
+drop policy if exists p_subst_write on substitutions;
+create policy p_subst_write on substitutions for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin' and sub_id in (select id from profiles where disabled_at is null and role in ('teacher','admin')));
+revoke all on substitutions from public, anon, authenticated;
+grant select, insert, update, delete on substitutions to authenticated;
+drop trigger if exists tg_note_cover on substitutions;
+create trigger tg_note_cover after insert or update or delete on substitutions for each row execute function note_school_change('cover');
+
 drop trigger if exists tg_note_year_end on year_end_runs;
 create trigger tg_note_year_end after insert on year_end_runs for each row execute function note_school_change('year_end');
 

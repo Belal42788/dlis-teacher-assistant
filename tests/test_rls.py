@@ -1295,6 +1295,39 @@ class TestServerRules(unittest.TestCase):
         self.run_sql(block)
         self.assertEqual(self.run_sql("select position::text || label_en from followup_columns where key = 'weekly_plan';"), "7Plan (changed by the administration)")
 
+    def test_48_the_administration_gives_cover_and_only_the_substitute_and_the_class_see_it(self):
+        ins = "insert into substitutions (day, class_id, period, sub_id) values (current_date, '%s', '%s', '%s');"
+        before = int(self.run_sql("select count(*) from school_changes where kind = 'cover';"))
+        self.ok(ADMIN, ins % ("c1", "1", T2))                                                 # T2 takes a lesson of class c1, a class he does not teach
+        self.assertEqual(int(self.run_sql("select count(*) from school_changes where kind = 'cover';")), before + 1)       # teachers are told that something changed
+        self.no(T1, ins % ("c1", "2", T2))                                                    # a teacher gives no cover
+        self.no(P1, ins % ("c1", "2", T2))                                                    # and a family neither
+        self.no(ADMIN, ins % ("c1", "3", P1))                                                 # the substitute must be a teacher
+        self.no(ADMIN, ins % ("c1", "1", T1))                                                 # one row per class, day and period
+        self.assertEqual(self.count(T2, "substitutions"), 1)                                  # the substitute reads his own ...
+        self.assertEqual(self.count(T1, "substitutions"), 0)                                  # ... another teacher reads none
+        self.assertEqual(self.count(P1, "substitutions"), 1)                                  # the family of c1 reads it (the timetable shows it) ...
+        self.ok(ADMIN, ins % ("c2", "1", T2))
+        self.assertEqual(self.count(P1, "substitutions"), 1)                                  # ... and only of its own class, not of c2
+        self.assertEqual(self.count(T2, "substitutions"), 2)
+        self.assertEqual(self.count(ADMIN, "substitutions"), 2)
+        self.no("anon", "select 1 from substitutions;")
+        self.untouched(T2, "update substitutions set sub_name = 'x' where true;")             # the substitute cannot change or drop it
+        self.untouched(T2, "delete from substitutions where true;")
+        self.untouched(P1, "delete from substitutions where true;")
+        self.run_sql(f"update profiles set disabled_at = now() where id = '{T2}';")
+        try:
+            self.assertEqual(self.count(T2, "substitutions"), 0)                              # a disabled account reads nothing, even with a live token
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id = '{T2}';")
+        self.run_sql(f"update profiles set disabled_at = now() where id = '{T1}';")
+        try:
+            self.no(ADMIN, ins % ("c1", "4", T1))                                             # and a disabled teacher is not given a lesson
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id = '{T1}';")
+        self.ok(ADMIN, "delete from substitutions where true;")
+        self.assertEqual(self.count(T2, "substitutions"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

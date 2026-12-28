@@ -378,7 +378,7 @@ class CloudMixin:
         return {"label": new.academic_year, "terms": len(new.trimesters), "holidays": len(new.holidays)}
 
     # ------------------------------------------------------------------ "the administration changed something" notices
-    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end", "grades", "school")
+    _CHANGE_KINDS = ("timetable", "calendar", "students", "year_end", "grades", "school", "cover")
 
     def _changes_path(self):
         return self._need_store().root / "school_changes_seen.json"
@@ -395,6 +395,7 @@ class CloudMixin:
         k = f"{cfg['url']}|{cfg['uid']}"
         d[k] = max(int(upto), int(d.get(k) or 0))
         store.write_json(self._changes_path(), d)
+        self._covers_seen(cfg)
 
     def identity_locked(self) -> bool:
         """A teacher connected to a school has the name the administration gave the account (it is also what the class timetables and the school server match on): it is not typed and has no Ms/Mr."""
@@ -439,8 +440,14 @@ class CloudMixin:
             return quiet
         if first:
             rows = [r for r in rows if r.get("kind") != "students"]      # a list of names changing is only information: not worth a notice on a new computer
+        # Every teacher's page sees that SOME cover was written, so the notice is not taken from those rows: the teacher's own cover lessons are taken (they also feed his Today page)
+        # and the notice says so only when one of them is new to him.
+        upto = max((int(r["id"]) for r in rows), default=seen or 0)       # (a new cover is a new number too, so a notice hidden by «later» comes back for it)
+        rows = [r for r in rows if r.get("kind") != "cover"]
         kinds = sorted({r["kind"] for r in rows if r.get("kind") in self._CHANGE_KINDS}, key=self._CHANGE_KINDS.index)
-        return {"active": True, "kinds": kinds, "changes": len(rows), "upto": max((int(r["id"]) for r in rows), default=seen or 0), "first": first}
+        if self._covers_refresh(cfg):
+            kinds.append("cover")
+        return {"active": True, "kinds": kinds, "changes": len(rows), "upto": upto, "first": first}
 
     def school_changes_seen(self, upto) -> dict:
         """The teacher dismissed the notice ("later" does NOT call this; "not now, I have seen it" does)."""

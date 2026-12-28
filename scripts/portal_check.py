@@ -31,6 +31,7 @@ DB = {
     "lesson_changes": [{"day": "2026-11-29", "period": "1", "kind": "cancelled", "from_period": "", "subject": "", "teacher_name": "", "note": ""},
                        {"day": "2026-11-29", "period": "2", "kind": "moved", "from_period": "1", "subject": "Math", "teacher_name": "Mr Ahmed", "note": ""},
                        {"day": "2026-11-29", "period": "3", "kind": "cover", "from_period": "", "subject": "ICT", "teacher_name": "Mr Ahmed", "note": "for Ms Mona"}],
+    "substitutions": [{"day": "2026-11-29", "period": "3", "subject": "Physics", "sub_name": "Ms Mona"}],      # the administration's cover wins over the teacher's own cover of the same lesson
     "threads": [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}],
     "messages": [{"id": "m1", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "Ali did well today", "created_at": "2026-11-20T10:00:00Z"}],
     "thread_reads": [],
@@ -146,6 +147,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".tt-row.off .chip.red >> text=اتنقلت للحصة 2"); assert pg.evaluate("getComputedStyle(document.querySelector('.tt-row.off .tt-body b')).textDecorationLine") == "line-through", "a cancelled lesson is crossed out"
     assert pg.is_visible(".tt-row.changed >> text=اتنقلت من الحصة 1") and pg.is_visible(".tt-row.changed >> text=حصة تغطية"), "a moved lesson and a cover lesson are marked"; shot(pg, "05a-timetable-changes")
     assert pg.locator(".tt-row.changed").count() == 2 and not pg.is_visible(".tt-row.changed >> text=English"), "the moved lesson takes the place of the normal one"
+    assert pg.is_visible(".tt-row.changed >> text=Physics") and not pg.is_visible(".tt-row.changed >> text=ICT"), "the cover the administration gave replaces the teacher's own cover of that lesson"
     sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 12"); pg.wait_for_selector(".mo-wk >> text=12"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")

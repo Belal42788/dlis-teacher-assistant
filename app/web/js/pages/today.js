@@ -91,7 +91,9 @@ export async function renderToday(root) {
   const coverDialog = (d, structure) => openCover(d, structure, change);
   const moveDialog = (d, structure, s) => openMove(d, structure, s, change);
 
-  const sessionLabel = (s, structure) => { const room = structure.rooms.find((r) => r.id === s.room_id); return room ? roomLabel(room, structure) : s.room_id; };
+  // a cover lesson in a class this teacher does not teach has no room here: the server sends its name (and the lesson is only to be given, not logged or planned here)
+  const sessionLabel = (s, structure) => { const room = structure.rooms.find((r) => r.id === s.room_id); return room ? roomLabel(room, structure) : (getLang() === "ar" ? s.label_ar : s.label_en) || s.room_id; };
+  const strange = (s, structure) => !!s.school && !structure.rooms.some((r) => r.id === s.room_id);
 
   // one row of the day: the rail (the time, sitting on the line) and the lesson beside it. trackNow colours the line and fills the countdown.
   const slot = (x) => {
@@ -103,13 +105,12 @@ export async function renderToday(root) {
   };
 
   const nextBanner = (s, structure) => {
-    const room = structure.rooms.find((r) => r.id === s.room_id);
     return h("div", { class: "nextbar" },
       h("div", { class: "nb-cd" }, h("b", { class: "nb-num" }, "—"), h("small", { class: "nb-unit" })),
       h("div", { class: "nb-txt" }, h("div", { class: "nb-lab" }),
-        h("h2", {}, room ? roomLabel(room, structure) : s.room_id, " · ", t("ch_period_n", { n: s.shown_period || s.period })),
+        h("h2", {}, sessionLabel(s, structure), " · ", t("ch_period_n", { n: s.shown_period || s.period })),
         s.plan && s.plan.topic ? h("div", { class: "nb-plan" }, icon("file"), " ", s.plan.topic, s.plan.slides ? ` · ${t("tn_slides_n", { n: s.plan.slides })}` : "") : null),
-      h("div", { class: "nb-btns" },
+      strange(s, structure) ? null : h("div", { class: "nb-btns" },
         h("button", { class: "btn small primary", onClick: () => openLog(s) }, icon("file"), logged(s) ? t("log_edit") : t("log_lesson")),
         h("a", { class: "btn small", href: `#/docs?room=${s.room_id}` }, icon("spark"), t("nav_docs"))));
   };
@@ -128,23 +129,22 @@ export async function renderToday(root) {
         const last = lastLine(logInfo.last[s.room_id]);
         return h("div", { class: `lesson${s.extra ? " extra" : ""}${arrived && String(s.period) === arrived ? " arrive" : ""}${justLogged === `${s.room_id}|${s.period}` ? " just-logged" : ""}` },
           h("div", { class: "what" },
-            h("div", { class: "l1" }, h("b", {}, room ? roomLabel(room, structure) : s.room_id),
+            h("div", { class: "l1" }, h("b", {}, sessionLabel(s, structure)),
               s.kind ? h("span", { class: `kind ${s.kind}` }, t(`ch_kind_${s.kind}`)) : null),
-            h("div", { class: "l2" }, h("span", { class: "muted small" }, t("ch_period_n", { n: s.shown_period || s.period }), s.class_period ? h("span", { class: "own-no", title: t("ch_for_them_tip") }, " · ", t("ch_for_them", { n: s.class_period })) : null), h("span", { class: "muted small meta" }, t("students_n", { n: room?.student_count ?? 0 })),
-              s.note ? h("span", { class: "muted small" }, s.note) : null, plan, last)),
+            h("div", { class: "l2" }, h("span", { class: "muted small" }, t("ch_period_n", { n: s.shown_period || s.period }), s.class_period ? h("span", { class: "own-no", title: t("ch_for_them_tip") }, " · ", t("ch_for_them", { n: s.class_period })) : null), room ? h("span", { class: "muted small meta" }, t("students_n", { n: room.student_count ?? 0 })) : null,
+              s.note ? h("span", { class: "muted small" }, s.school ? t("cv_instead_of", { name: s.note }) : s.note) : null, plan, last)),
           h("div", { class: "acts" },
             h("div", { class: "cd" }, h("b", { class: "cd-n" }), h("small", { class: "cd-u" })),   // the time left: shown only while this lesson runs
             until,
-            h("button", { class: "btn small primary", onClick: () => openLog(s) }, icon("file"), logged(s) ? t("log_edit") : t("log_lesson")),
-            h("a", { class: "btn small act-docs", href: `#/docs?room=${s.room_id}` }, icon("spark"), t("nav_docs")),   // also only while it runs
-            moreMenu([menuItem(t("nav_docs"), null, { href: `#/docs?room=${s.room_id}`, icon: "file" }),
+            strange(s, structure) ? null : h("button", { class: "btn small primary", onClick: () => openLog(s) }, icon("file"), logged(s) ? t("log_edit") : t("log_lesson")),
+            strange(s, structure) ? null : h("a", { class: "btn small act-docs", href: `#/docs?room=${s.room_id}` }, icon("spark"), t("nav_docs")),   // also only while it runs
+            s.school ? null : moreMenu([menuItem(t("nav_docs"), null, { href: `#/docs?room=${s.room_id}`, icon: "file" }),      // the administration's cover is changed by the administration, not here
               isToday ? menuItem(t("ch_move"), () => moveDialog(d, structure, s), { icon: "timetable" }) : null,
               isToday ? menuItem(t("ch_cancel"), () => change({ action: "cancel", period: s.period }), { danger: true, icon: "trash" }) : null])));
       } })),
       ...(d.cancelled || []).map((s) => ({ start: s.start || "99", node: () => {
-        const room = structure.rooms.find((r) => r.id === s.room_id);
         return h("div", { class: "lesson cancelled" },
-          h("div", { class: "what" }, h("div", { class: "l1" }, h("b", {}, room ? roomLabel(room, structure) : s.room_id), h("span", { class: "kind cancelled" }, t("ch_cancelled")))),
+          h("div", { class: "what" }, h("div", { class: "l1" }, h("b", {}, sessionLabel(s, structure)), h("span", { class: "kind cancelled" }, t("ch_cancelled")))),
           h("div", { class: "acts" }, h("button", { class: "btn small ghost", onClick: () => change({ action: "uncancel", period: s.period }) }, t("ch_undo"))));
       } })),
       ...(d.duties || []).map((u) => ({ start: u.start, end: u.end, live: true, tone: "var(--pencil)", label: t(`duty_${u.kind}`), banner: () => dutyBanner(u), node: (until) => h("div", { class: "lesson duty" },

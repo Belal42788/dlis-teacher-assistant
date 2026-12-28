@@ -31,7 +31,8 @@ def sessions_on(d: date, tt: Timetable, cal: AcademicCalendar, structure: Struct
         p = next((x for x in tt.periods if x.name == str(extra.get("period"))), None)
         room_id = extra.get("room_id", "")
         if p and room_id in rooms:
-            out.append({**_session(p, room_id, rooms, extra=True, own=stage_times(structure, rooms[room_id].grade_id, stages), periods=tt.periods), "kind": extra.get("kind", ""), "note": extra.get("note", "")})
+            out.append({**_session(p, room_id, rooms, extra=True, own=stage_times(structure, rooms[room_id].grade_id, stages), periods=tt.periods), "kind": extra.get("kind", ""), "note": extra.get("note", ""),
+                    **({"school": True, "label_en": extra.get("label_en", ""), "label_ar": extra.get("label_ar", "")} if extra.get("school") else {})})
     order = {p.name: i for i, p in enumerate(tt.periods)}
     out.sort(key=lambda s: order.get(s["period"], 99))
     return out

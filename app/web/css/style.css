@@ -1375,6 +1375,9 @@ html.still *, html.still *::before, html.still *::after { animation: none !impor
 /* ---------- Class timetables (administration): subject on top, teacher small underneath ---------- */
 .ctt-bar { align-items: end; gap: 1rem; margin-bottom: .8rem; }
 .ctt-bar .field { min-width: 16rem; margin: 0; }
+table.grid.cv td { vertical-align: top; padding: .55rem .6rem; }
+table.grid.cv td select { appearance: auto; -webkit-appearance: auto; display: block; text-align: start; text-align-last: start; font-size: 1rem; padding: .45em .6em; min-height: 44px; }
+table.grid.cv .cv-l { margin: .2rem 0; }
 table.grid.ctt td.ctt-cell { padding: .3rem; vertical-align: top; min-width: 7.5rem; }
 table.grid.ctt td.ctt-cell input { width: 100%; box-sizing: border-box; border: 1px solid #e3ebf2; border-radius: 8px; background: #fff; }
 table.grid.ctt td.ctt-cell .ctt-sub { min-height: 40px; font-weight: 700; font-size: 1rem; margin-bottom: .25rem; border-inline-start: 6px solid transparent; }

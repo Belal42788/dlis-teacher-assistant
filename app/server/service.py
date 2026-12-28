@@ -47,6 +47,7 @@ from .revision_service import RevisionMixin
 from .scheme_service import SchemeMixin
 from .tools_service import ToolsMixin
 from .class_timetable_service import ClassTimetableMixin
+from .cover_service import CoverMixin
 from .admin_panel_service import AdminPanelMixin
 from .grade_settings_service import GradeSettingsMixin
 from .teacher_accounts_service import TeacherAccountsMixin
@@ -74,7 +75,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, CoverMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")
@@ -153,7 +154,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
 
     # ------------------------------------------------------------ how the app is used (stays on this computer: page counts and the teacher's own notes, no names)
     PAGE_IDS = ("today", "timetable", "calendar", "tasks", "reminders", "scheme", "docs", "tools", "library", "chat", "classes", "log", "progress", "grades", "results", "resultsadmin",
-                "behavior", "seating", "insights", "announcements", "messages", "bank", "followup", "admin", "classtt", "map", "settings", "help")   # a test keeps this equal to the pages in main.js
+                "behavior", "seating", "insights", "announcements", "messages", "bank", "followup", "admin", "classtt", "cover", "map", "settings", "help")   # a test keeps this equal to the pages in main.js
 
     def record_usage(self, page: str) -> dict:
         if page in self.PAGE_IDS:
@@ -676,7 +677,8 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
         cal = self._calendar_service()
         self._seed_timetable(store)
         tt = self._with_fixed(store.load_timetable())
-        sessions = sessions_on(d, tt, cal, store.load_structure(), self._bell_stages())
+        tt, structure = self._with_covers(tt, store.load_structure(), d.isoformat())       # the cover lessons the administration gave this teacher (in memory only)
+        sessions = sessions_on(d, tt, cal, structure, self._bell_stages())
         bell = self._bell()
         duties, cancelled_duties = [], []
         if cal.is_school_day(d):
@@ -697,7 +699,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
             "holiday": holiday.model_dump() if holiday else None,
             "events": cal.events_on(d),
             "sessions": sessions,
-            "cancelled": cancelled_on(d, tt, store.load_structure(), self._bell_stages()) if cal.is_school_day(d) else [],
+            "cancelled": cancelled_on(d, tt, structure, self._bell_stages()) if cal.is_school_day(d) else [],
             "changed": bool(tt.overrides.get(d.isoformat())),
             "periods": [p.model_dump() for p in tt.periods],
             "duties": duties,
