@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from ..core.errors import AppError
+from ..core.ordering import natural_key
 from ..core.timetable import sessions_on
 
 
@@ -20,7 +21,7 @@ class SchemeMixin:
         weeks = []
         for w in cal.trimester_weeks(tri):
             n = str(w["number"])
-            taught = sorted({e["topic"] for e in log if w["start"] <= e.get("date", "") <= w["end"] and e.get("topic")})
+            taught = sorted({e["topic"] for e in log if w["start"] <= e.get("date", "") <= w["end"] and e.get("topic")}, key=natural_key)
             weeks.append({"week": w["number"], "start": w["start"], "end": w["end"], "school_days": w["school_days"],
                           "holiday": next((h["name"] for h in w["holidays"] if h["name"]), ""),
                           "topic": titles.get(n, ""), "pages": extra.get(n, {}).get("pages", ""), "source_id": extra.get(n, {}).get("source_id", ""),

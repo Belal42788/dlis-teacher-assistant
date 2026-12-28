@@ -1,9 +1,9 @@
 """Stages, grades and rooms: build from presets, validate, keep everything consistent."""
 from __future__ import annotations
 
-import re
 
 from .errors import AppError
+from .ordering import natural_key
 from .models import AgeBand, Grade, GradeSettings, Room, Stage, Structure, is_safe_id
 from .presets import GRADE_PRESET_BY_ID, GRADE_PRESETS, ROOM_LETTERS, STAGE_PRESETS
 
@@ -63,20 +63,15 @@ def normalize(s: Structure) -> Structure:
     return sort_structure(s)
 
 
-def _natural(text: str) -> list:
-    """'Grade 10 B' sorts after 'Grade 9 A' (numbers compared as numbers, not letters)."""
-    return [int(p) if p.isdigit() else p.casefold() for p in re.split(r"(\d+)", text or "")]
-
-
 def sort_structure(s: Structure) -> Structure:
     """Youngest first: KG1, KG2, Grade 1 ... Grade 12, and A, B, C inside each grade."""
     stage_rank = {p["id"]: p["order"] for p in STAGE_PRESETS}
-    s.stages.sort(key=lambda x: (stage_rank.get(x.id, 100 + x.order), _natural(x.name)))
+    s.stages.sort(key=lambda x: (stage_rank.get(x.id, 100 + x.order), natural_key(x.name)))
     grade_rank = {g["id"]: g["order"] for g in GRADE_PRESETS}
     srank = {x.id: i for i, x in enumerate(s.stages)}
-    s.grades.sort(key=lambda g: (srank.get(g.stage_id, 99), grade_rank.get(g.id, 100 + g.order), _natural(g.name)))
+    s.grades.sort(key=lambda g: (srank.get(g.stage_id, 99), grade_rank.get(g.id, 100 + g.order), natural_key(g.name)))
     grank = {g.id: i for i, g in enumerate(s.grades)}
-    s.rooms.sort(key=lambda r: (grank.get(r.grade_id, 999), _natural(r.name)))
+    s.rooms.sort(key=lambda r: (grank.get(r.grade_id, 999), natural_key(r.name)))
     return s
 
 

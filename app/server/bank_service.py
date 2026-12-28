@@ -9,6 +9,7 @@ from datetime import date
 
 from ..core import documents as D
 from ..core.errors import AppError
+from ..core.ordering import natural_key
 
 LEVELS = ("easy", "medium", "hard")
 MAX_BANK = 5000
@@ -70,7 +71,7 @@ class BankMixin:
         grade = str(q.get("grade_id", ""))
         rows = self._bank_filter(data, grade, str(q.get("topic", "")), str(q.get("level", "")), str(q.get("search", "")), str(q.get("quiz", "")))
         rows.sort(key=lambda e: (e.get("added", ""), e["id"]), reverse=True)
-        topics = sorted({e.get("topic", "") for e in data["questions"] if e.get("topic") and (not grade or e["grade_id"] == grade)})
+        topics = sorted({e.get("topic", "") for e in data["questions"] if e.get("topic") and (not grade or e["grade_id"] == grade)}, key=natural_key)
         return {"items": [self._bank_view(e) for e in rows[:500]], "found": len(rows), "total": len(data["questions"]), "topics": topics}
 
     def bank_topics(self, q: dict) -> dict:
@@ -89,7 +90,7 @@ class BankMixin:
                 c["used"] += 1
             for label in {u.get("quiz", "") for u in e.get("used") or []} - {""}:
                 quizzes[label] = quizzes.get(label, 0) + 1
-        ordered = sorted(cards.values(), key=lambda c: (c["topic"] == "", c["topic"].lower()))
+        ordered = sorted(cards.values(), key=lambda c: (c["topic"] == "", natural_key(c["topic"])))
         return {"cards": ordered, "total": len(rows), "used": sum(c["used"] for c in ordered),
                 "quizzes": [{"quiz": k, "count": v} for k, v in sorted(quizzes.items(), reverse=True)]}
 

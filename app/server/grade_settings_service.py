@@ -5,9 +5,10 @@ from __future__ import annotations
 import urllib.parse
 
 from ..core.errors import AppError
+from ..core.ordering import natural_key
 from ..core import school_config as SC
 from ..core.models import AgeBand, Settings
-from ..core.presets import GRADE_PRESETS
+from ..core.presets import GRADE_PRESET_BY_ID, GRADE_PRESETS
 
 _q = urllib.parse.quote
 _BANDS = {b.value for b in AgeBand}
@@ -21,7 +22,8 @@ class GradeSettingsMixin:
     # ------------------------------------------------------------------ the administration writes them
     def admin_grade_settings(self) -> dict:
         c = self._ap()
-        rows = self._ap_select(c, "grade_settings", "select=grade_id,subject,period_minutes,textbook,lms_stage_name,age_band&order=grade_id,subject&limit=1000")
+        rows = sorted(self._ap_select(c, "grade_settings", "select=grade_id,subject,period_minutes,textbook,lms_stage_name,age_band&limit=1000"),
+                      key=lambda r: (GRADE_PRESET_BY_ID.get(r["grade_id"], {}).get("order", 99), natural_key(r["subject"])))
         return {"rows": rows, "grades": [{"id": g["id"], "name": g["name"], "name_ar": g["name_ar"], "age_band": g["age_band"]} for g in GRADE_PRESETS], "bands": sorted(_BANDS)}
 
     def admin_grade_setting_save(self, b: dict) -> dict:

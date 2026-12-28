@@ -42,10 +42,10 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 320 |
-| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 210 |
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 321 |
+| `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 212 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 360 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 358 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
 | `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
 | `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
@@ -54,7 +54,7 @@ Feature files (each is a mixin of `Service`):
 | `CodesMixin` | `app/server/codes_service.py` | 201 |
 | `BellMixin` | `app/server/bell_service.py` | 104 |
 | `SoundsMixin` | `app/server/sounds_service.py` | 99 |
-| `BankMixin` | `app/server/bank_service.py` | 227 |
+| `BankMixin` | `app/server/bank_service.py` | 228 |
 | `HealthMixin` | `app/server/health_service.py` | 61 |
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
@@ -62,10 +62,10 @@ Feature files (each is a mixin of `Service`):
 | `InsightsMixin` | `app/server/grades_service.py` | 368 |
 | `GradesMixin` | `app/server/grades_service.py` | 368 |
 | `ResultsMixin` | `app/server/results_service.py` | 217 |
-| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 156 |
+| `ResultsAdminMixin` | `app/server/results_admin_service.py` | 157 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
-| `SchemeMixin` | `app/server/scheme_service.py` | 152 |
+| `SchemeMixin` | `app/server/scheme_service.py` | 153 |
 | `LibraryMixin` | `app/server/library_service.py` | 589 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 83 |
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |

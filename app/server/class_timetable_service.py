@@ -9,6 +9,7 @@ import urllib.parse
 
 from ..core.errors import AppError
 from ..core.models import SCHOOL_WEEK, is_safe_id
+from ..core.ordering import class_key
 from ..core.presets import COMMON_SUBJECTS, GRADE_PRESET_BY_ID
 from ..core.structure_service import build_from_selection
 from .teacher_accounts_service import name_key, unique_names
@@ -24,10 +25,7 @@ def class_label(rid: str, lang: str = "en") -> str:
     return f"{g['name_ar'] if lang == 'ar' else g['name']} {m[2].upper()}" if g else rid
 
 
-def _order(rid: str):
-    m = _ROOM.fullmatch(rid)
-    g = GRADE_PRESET_BY_ID.get(m[1]) if m else None
-    return (g["order"] if g else 99, m[2] if m else rid)
+_order = class_key        # youngest class first; the same order everywhere (app/core/ordering.py)
 
 
 def _text(v, n=60) -> str:

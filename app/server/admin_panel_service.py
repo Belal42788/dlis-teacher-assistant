@@ -8,6 +8,7 @@ import urllib.parse
 from datetime import datetime, timezone
 
 from ..core.errors import AppError
+from ..core.ordering import class_key
 from .grades_service import norm_name
 
 _q = urllib.parse.quote
@@ -185,7 +186,7 @@ class AdminPanelMixin:
 
     def admin_classes(self) -> dict:
         c = self._ap()
-        rows = self._ap_select(c, "classes", "select=id,name,name_en,grade_id,archived_at&order=id&limit=500")
+        rows = sorted(self._ap_select(c, "classes", "select=id,name,name_en,grade_id,archived_at&limit=500"), key=lambda r: class_key(r["id"]))
         try:                                                       # counted by the server; a server older than this view counts the rows itself
             counts = {r["class_id"]: r["students"] for r in c.select("class_student_counts", "select=class_id,students&limit=1000")}
         except AppError:

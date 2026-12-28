@@ -8,6 +8,7 @@ from ..core import presets
 from ..core import result_certificate as RC
 from ..core import results as R
 from ..core.errors import AppError
+from ..core.ordering import class_key
 from ..core.paths import resources_dir
 from .class_timetable_service import class_label
 from .cloud_service import _cloud_log
@@ -34,7 +35,7 @@ class ResultsAdminMixin:
         """The classes on the school server that have students."""
         _admin(self)
         rows = self._cloud_client().select("students", "select=class_id&limit=20000")
-        ids = sorted({r["class_id"] for r in rows if r.get("class_id")})
+        ids = sorted({r["class_id"] for r in rows if r.get("class_id")}, key=class_key)
         return {"classes": ids}
 
     def _release_row(self, c, class_id: str, tri: int) -> list:
