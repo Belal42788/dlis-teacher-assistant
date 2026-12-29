@@ -1,4 +1,4 @@
-"""Batch J: what the teacher clears reaches the parents' portal, a grade outside its range never gets in, nothing crashes on 'inf', and a sheet nobody received is not 'uploaded'."""
+"""What the teacher clears reaches the parents' portal, a grade outside its range never gets in, nothing crashes on 'inf', and a sheet nobody received is not 'uploaded'."""
 import base64
 from unittest import mock
 
@@ -15,7 +15,7 @@ class Fake:
     def delete(self, table, q): self.calls.append(("delete", q))
 
 
-class TestGradesBatchJ(AiCase):
+class TestGradesUploadRules(AiCase):
     base = {"room_id": "g4-a", "trimester": 0, "week": 3}
 
     def upload(self, students):

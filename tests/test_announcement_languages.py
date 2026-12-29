@@ -1,4 +1,4 @@
-"""Batch L: an announcement has an Arabic side and an English side (title, text, picture); one side is enough."""
+"""An announcement has an Arabic side and an English side (title, text, picture); one side is enough."""
 from unittest import mock
 
 from helpers import AiCase
@@ -30,7 +30,7 @@ class Fake:
     def remove_object(self, bucket, path): self.calls.append(("remove", path))
 
 
-class TestAnnouncementsBatchL(AiCase):
+class TestAnnouncementLanguages(AiCase):
     def run_with(self, fake, fn, role="admin"):
         cfg = {"role": role, "url": "http://x", "key": "k", "refresh": "r"}
         with mock.patch.object(self.svc, "_cloud_cfg", return_value=cfg), mock.patch.object(self.svc, "_cloud_client", return_value=fake), \

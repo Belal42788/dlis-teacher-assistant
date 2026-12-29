@@ -1,4 +1,4 @@
-"""Batch K: a new parent code for one student, one teacher written two ways is one teacher, a teacher in two classes at once is warned about,
+"""A new parent code for one student, one teacher written two ways is one teacher, a teacher in two classes at once is warned about,
 and a lesson cannot be 'un-cancelled' on top of another one."""
 import json
 from datetime import date
@@ -21,7 +21,7 @@ class Fake:
     def update(self, table, q, row): self.calls.append(("update", table, q, row))
 
 
-class TestBatchK(AiCase):
+class TestReissueAndLessonUndo(AiCase):
     def patched(self, role, fake):
         return mock.patch.object(self.svc, "_cloud_cfg", return_value={"role": role}), mock.patch.object(self.svc, "_cloud_client", return_value=fake)
 

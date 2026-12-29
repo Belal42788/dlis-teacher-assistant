@@ -1,4 +1,4 @@
-"""Batch M: the final result = each weekly part averaged on its own, turned into a mark out of 85, plus the 15 marks the teacher writes."""
+"""The final result = each weekly part averaged on its own, turned into a mark out of 85, plus the 15 marks the teacher writes."""
 from pathlib import Path
 from unittest import mock
 

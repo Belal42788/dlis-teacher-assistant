@@ -1,4 +1,4 @@
-"""Batch N: the administration links a parent to a student by email, or removes a link."""
+"""The administration links a parent to a student by email, or removes a link."""
 import re
 from unittest import mock
 

@@ -4,7 +4,7 @@ from unittest import mock
 
 from helpers import AiCase
 from app.core.errors import AppError
-from test_batch_p import AdminServer
+from test_results_publishing import AdminServer
 
 OLD = [{"min": 85, "ar": "ممتاز", "en": "Excellent"}, {"min": 0, "ar": "ضعيف", "en": "Weak"}]
 NEW = [{"min": 90, "ar": "ممتاز", "en": "Excellent"}, {"min": 60, "ar": "جيد", "en": "Good"}, {"min": 0, "ar": "ضعيف", "en": "Weak"}]

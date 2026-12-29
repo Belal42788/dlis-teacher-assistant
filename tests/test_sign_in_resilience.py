@@ -1,4 +1,4 @@
-"""Batch I: a half-received answer is a bad connection (not a crash), a lost renewal is asked once more, and a new sign-in is never kept only in memory."""
+"""A half-received answer is a bad connection (not a crash), a lost renewal is asked once more, and a new sign-in is never kept only in memory."""
 import http.client
 import io
 import unittest

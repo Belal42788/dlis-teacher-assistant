@@ -1,4 +1,4 @@
-"""Batch P: results must not reach the families wrongly - publishing a class that is not complete, a subject kept twice, a student who left,
+"""Results must not reach the families wrongly - publishing a class that is not complete, a subject kept twice, a student who left,
 two teachers of one subject, and a half-written weekly upload."""
 import re
 import urllib.parse

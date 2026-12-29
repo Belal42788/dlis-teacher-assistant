@@ -1,4 +1,4 @@
-"""Batch R: nothing is fixed at 85 / 15 / 100 - the marks come from app/core/school_config.py (the school's, or one subject's own),
+"""Nothing is fixed at 85 / 15 / 100 - the marks come from app/core/school_config.py (the school's, or one subject's own),
 every part of the weekly sheet can be taken away, and the result certificate prints the parts as columns with each subject's own maximum."""
 import re
 import unittest
@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import AiCase  # noqa: F401  (the shared header: no real internet in tests)
-from test_batch_p import Server, TeacherCase
+from test_results_publishing import Server, TeacherCase
 
 from app.core import result_certificate as RC
 from app.core import results as R
