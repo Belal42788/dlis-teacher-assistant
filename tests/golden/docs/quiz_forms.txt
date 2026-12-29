@@ -1,0 +1,23 @@
+function createQuiz() {
+  var form = FormApp.create("Unit 1 quiz");
+  form.setIsQuiz(true);
+  var it;
+  it = form.addMultipleChoiceItem().setTitle("What is a computer?").setPoints(1).setRequired(false);
+  it.setChoices([it.createChoice("A machine", true), it.createChoice("A fruit", false), it.createChoice("A planet", false)]);
+  it = form.addMultipleChoiceItem().setTitle("The sun is cold.").setPoints(1).setRequired(false);
+  it.setChoices([it.createChoice("True", false), it.createChoice("False", true)]);
+  it = form.addListItem().setTitle("Match the words — cat").setPoints(1).setRequired(false);
+  it.setChoices([it.createChoice("animal", true), it.createChoice("vehicle", false), it.createChoice("flower", false)]);
+  it = form.addListItem().setTitle("Match the words — car").setPoints(1).setRequired(false);
+  it.setChoices([it.createChoice("animal", false), it.createChoice("vehicle", true), it.createChoice("flower", false)]);
+  it = form.addListItem().setTitle("Match the words — rose").setPoints(1).setRequired(false);
+  it.setChoices([it.createChoice("animal", false), it.createChoice("vehicle", false), it.createChoice("flower", true)]);
+  it = form.addTextItem().setTitle("Fill the blank: The ____ is the brain of the computer.").setPoints(1).setRequired(false);
+  it.setGeneralFeedback(FormApp.createFeedback().setText("Answer: CPU").build());
+  it = form.addParagraphTextItem().setTitle("Explain why we back up files.").setPoints(1).setRequired(false);
+  it.setGeneralFeedback(FormApp.createFeedback().setText("Answer: To avoid losing them.").build());
+  it = form.addParagraphTextItem().setTitle("ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية").setPoints(1).setRequired(false);
+  it.setGeneralFeedback(FormApp.createFeedback().setText("Answer: A").build());
+  Logger.log('Edit: ' + form.getEditUrl());
+  Logger.log('Students: ' + form.getPublishedUrl());
+}

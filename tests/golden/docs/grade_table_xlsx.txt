@@ -1,0 +1,13 @@
+SHEET Grades rtl=False freeze=A3 merged=['A1:C1']
+WIDTH A=6.0
+WIDTH B=38.0
+WIDTH C=12.0
+A1 'ICT - 4 A - Term 1 Week 2' bold=True color=None fill=00000000 border=None
+A2 '#' bold=True color=00FFFFFF fill=002F82A8 border=thin
+B2 'Student' bold=True color=00FFFFFF fill=002F82A8 border=thin
+C2 'Grade' bold=True color=00FFFFFF fill=002F82A8 border=thin
+A3 1 bold=False color=Values must be of type <class 'str'> fill=00000000 border=thin
+B3 'Sara Ali' bold=False color=Values must be of type <class 'str'> fill=00000000 border=thin
+C3 10 bold=False color=Values must be of type <class 'str'> fill=00000000 border=thin
+A4 2 bold=False color=Values must be of type <class 'str'> fill=00000000 border=thin
+B4 'Omar Samy' bold=False color=Values must be of type <class 'str'> fill=00000000 border=thin

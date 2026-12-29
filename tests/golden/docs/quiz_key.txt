@@ -1,0 +1,127 @@
+SECTION 0 margins=777240,777240
+  HEADER P style=normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=normal align=LEFT (0) indent=0 before=0 after=0 bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+TABLE style=None rows=1 borders=False
+  CELL 0,0 fill=None width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=1
+      R '' bold=None italic=None underline=None size=None font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 0,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=0 after=0 bidi=False pictures=0
+      R 'ICT Department' bold=True italic=None underline=None size=215900 font=None color=1F3A5F
+    P style=normal align=CENTER (1) indent=None before=25400 after=0 bidi=False pictures=0
+      R 'Grade 4 - Trimester 1' bold=True italic=None underline=None size=165100 font=None color=None
+    P style=normal align=CENTER (1) indent=None before=25400 after=0 bidi=False pictures=0
+      R 'Quiz 2: Week 3' bold=True italic=None underline=None size=165100 font=None color=None
+  CELL 0,2 fill=None width=None
+    P style=normal align=RIGHT (2) indent=None before=0 after=0 bidi=False pictures=1
+      R '' bold=None italic=None underline=None size=None font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+TABLE style=None rows=2 borders=False
+  CELL 0,0 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Name: ' bold=True italic=None underline=None size=152400 font=None color=None
+      R '__________________________________' bold=None italic=None underline=None size=152400 font=None color=7A8FA8
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 0,1 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Grade / Class: ' bold=True italic=None underline=None size=152400 font=None color=None
+      R '__________________' bold=None italic=None underline=None size=152400 font=None color=7A8FA8
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 0,2 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Date: ' bold=True italic=None underline=None size=152400 font=None color=None
+      R '______________' bold=None italic=None underline=None size=152400 font=None color=7A8FA8
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,0 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Read each question. Circle the correct answer.' bold=None italic=True underline=None size=139700 font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,1 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Read each question. Circle the correct answer.' bold=None italic=True underline=None size=139700 font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,2 fill=eaf2fb width=None
+    P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+      R 'Score:  ____ / 6' bold=True italic=None underline=None size=152400 font=None color=None
+P style=normal align=None indent=None before=0 after=0 bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '1. What is a computer?' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'a) A machine' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'b) A fruit' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'c) A planet' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '2. The sun is cold.' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'a) True' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'b) False' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '3. Match the words' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R '1) cat' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R '2) car' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R '3) rose' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'a) vehicle' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'b) flower' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=12700 bidi=False pictures=0
+  R 'c) animal' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '4. Fill the blank: The ____ is the brain of the computer.' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '5. Explain why we back up files.' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=25400 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=25400 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=25400 bidi=False pictures=0
+  R '6. ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=25400 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=279400 before=76200 after=25400 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R '' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=50800 bidi=False pictures=0
+  R 'Answer key' bold=True italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '1-A' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '2-B' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '3- 1-c 2-a 3-b' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '4- CPU' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '5- To avoid losing them.' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=LEFT (0) indent=0 before=76200 after=12700 bidi=False pictures=0
+  R '6- A' bold=False italic=None underline=False size=152400 font=None color=None
+P style=normal align=CENTER (1) indent=None before=76200 after=0 bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=CENTER (1) indent=None before=76200 after=0 bidi=False pictures=0
+  R 'Good luck!  Do your best.' bold=True italic=None underline=None size=139700 font=None color=1F3A5F
+  R '' bold=None italic=None underline=None size=None font=None color=None
+IMAGES [37976, 60863]

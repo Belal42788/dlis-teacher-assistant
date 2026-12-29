@@ -1,0 +1,71 @@
+SECTION 0 margins=914400,914400
+  HEADER P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=None indent=2317750 before=15875 after=None bidi=False pictures=2
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R 'ICT' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'Department' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'Grade' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '4' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'Trimester' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '1' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'week' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '3' bold=True italic=None underline=True size=177800 font=None color=None
+  R ':' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'Revision Sheet: Unit 2' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=0 before=101600 after=50800 bidi=False pictures=0
+  R 'Key words' bold=True italic=None underline=None size=177800 font=None color=2F82A8
+TABLE style=Normal Table rows=4 borders=True
+  CELL 0,0 fill=2F82A8 width=2600
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Word' bold=True italic=None underline=None size=139700 font=None color=FFFFFF
+  CELL 0,1 fill=2F82A8 width=6800
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Meaning' bold=True italic=None underline=None size=139700 font=None color=FFFFFF
+  CELL 1,0 fill=None width=2600
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'CPU' bold=True italic=None underline=None size=139700 font=None color=None
+  CELL 1,1 fill=None width=6800
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'the brain' bold=None italic=None underline=None size=139700 font=None color=None
+  CELL 2,0 fill=EEF6FA width=2600
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'RAM' bold=True italic=None underline=None size=139700 font=None color=None
+  CELL 2,1 fill=EEF6FA width=6800
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'memory' bold=None italic=None underline=None size=139700 font=None color=None
+  CELL 3,0 fill=None width=2600
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Disk' bold=True italic=None underline=None size=139700 font=None color=None
+  CELL 3,1 fill=None width=6800
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'storage' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=0 before=152400 after=50800 bidi=False pictures=0
+  R 'Remember' bold=True italic=None underline=None size=177800 font=None color=2F82A8
+P style=Normal align=None indent=127000 before=0 after=38100 bidi=False pictures=0
+  R '•  Save often' bold=False italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=127000 before=0 after=38100 bidi=False pictures=0
+  R '•  Use a strong password' bold=False italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=0 before=152400 after=50800 bidi=False pictures=0
+  R 'Check yourself' bold=True italic=None underline=None size=177800 font=None color=2F82A8
+P style=Normal align=None indent=0 before=0 after=25400 bidi=False pictures=0
+  R '1. What is a CPU?' bold=True italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=177800 before=0 after=76200 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=None size=127000 font=None color=9BB7C6
+P style=Normal align=None indent=0 before=0 after=25400 bidi=False pictures=0
+  R '2. Name an input device' bold=True italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=177800 before=0 after=76200 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=None size=127000 font=None color=9BB7C6
+P style=Normal align=None indent=0 before=177800 after=50800 bidi=False pictures=0
+  R 'Answers' bold=True italic=None underline=None size=177800 font=None color=1F2A5C
+P style=Normal align=None indent=127000 before=0 after=25400 bidi=False pictures=0
+  R '1. Processor' bold=False italic=None underline=None size=146050 font=None color=None
+IMAGES [8728, 11395]

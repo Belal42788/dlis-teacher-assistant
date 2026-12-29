@@ -1,0 +1,63 @@
+SECTION 0 margins=889000,889000
+  HEADER P style=None align=None indent=None before=None after=None bidi=False pictures=0
+P style=None align=LEFT (0) indent=None before=None after=127000 bidi=False pictures=1
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Trimester 2 Plan' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Department: Math' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Grade ( KG 1 )' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Academic Year: 2026-2027' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=None indent=None before=127000 after=50800 bidi=False pictures=0
+  R 'Text books:' bold=True italic=None underline=True size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=127000 bidi=False pictures=0
+  R '_____________________________________________' bold=None italic=None underline=None size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=50800 bidi=False pictures=0
+  R 'PLAN:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+TABLE style=None rows=2 borders=True
+  CELL 0,0 fill=E2EFDA width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week' bold=True italic=None underline=None size=177800 font=Calibri color=None
+  CELL 0,1 fill=E2EFDA width=6000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Lesson' bold=True italic=None underline=None size=177800 font=Calibri color=None
+  CELL 1,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 1' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 1/1 to 5/1' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 1,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Numbers' bold=False italic=None underline=None size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=76200 bidi=False pictures=0
+TABLE style=None rows=1 borders=True
+  CELL 0,0 fill=None width=9000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Instructional Strategies:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '1.  Brain storming' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t5.  Reading' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '2.  Critical thinking' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t6.  Guided discussion' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '3.  Storytelling' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t7.  Independent Work' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '4.  Movies' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t8.  Lecture' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Evaluation Strategies, Quizzes, Other Assessment Tools:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Homework (5 times a week)' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Quiz (Weekly). All quizzed topics will be written on LMS weekly plan.' bold=None italic=None underline=None size=127000 font=Calibri color=None
+IMAGES [60701]

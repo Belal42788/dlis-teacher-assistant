@@ -1,0 +1,88 @@
+SECTION 0 margins=914400,914400
+  HEADER P style=normal align=RIGHT (2) indent=0 before=0 after=0 bidi=False pictures=0
+  HEADER   R 'ICT Department' bold=True italic=True underline=False size=152400 font=Aptos color=000000
+  HEADER P style=normal align=LEFT (0) indent=0 before=0 after=0 bidi=False pictures=0
+  HEADER   R '\t\tRevision Pack-Trimester 2-Grade (4)' bold=True italic=True underline=False size=152400 font=Aptos color=000000
+  HEADER   R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=None after=None bidi=False pictures=2
+  R '' bold=None italic=None underline=None size=None font=None color=None
+  R '                                 ' bold=None italic=None underline=None size=None font=None color=None
+  R '' bold=None italic=None underline=None size=None font=None color=None
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R 'Final Trimester 2 Revision Pack – Covered Material Report' bold=None italic=None underline=None size=171450 font=Times New Roman color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R 'Academic Year: ' bold=None italic=None underline=None size=None font=Times New Roman color=None
+  R '2026-2027' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R 'Grade Level: ' bold=None italic=None underline=None size=None font=Times New Roman color=None
+  R '4' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R 'Subject: ' bold=None italic=None underline=None size=None font=Times New Roman color=None
+  R 'ICT' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R 'Teacher’s Name: ' bold=None italic=None underline=None size=None font=Times New Roman color=None
+  R 'Mr Bilal' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=177800 after=0 bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+TABLE style=None rows=6 borders=False
+  CELL 0,0 fill=d3d3d3 width=None
+    P style=normal align=CENTER (1) indent=None before=None after=None bidi=False pictures=0
+      R 'Unit / Chapter' bold=None italic=None underline=None size=127000 font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 0,1 fill=d3d3d3 width=None
+    P style=normal align=CENTER (1) indent=None before=None after=None bidi=False pictures=0
+      R 'Lesson Title' bold=None italic=None underline=None size=127000 font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 0,2 fill=d3d3d3 width=None
+    P style=normal align=CENTER (1) indent=None before=None after=None bidi=False pictures=0
+      R 'Book Pages' bold=None italic=None underline=None size=127000 font=None color=None
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,0 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R 'Unit 1' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R 'Lesson 1' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,2 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '1-5' bold=None italic=None underline=None size=None font=None color=None
+  CELL 2,0 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R 'Unit 2' bold=None italic=None underline=None size=None font=None color=None
+  CELL 2,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R 'Lesson 2' bold=None italic=None underline=None size=None font=None color=None
+  CELL 2,2 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '6-9' bold=None italic=None underline=None size=None font=None color=None
+  CELL 3,0 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 3,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 3,2 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 4,0 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 4,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 4,2 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 5,0 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 5,1 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+  CELL 5,2 fill=None width=None
+    P style=normal align=CENTER (1) indent=None before=None after=101600 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=None font=None color=None
+P style=normal align=None indent=None before=None after=None bidi=False pictures=0
+  R '' bold=None italic=None underline=None size=None font=None color=None
+IMAGES [28638, 219245]

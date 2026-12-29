@@ -1,0 +1,43 @@
+SECTION 0 margins=685800,685800
+  HEADER P style=Header align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=1
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'Notes for week 3' bold=True italic=None underline=None size=203200 font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'DLIS · ICT · Mr Bilal' bold=None italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'TITLE LINE:' bold=True italic=None underline=None size=None font=None color=None
+P style=List Bullet align=None indent=None before=None after=None bidi=False pictures=0
+  R 'first point' bold=None italic=None underline=None size=None font=None color=None
+P style=List Bullet align=None indent=None before=None after=None bidi=False pictures=0
+  R 'second point' bold=None italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'plain line' bold=None italic=None underline=None size=None font=None color=None
+TABLE style=Table Grid rows=3 borders=False
+  CELL 0,0 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Name' bold=True italic=None underline=None size=None font=None color=None
+  CELL 0,1 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Mark' bold=True italic=None underline=None size=None font=None color=None
+  CELL 1,0 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Sara' bold=None italic=None underline=None size=None font=None color=None
+  CELL 1,1 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R '10' bold=None italic=None underline=None size=None font=None color=None
+  CELL 2,0 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R 'Omar' bold=None italic=None underline=None size=None font=None color=None
+  CELL 2,1 fill=None width=5040
+    P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+      R '9' bold=None italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=RIGHT (2) indent=None before=None after=None bidi=True pictures=0
+  R 'مرحبا بكم في المدرسة' bold=None italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'Summary:' bold=True italic=None underline=None size=None font=None color=None
+P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+  R 'bye' bold=None italic=None underline=None size=None font=None color=None
+IMAGES [303058]

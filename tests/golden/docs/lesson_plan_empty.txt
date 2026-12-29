@@ -1,0 +1,165 @@
+SECTION 0 margins=915670,2697480
+  HEADER P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=None indent=-706120 before=None after=0 bidi=False pictures=2
+  R '' bold=None italic=None underline=None size=None font=None color=None
+  R '' bold=None italic=None underline=None size=None font=None color=None
+  R '\t' bold=True italic=None underline=None size=146050 font=Verdana color=None
+  R 'Lesson Plan (Term 2 Week 1) ' bold=True italic=None underline=None size=146050 font=Verdana color=None
+P style=Normal align=CENTER (1) indent=1842135 before=None after=0 bidi=False pictures=0
+  R ' ' bold=None italic=None underline=None size=146050 font=Verdana color=None
+TABLE style=TableGrid rows=4 borders=False
+  CELL 0,0 fill=E1EED9 width=4806
+    P style=Normal align=None indent=635 before=None after=0 bidi=False pictures=0
+      R '1.  Lesson Plan Information' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 0,1 fill=E1EED9 width=4948
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  CELL 1,0 fill=E1EED9 width=4806
+    P style=Normal align=None indent=635 before=None after=0 bidi=False pictures=0
+      R 'Subject/Course: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,1 fill=E1EED9 width=4948
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Name: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 2,0 fill=E1EED9 width=4806
+    P style=Normal align=None indent=635 before=None after=0 bidi=False pictures=0
+      R 'Grade Level: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 2,1 fill=E1EED9 width=4948
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Date: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 3,0 fill=E1EED9 width=4806
+    P style=Normal align=None indent=635 before=None after=0 bidi=False pictures=0
+      R 'Topic: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 3,1 fill=E1EED9 width=4948
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Length of Period: ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '' bold=False italic=None underline=None size=107950 font=Segoe UI color=None
+P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=10795 bidi=False pictures=0
+      R 'Standards/Quality Indicators/Skills ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=46990 bidi=False pictures=0
+    P style=Normal align=None indent=None before=None after=46990 bidi=False pictures=0
+      R 'Learning Objectives/Goals ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+TABLE style=TableGrid rows=9 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=10795 bidi=False pictures=0
+      R 'Lesson Structure and Procedures  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=10795 bidi=False pictures=0
+      R 'Sequence of events of the lesson elements. (The before, during, and after the lesson, e.g., Engagement/Opening, Procedures, Guided ' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Practice, Conclusion)' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+      R 'Sunday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '  ' bold=False italic=None underline=None size=None font=None color=None
+  CELL 2,0 fill=None width=9754
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+      R 'Monday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R '  ' bold=False italic=None underline=None size=None font=None color=None
+  CELL 3,0 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Tuesday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+  CELL 3,1 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Tuesday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+  CELL 4,0 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Wednesday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 4,1 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Wednesday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 5,0 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Thursday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 5,1 fill=None width=9755
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Thursday' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R '  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 6,0 fill=None width=9755
+    P style=Normal align=None indent=635 before=None after=10795 bidi=False pictures=0
+      R 'Practice book pages to be completed:' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R ' ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 6,1 fill=None width=9755
+    P style=Normal align=None indent=635 before=None after=10795 bidi=False pictures=0
+      R 'Practice book pages to be completed:' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R ' ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 7,0 fill=E1EED9 width=9755
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+      R 'Instructional Strategies:' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R ' ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R 'Individual work ' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+  CELL 7,1 fill=E1EED9 width=9755
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+      R 'Instructional Strategies:' bold=True italic=None underline=True size=107950 font=Segoe UI color=None
+      R ' ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R 'Individual work ' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+  CELL 8,0 fill=auto width=9755
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+  CELL 8,1 fill=auto width=9755
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=10160 bidi=False pictures=0
+      R 'Learning Activities ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Opportunities provided for students to develop knowledge and skills of the learning objectives.' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+  R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=10795 bidi=False pictures=0
+      R 'Resources and Materials ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'List of tools, personnel, and materials used in the planning of and during the instruction of the week.' bold=None italic=True underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=EBF0DD width=9766
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Differentiation  ' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9766
+    P style=Normal align=JUSTIFY (3) indent=None before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=113665 bidi=False pictures=0
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Assessment:' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=None indent=5715 before=None after=0 bidi=False pictures=0
+P style=Normal align=None indent=None before=None after=102870 bidi=False pictures=0
+TABLE style=TableGrid rows=2 borders=False
+  CELL 0,0 fill=E1EED9 width=9754
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R 'Reflection:' bold=True italic=None underline=None size=107950 font=Segoe UI color=None
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+  CELL 1,0 fill=None width=9754
+    P style=Normal align=None indent=None before=None after=0 bidi=False pictures=0
+      R ' ' bold=None italic=None underline=None size=107950 font=Segoe UI color=None
+P style=Normal align=None indent=None before=None after=56515 bidi=False pictures=0
+IMAGES [9756, 11404]

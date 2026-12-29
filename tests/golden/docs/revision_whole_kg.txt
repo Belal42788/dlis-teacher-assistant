@@ -1,0 +1,34 @@
+SECTION 0 margins=914400,914400
+  HEADER P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=None indent=2317750 before=15875 after=None bidi=False pictures=2
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R 'ICT' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'Department' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'KG' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '1' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'Trimester' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '1' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R '' bold=True italic=None underline=True size=177800 font=None color=None
+  R '' bold=True italic=None underline=True size=177800 font=None color=None
+  R '' bold=True italic=None underline=True size=177800 font=None color=None
+  R ':' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'Revision Sheet: Unit 2' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=0 before=152400 after=50800 bidi=False pictures=0
+  R 'Check yourself' bold=True italic=None underline=None size=177800 font=None color=2F82A8
+P style=Normal align=None indent=0 before=0 after=25400 bidi=False pictures=0
+  R '1. What is a CPU?' bold=True italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=177800 before=0 after=76200 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=None size=127000 font=None color=9BB7C6
+P style=Normal align=None indent=0 before=0 after=25400 bidi=False pictures=0
+  R '2. Name an input device' bold=True italic=None underline=None size=146050 font=None color=None
+P style=Normal align=None indent=177800 before=0 after=76200 bidi=False pictures=0
+  R '______________________________________________________________________' bold=False italic=None underline=None size=127000 font=None color=9BB7C6
+IMAGES [8728, 11395]

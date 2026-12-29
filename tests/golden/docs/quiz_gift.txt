@@ -1,0 +1,14 @@
+// Unit 1 quiz
+$CATEGORY: Unit 1 quiz
+
+::Q1:: What is a computer? { =A machine ~A fruit ~A planet }
+
+::Q2:: The sun is cold. {FALSE}
+
+::Q3:: Match the words { =cat -> animal =car -> vehicle =rose -> flower }
+
+::Q4:: Fill the blank\: The {=CPU} is the brain of the computer.
+
+::Q5:: Explain why we back up files. {}
+
+::Q6:: ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية {}

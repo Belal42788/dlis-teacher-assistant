@@ -1,0 +1,26 @@
+{'q': 'What is a computer?', 'options': [('A', 'A machine'), ('B', 'A fruit'), ('C', 'A planet')], 'answer': 'a', 'pairs': [], 'type': 'mcq'}
+{'q': 'The sun is cold.', 'options': [('A', 'True'), ('B', 'False')], 'answer': 'b', 'pairs': [], 'type': 'tf'}
+{'q': 'Match the words', 'options': [], 'answer': '', 'pairs': [('cat', 'animal'), ('car', 'vehicle'), ('rose', 'flower')], 'type': 'match'}
+{'q': 'Fill the blank: The ____ is the brain of the computer.', 'options': [], 'answer': 'CPU', 'pairs': [], 'type': 'fill'}
+{'q': 'Explain why we back up files.', 'options': [], 'answer': 'To avoid losing them.', 'pairs': [], 'type': 'essay'}
+{'q': 'ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية', 'options': [], 'answer': 'A', 'pairs': [], 'type': 'essay'}
+--- back to text
+1. What is a computer?
+a) A machine
+b) A fruit
+c) A planet
+Answer: a
+2. The sun is cold.
+a) True
+b) False
+Answer: b
+3. [match] Match the words
+cat = animal
+car = vehicle
+rose = flower
+4. Fill the blank: The ____ is the brain of the computer.
+Answer: CPU
+5. Explain why we back up files.
+Answer: To avoid losing them.
+6. ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية
+Answer: A

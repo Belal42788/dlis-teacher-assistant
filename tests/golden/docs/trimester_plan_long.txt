@@ -1,0 +1,249 @@
+SECTION 0 margins=889000,889000
+  HEADER P style=None align=None indent=None before=None after=None bidi=False pictures=0
+P style=None align=LEFT (0) indent=None before=None after=127000 bidi=False pictures=1
+  R '' bold=None italic=None underline=None size=None font=None color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Trimester 1 Plan' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Department: ICT' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Grade ( 4 )' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=CENTER (1) indent=None before=76200 after=76200 bidi=False pictures=0
+  R 'Academic Year: 2026-2027' bold=True italic=None underline=True size=165100 font=Times New Roman color=None
+P style=None align=None indent=None before=127000 after=50800 bidi=False pictures=0
+  R 'Text books:' bold=True italic=None underline=True size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=127000 bidi=False pictures=0
+  R 'Our book' bold=None italic=None underline=None size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=50800 bidi=False pictures=0
+  R 'PLAN:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+TABLE style=None rows=16 borders=True
+  CELL 0,0 fill=E2EFDA width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week' bold=True italic=None underline=None size=177800 font=Calibri color=None
+  CELL 0,1 fill=E2EFDA width=6000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Lesson' bold=True italic=None underline=None size=177800 font=Calibri color=None
+  CELL 1,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 1' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 1/9 to 5/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 1,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 1' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 2,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 2' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 2/9 to 6/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 2,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 3,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 3' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 3/9 to 7/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 3,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 3' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '[Holiday]' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 4,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 4' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 4/9 to 8/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 4,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 5,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 5' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 5/9 to 9/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 5,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 5' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 6,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 6' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 6/9 to 10/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 6,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 7,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 7' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 7/9 to 11/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 7,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 7' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 8,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 8' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 8/9 to 12/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 8,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 9,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 9' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 9/9 to 13/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 9,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 9' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 10,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 10' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 10/9 to 14/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 10,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 11,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 11' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 11/9 to 15/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 11,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 11' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 12,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 12' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 12/9 to 16/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 12,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 13,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 13' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 13/9 to 17/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 13,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 13' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+  CELL 14,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 14' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 14/9 to 18/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 14,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 15,0 fill=None width=3000
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'Week 15' bold=True italic=None underline=True size=127000 font=Calibri color=None
+    P style=None align=CENTER (1) indent=None before=None after=25400 bidi=False pictures=0
+      R 'From 15/9 to 19/9' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+  CELL 15,1 fill=None width=6000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Unit 15' bold=False italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Part B' bold=False italic=None underline=None size=127000 font=Calibri color=None
+P style=None align=None indent=None before=None after=76200 bidi=False pictures=0
+TABLE style=None rows=1 borders=True
+  CELL 0,0 fill=None width=9000
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Instructional Strategies:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '1.  Brain storming' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t5.  Reading' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '2.  Critical thinking' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t6.  Guided discussion' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '3.  Storytelling' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t7.  Independent Work' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '4.  Movies' bold=None italic=None underline=None size=127000 font=Calibri color=None
+      R '\t8.  Lecture' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R '' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Evaluation Strategies, Quizzes, Other Assessment Tools:' bold=True italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Homework (5 times a week)' bold=None italic=None underline=None size=127000 font=Calibri color=None
+    P style=None align=None indent=None before=None after=25400 bidi=False pictures=0
+      R 'Quiz (Weekly). All quizzed topics will be written on LMS weekly plan.' bold=None italic=None underline=None size=127000 font=Calibri color=None
+IMAGES [60701]

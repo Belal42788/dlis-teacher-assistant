@@ -16,7 +16,7 @@ Windows installer: `build_windows.bat` (needs Python and Inno Setup) or the GitH
 ## Layout
 | Folder | What is in it |
 |---|---|
-| `app/core` | No web code. `paths` (folders, prefs, log), `store` (reads/writes the data folder, backups), `documents` (fills the Word templates, grade table), `pptx_builder`, `ai_client` (OpenAI-compatible and Anthropic adapters, urllib only), `image_client`, `models` (pydantic), `academic` (calendar, weeks), `timetable`, `translit`. |
+| `app/core` | No web code. `paths` (folders, prefs, log), `store` (reads/writes the data folder, backups), `documents` (the one door to the Word templates and files; behind it `docs_plans`, `docs_handouts`, `quiz_text`, `docx_helpers`; `tests/test_docs_golden.py` keeps a saved copy of every file, run it with `UPDATE_GOLDEN=1` only for a change you MEANT), `pptx_builder`, `ai_client` (OpenAI-compatible and Anthropic adapters, urllib only), `image_client`, `models` (pydantic), `academic` (calendar, weeks), `timetable`, `translit`. |
 | `app/server` | `Service` is built from one mixin per feature (list below). `http.py` is the plumbing (token, files, errors); `routes.py` is the table of addresses: `(method, regex, who, handler)`. |
 | `app/web` | Vanilla ES modules. `js/pages/*` one file per page, `js/components/*` shared pieces, `js/i18n.js` (lookup) with the words in `js/i18n_en.js` and `js/i18n_ar.js` (only the language in use is loaded), `js/help_content.json` (the in-app guide), `css/style.css`. |
 | `app/launcher.py` | Starts the server and the window; the computer-specific parts (Windows calls, tray library, native sound, single instance) and the wiring of the pieces below to the real window. |

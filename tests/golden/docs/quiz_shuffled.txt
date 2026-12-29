@@ -1,0 +1,6 @@
+{'q': 'The sun is cold.', 'options': [('A', 'True'), ('B', 'False')], 'answer': 'b', 'pairs': [], 'type': 'tf'}
+{'q': 'What is a computer?', 'options': [('A', 'A fruit'), ('B', 'A planet'), ('C', 'A machine')], 'answer': 'C', 'pairs': [], 'type': 'mcq'}
+{'q': 'ما هي عاصمة مصر؟ أ) القاهرة ب) الإسكندرية', 'options': [], 'answer': 'A', 'pairs': [], 'type': 'essay'}
+{'q': 'Fill the blank: The ____ is the brain of the computer.', 'options': [], 'answer': 'CPU', 'pairs': [], 'type': 'fill'}
+{'q': 'Explain why we back up files.', 'options': [], 'answer': 'To avoid losing them.', 'pairs': [], 'type': 'essay'}
+{'q': 'Match the words', 'options': [], 'answer': '', 'pairs': [('cat', 'animal'), ('car', 'vehicle'), ('rose', 'flower')], 'type': 'match'}

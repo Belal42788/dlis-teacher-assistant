@@ -1,0 +1,46 @@
+SECTION 0 margins=914400,914400
+  HEADER P style=Normal align=None indent=None before=None after=None bidi=False pictures=0
+P style=Normal align=None indent=2317750 before=15875 after=None bidi=False pictures=2
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R '' bold=True italic=None underline=None size=177800 font=None color=None
+  R 'ICT' bold=True italic=None underline=True size=177800 font=None color=None
+  R ' ' bold=True italic=None underline=True size=177800 font=None color=None
+  R 'Department' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'Cover sheet for a substitute teacher' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=2317750 before=116205 after=None bidi=False pictures=0
+  R 'Sunday 25 October' bold=True italic=None underline=True size=177800 font=None color=None
+P style=Normal align=None indent=0 before=0 after=76200 bidi=False pictures=0
+  R 'Teacher: Mr Bilal   Subject: ICT' bold=False italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=0 before=127000 after=38100 bidi=False pictures=0
+  R 'Period 2  ·  09:00 – 09:45  ·  Grade 4 A  (24 students)' bold=True italic=None underline=None size=165100 font=None color=2F82A8
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Topic: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Algorithms' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Objectives: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Know it' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Activities: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Game' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Slides: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R '12 slides prepared (ask the class to open the lesson slides).' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Last time the class reached: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Loops (slide 5 of 12)' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Reminder: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Ahmed needs a front seat' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=50800 after=50800 bidi=False pictures=0
+  R 'Notes for the class teacher: ______________________________________________________' bold=False italic=None underline=None size=127000 font=None color=6B7491
+P style=Normal align=None indent=0 before=127000 after=38100 bidi=False pictures=0
+  R 'Period 5  ·    ·  Grade 5 B  (20 students)' bold=True italic=None underline=None size=165100 font=None color=2F82A8
+P style=Normal align=None indent=127000 before=None after=25400 bidi=False pictures=0
+  R 'Topic: ' bold=True italic=None underline=None size=139700 font=None color=None
+  R 'Not planned in the app. Please continue from the textbook.' bold=None italic=None underline=None size=139700 font=None color=None
+P style=Normal align=None indent=127000 before=50800 after=50800 bidi=False pictures=0
+  R 'Notes for the class teacher: ______________________________________________________' bold=False italic=None underline=None size=127000 font=None color=6B7491
+P style=Normal align=None indent=0 before=152400 after=25400 bidi=False pictures=0
+  R 'Thank you for covering the class.' bold=False italic=None underline=None size=139700 font=None color=1F2A5C
+IMAGES [8728, 11395]
