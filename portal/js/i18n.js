@@ -52,7 +52,7 @@ const ar = {
   // the school in pictures (js/landing.js, the files in portal/assets/campus/)
   };
 const en = {
-  app: "Family portal", school: "Dar Luqman Al-Hakim International School",
+  app: "Family portal", school: "Dar Lokman International School",
   login: "Sign in", signup: "Create account", email: "Email", pass: "Password", code: "Activation code from the school", codeHint: "Type the code the school gave you, and choose above whether it is the parent code or the student code.", codeFor: "Whose code is it", asParent: "Parent", asStudent: "Student",
   enterHint: "Enter sends · Shift+Enter for a new line",
   homeLatestPlan: "latest plan the teachers published",

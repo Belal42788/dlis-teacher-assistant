@@ -12,7 +12,7 @@ content = json.loads((ROOT / "app/web/js/help_content.json").read_text(encoding=
 logo = base64.b64encode((ROOT / "resources/logo.png").read_bytes()).decode()
 
 TEXT = {"ar": {"title": "دليل استخدام مساعد المعلم", "sub": "لمدرسي مدرسة دار لقمان الحكيم الدولية", "dir": "rtl", "lang": "ar"},
-        "en": {"title": "DLIS Teacher Assistant — User Guide", "sub": "For the teachers of Dar Luqman Al-Hakim International School", "dir": "ltr", "lang": "en"}}
+        "en": {"title": "DLIS Teacher Assistant — User Guide", "sub": "For the teachers of Dar Lokman International School", "dir": "ltr", "lang": "en"}}
 
 
 def rich(t):

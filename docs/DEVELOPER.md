@@ -75,7 +75,7 @@ Feature files (each is a mixin of `Service`):
 | `YearEndMixin` | `app/server/yearend_service.py` | 195 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
-| `DocsMixin` | `app/server/docs_service.py` | 418 |
+| `DocsMixin` | `app/server/docs_service.py` | 419 |
 | `AiMixin` | `app/server/ai_service.py` | 434 |
 | `AiChatMixin` | `app/server/ai_chat_service.py` | 101 |
 | `ChatsMixin` | `app/server/chats_service.py` | 62 |

@@ -70,7 +70,7 @@ class TestLayers(unittest.TestCase):
 
 class TestDeadCode(unittest.TestCase):
     # Names that are called from outside Python: the window's JavaScript bridge, the web server's own method names, the HTML parser's hooks.
-    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "redirect_request", "_days", "_time", "_title", "_summer"}
+    ALLOWED = {"toggle_maximize", "start_drag", "reminder_stop", "reminder_alert", "play_sound", "do_PUT", "handle_starttag", "handle_endtag", "handle_data", "redirect_request", "_days", "_time", "_title", "_summer", "_school"}
 
     def test_every_function_in_app_is_used_somewhere(self):
         texts = {p: p.read_text(encoding="utf-8") for p in py_files(ROOT) if ".git" not in p.parts}
@@ -194,6 +194,39 @@ class TestPrivateSchoolData(unittest.TestCase):
                 self.assertTrue([x for x in mod.problems(Path(d)) if x[0] == "error"], "a GitHub build with the private list must be refused")
             with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
                 self.assertFalse([x for x in mod.problems(Path(d)) if x[0] == "error"], "on the school's own computer it is only a reminder")
+
+
+class TestSchoolName(unittest.TestCase):
+    """The school's English name is written one way everywhere: as on the school's own site, "Dar Lokman International School" (decided by the school's owner)."""
+    OLD = re.compile(r"luqman", re.I)
+
+    def test_the_english_name_is_the_same_in_every_file(self):
+        from app.core import school_config as SC
+        self.assertEqual(SC.SCHOOL_NAME_EN, "Dar Lokman International School")
+        bad = []
+        for folder in ("app", "portal", "resources", "installer", "scripts", "docs", "."):
+            files = (ROOT / folder).glob("*") if folder == "." else (ROOT / folder).rglob("*")
+            for f in files:
+                if f.is_file() and f.suffix in (".py", ".js", ".html", ".css", ".json", ".md", ".iss", ".txt") and "node_modules" not in f.parts:
+                    for n, line in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                        if self.OLD.search(line) and "SCHOOL_NAME_EN_BEFORE" not in line and not line.lstrip().startswith("#"):
+                            bad.append(f"{f.relative_to(ROOT)}:{n}")
+        self.assertEqual(sorted(set(bad)), [])
+
+    def test_the_map_links_search_for_the_same_name(self):
+        page = (ROOT / "portal" / "js" / "landing-page.js").read_text(encoding="utf-8")
+        links = re.findall(r"(?:query|q)=([^&\"']*)", page)
+        self.assertTrue(links)
+        for q in links:
+            self.assertIn("Dar%20Lokman%20International%20School", q)
+
+    def test_a_saved_old_name_becomes_the_current_one_and_a_teachers_own_name_stays(self):
+        from app.core import school_config as SC
+        from app.core.models import Settings
+        self.assertEqual(Settings().school_name, SC.SCHOOL_NAME_EN)
+        for old in SC.SCHOOL_NAME_EN_BEFORE:
+            self.assertEqual(Settings(school_name=old).school_name, SC.SCHOOL_NAME_EN)
+        self.assertEqual(Settings(school_name="My own school").school_name, "My own school")
 
 
 if __name__ == "__main__":

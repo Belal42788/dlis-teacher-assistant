@@ -1,6 +1,6 @@
 # DLIS Teacher Assistant
 
-**One calm place for a school week: for the teacher, and for the families.** Built for Dar Luqman Al-Hakim International School (DLIS). Teachers get a desktop app. Parents and students get a family portal that works in any browser and as an Android app. Arabic (right to left) and English everywhere.
+**One calm place for a school week: for the teacher, and for the families.** Built for Dar Lokman International School (DLIS). Teachers get a desktop app. Parents and students get a family portal that works in any browser and as an Android app. Arabic (right to left) and English everywhere.
 
 ![Today](docs/images/en/01-today.png)
 

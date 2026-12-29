@@ -8,7 +8,7 @@
 AppId={{B7D1F3A2-5C0E-4E5B-9A55-2F6D0C1E7A10}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Dar Luqman Al-Hakim International School
+AppPublisher=Dar Lokman International School
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

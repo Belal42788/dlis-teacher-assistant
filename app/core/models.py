@@ -7,6 +7,8 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .school_config import SCHOOL_NAME_EN, SCHOOL_NAME_EN_BEFORE
+
 SCHEMA_VERSION = 2
 
 SCHOOL_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]  # how people here read a week
@@ -49,7 +51,7 @@ class Settings(_Base):
     schema_version: int = SCHEMA_VERSION
     setup_done: bool = False
     teacher_name: str = ""
-    school_name: str = "Dar Luqman Al-Hakim International School"
+    school_name: str = SCHOOL_NAME_EN
     subject: str = ""
     # Rarely a teacher has more than one subject; extra names are just offered in pick-lists.
     extra_subjects: list[str] = Field(default_factory=list)
@@ -57,6 +59,11 @@ class Settings(_Base):
     ai: dict = Field(default_factory=dict)  # filled in a later phase
     title: str = ""                         # "mr" / "ms" / "" : how the greeting names the teacher (the teacher chooses)
     summer_time: str = "auto"               # Egypt's summer clock for dates sent to the school server: "auto" / "off" (+02:00) / "on" (+03:00); the teacher chooses
+
+    @field_validator("school_name")
+    @classmethod
+    def _school(cls, v: str) -> str:
+        return SCHOOL_NAME_EN if v in SCHOOL_NAME_EN_BEFORE else v      # the name was unified; a teacher's own different name stays
 
     @field_validator("title")
     @classmethod
