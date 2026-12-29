@@ -56,13 +56,27 @@ class AdminPanelMixin:
             query = "select=id,full_name,email,role,disabled_at&role=in.(admin,it,teacher)&order=full_name&limit=500"
         people = self._ap_select(c, "profiles", query)
         roles: dict = {}
+        heads: dict = {}
         if people:
             ids = ",".join(_q(p["id"], safe="") for p in people)
             for r in self._ap_select(c, "user_roles", f"select=user_id,role&user_id=in.({ids})&limit=2000"):
                 roles.setdefault(r["user_id"], []).append(r["role"])
+            try:
+                heads = {r["user_id"]: r.get("head_of") or "" for r in c.select("staff", f"select=user_id,head_of&user_id=in.({ids})&limit=2000")}
+            except AppError as e:                                # a server that has no department heads yet: nobody is one
+                if self._ap_old_server(e).code != "server_not_updated":
+                    raise
         out = [{"id": p["id"], "name": p.get("full_name") or "", "email": p.get("email") or "", "role": p["role"], "disabled": bool(p.get("disabled_at")),
-                "roles": sorted(set(roles.get(p["id"], [])) | {p["role"]}, key=ALL_ROLES.index)} for p in people]
-        return {"people": out, "searched": bool(word)}
+                "head_of": heads.get(p["id"], ""), "roles": sorted(set(roles.get(p["id"], [])) | {p["role"]}, key=ALL_ROLES.index)} for p in people]
+        return {"people": out, "searched": bool(word), "departments": self._departments(c)}
+
+    def _departments(self, c) -> list:
+        """The departments the administration wrote on the subjects (the only names a head of department can be given)."""
+        try:
+            rows = c.select("subjects", "select=department&archived_at=is.null&limit=1000")
+        except AppError:
+            return []
+        return sorted({" ".join(str(r.get("department") or "").split()) for r in rows} - {""}, key=str.lower)
 
     def admin_person_save(self, b: dict) -> dict:
         """Changes a person's name, main role, or the other roles they may act as. IT and the administration both may; the server refuses what IT must not do (the administrator role)."""
@@ -82,6 +96,12 @@ class AdminPanelMixin:
         if uid == self._cloud_cfg().get("uid") and now["role"] == "admin" and role != "admin":      # nobody takes their own administration away (the server also keeps one administrator)
             raise AppError("admin_self_demote", "You cannot take the administration role away from yourself. Ask another administrator.", status=409)
         extra = {r for r in (b.get("roles") or []) if r in ALL_ROLES} - {role} if "roles" in b else None
+        head = None
+        if "head_of" in b:                                       # a head of department: one of the departments written on the subjects, or empty
+            head = " ".join(str(b.get("head_of") or "").split())[:60]
+            if head and head.lower() not in {d.lower() for d in self._departments(c)}:
+                raise AppError("department_unknown", "This department is not written on any subject. Write it on the subjects first.", status=400)
+            head = next((d for d in self._departments(c) if d.lower() == head.lower()), "")
         patch = {}
         if role != now["role"]:
             patch["role"] = role
@@ -95,7 +115,16 @@ class AdminPanelMixin:
                 c.insert("user_roles", {"user_id": uid, "role": r})
             for r in sorted(have - extra - {role}):
                 c.delete("user_roles", f"user_id=eq.{_q(uid, safe='')}&role=eq.{_q(r, safe='')}")
-        return {"id": uid, "changed": sorted(patch) + (["roles"] if extra is not None else [])}
+        wrote_head = False
+        if head is not None and role in ("admin", "it", "teacher"):
+            now_head = next(iter(self._ap_select(c, "staff", f"select=head_of&user_id=eq.{_q(uid, safe='')}&limit=1")), None)
+            if (now_head or {}).get("head_of", "") != head:
+                wrote_head = True
+                if now_head is None:
+                    c.insert("staff", {"user_id": uid, "full_name": _clean(patch.get("full_name") or now.get("full_name") or "") or uid[:8], "head_of": head})
+                else:
+                    c.update("staff", f"user_id=eq.{_q(uid, safe='')}", {"head_of": head})
+        return {"id": uid, "changed": sorted(patch) + (["roles"] if extra is not None else []) + (["head_of"] if wrote_head else [])}
 
     def admin_person_disable(self, b: dict) -> dict:
         """Takes a person's account away (a teacher who left) or gives it back. Their marks and messages stay; they can no longer sign in; their class links go.

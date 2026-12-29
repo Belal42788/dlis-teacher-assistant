@@ -199,6 +199,13 @@ class Cloud:
         rows = self.select("profiles", f"select=role,full_name&id=eq.{urllib.parse.quote(uid, safe='')}&limit=1")
         return rows[0]["role"] if rows else "none"
 
+    def head_of(self) -> str:
+        """The department this person heads («» when none). A server that has not been updated for department heads yet answers «» too: nobody is a head there."""
+        try:
+            return str(self.rpc("my_head_of") or "").strip()[:60]
+        except AppError:
+            return ""
+
     # Supabase answers at most 1000 rows per request, whatever "limit" says, and says nothing about the rest. A read that asks for more than that is therefore
     # made page by page (limit=1000 & offset=...), in a fixed order so no row is read twice or missed between two pages.
     PAGE = 1000

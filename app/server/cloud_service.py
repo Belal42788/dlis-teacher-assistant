@@ -172,7 +172,7 @@ class CloudMixin:
         # IT has every power of the administration except the families' conversations: everywhere in the program it is "admin", and `it` marks the one place where that is not enough
         return {"url": str(d.get("url") or base.get("url") or ""), "key": str(d.get("key") or base.get("key") or ""), "email": str(d.get("email", "")),
                 "school": str(d.get("school") or base.get("school") or "")[:60], "refresh": refresh, "uid": str(d.get("uid", "")), "role": "admin" if role == "it" else role, "it": role == "it",
-                "mode": d.get("mode") if d.get("mode") in ("online", "offline") else "", "detached": bool(d.get("detached")), "identity": str(d.get("identity", ""))[:120]}
+                "head_of": str(d.get("head_of", ""))[:60], "mode": d.get("mode") if d.get("mode") in ("online", "offline") else "", "detached": bool(d.get("detached")), "identity": str(d.get("identity", ""))[:120]}
 
     def _cloud_save(self, cfg: dict) -> None:
         """The settings go to the data folder; the saved sign-in goes only to this computer's own file (written first: it is the one that must never be lost)."""
@@ -238,7 +238,7 @@ class CloudMixin:
         cfg = self._cloud_cfg()
         admin = cfg["role"] == "admin"
         # the address and key are the administration's business: teachers only ever see the school's name
-        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "host": urllib.parse.urlparse(cfg["url"]).netloc if cfg["url"] else "", "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "managed": self.school_managed(), "mode": cfg["mode"],
+        return {"url": cfg["url"] if admin or not cfg["key"] else "", "configured": bool(cfg["url"] and cfg["key"]), "host": urllib.parse.urlparse(cfg["url"]).netloc if cfg["url"] else "", "school": cfg["school"], "key_set": bool(cfg["key"]), "email": cfg["email"], "signed_in": bool(cfg["refresh"]), "uid": cfg["uid"], "role": cfg["role"], "it": bool(cfg.get("it")), "head_of": cfg.get("head_of", "") if cfg["role"] == "teacher" else "", "managed": self.school_managed(), "mode": cfg["mode"],
                 "state": (getattr(getattr(self, "_cloud_live", None), "state", "") or "") if cfg["refresh"] else ""}
 
     def put_cloud(self, b: dict) -> dict:
@@ -247,7 +247,7 @@ class CloudMixin:
             url = clean_url(str(b.get("url", cfg["url"])))
             key = str(b.get("key") or "").strip() or cfg["key"]
             if (url, key) != (cfg["url"], cfg["key"]):
-                cfg.update(refresh="", role="")
+                cfg.update(refresh="", role="", head_of="")
                 self._cloud_live = None
             cfg.update(url=url, key=key)
             if url and key:
@@ -282,7 +282,7 @@ class CloudMixin:
     def cloud_forget_school(self) -> dict:
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
-            cfg.update(url="", key="", school="", refresh="", role="", email="", mode="", detached=True)
+            cfg.update(url="", key="", school="", refresh="", role="", head_of="", email="", mode="", detached=True)
             self._cloud_live = None
             self._cloud_save(cfg)
         self._hub().forget()
@@ -300,7 +300,7 @@ class CloudMixin:
             raise AppError("cloud_parent_blocked", "This is the teachers' program. Parents and students use the portal.", status=403)
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
-            cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")), identity="")
+            cfg.update(email=email, refresh=c.refresh, role=role, mode="online", uid=str((c.user or {}).get("id", "")), identity="", head_of=c.head_of() if role == "teacher" else "")
             self._cloud_save(cfg)
         _cloud_log("signed-in", role)
         self.lesson_changes_retry()            # a change made while the computer was offline is sent now (a failure only goes to the log)
@@ -345,7 +345,7 @@ class CloudMixin:
     def cloud_logout(self) -> dict:
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
-            cfg.update(refresh="", role="", mode="offline")
+            cfg.update(refresh="", role="", head_of="", mode="offline")
             self._cloud_save(cfg)
             self._cloud_live = None
         _cloud_log("signed-out")
@@ -363,6 +363,7 @@ class CloudMixin:
         with _CLOUD_LOCK:
             cfg = self._cloud_cfg()
             cfg["role"] = role
+            cfg["head_of"] = c.head_of() if role == "teacher" else ""
             cfg["refresh"] = c.refresh or cfg["refresh"]
             self._cloud_save(cfg)
         return {"ok": True, "role": role, "tables": tables}

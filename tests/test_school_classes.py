@@ -161,6 +161,7 @@ class _Login:
     refresh, user = "R", {"id": "u1"}
     def sign_in(self, e, p): pass
     def role(self): return "teacher"
+    def head_of(self): return ""
 
 
 class TestCalendarAfterSignIn(unittest.TestCase):

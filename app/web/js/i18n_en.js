@@ -584,4 +584,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   cv_none: "{name} has no lessons on that day.", cv_period: "Period", cv_class: "Class", cv_sub: "Cover teacher", cv_nobody: "— no cover —", cv_note: "The list has only the teachers who are free at the lesson's time. Anyone with another lesson or cover at that time is not shown.",
   cv_saved: "Cover saved ({n} {n|lesson|lessons}).", cv_teacher_tt: "Teacher", cv_lessons: "Lessons", cv_tt_none: "{name} is not written in any class timetable.", cv_instead_of: "instead of {name}",
   sn_k_cover: "a new cover lesson for you (it is on Today)", err_teacher_busy: "This teacher has another lesson at the same time.",
+  nav_department: "My department", dp_lead: "The week of the teachers of the {department} department: who finished this week's papers. Numbers only, and you can only look.",
+  dp_note: "The administration chooses who heads a department (Administration → People). The page appears after you sign in again.", dp_not_head: "This page is for heads of department. Sign in with your school account (Settings → School server).",
+  ap_head_of: "Head of department", ap_head_none: "None", err_department_unknown: "This department is not written on any subject. Write it on the subjects first.", err_not_department_head: "Only a head of department can see this.",
 };

@@ -112,6 +112,7 @@ ROUTES: list[Route] = [
     Route("POST", r"/api/inspection-pack", LOCAL, lambda s, m, b, q: s.inspection_pack()),
     Route("POST", r"/api/status/push", SCHOOL, lambda s, m, b, q: s.push_status()),
     Route("GET", r"/api/status/staff", ADMIN, lambda s, m, b, q: s.staff_status()),
+    Route("GET", r"/api/department", SCHOOL, lambda s, m, b, q: s.department_status()),      # a head of department: the follow-up of his own department (the server decides what he may read)
     Route("GET", r"/api/cloud", LOCAL, lambda s, m, b, q: s.get_cloud()),
     Route("PUT", r"/api/cloud", LOCAL, lambda s, m, b, q: s.put_cloud(b)),
     Route("POST", r"/api/cloud/code", ADMIN, lambda s, m, b, q: s.cloud_code_make()),

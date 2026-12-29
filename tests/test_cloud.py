@@ -55,7 +55,7 @@ class TestCloud(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 svc = Service(); svc.store = DataStore(d)
-                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "host": "", "school": "", "key_set": False, "email": "", "signed_in": False, "uid": "", "role": "", "it": False, "mode": "", "managed": False, "state": ""})
+                self.assertEqual(svc.get_cloud(), {"url": "", "configured": False, "host": "", "school": "", "key_set": False, "email": "", "signed_in": False, "uid": "", "role": "", "head_of": "", "it": False, "mode": "", "managed": False, "state": ""})
                 with self.assertRaises(AppError):
                     svc.put_cloud({"url": "not a url"})
                 svc.put_cloud({"url": f"http://127.0.0.1:{srv.server_port}", "key": "ANON"})
@@ -300,6 +300,7 @@ class TestCloud(unittest.TestCase):
                 raw = self._raw()
                 if "grant_type" in self.path: return self._out({"access_token": "AT", "refresh_token": "RT", "expires_in": 3600})
                 if "/storage/" in self.path: log.append(("up", self.path, len(raw))); return self._out({})
+                if "/rpc/" in self.path: return self._out("")                               # «which department do I lead?»: nobody
                 b = json.loads(raw); log.append(("ins", b)); rows.extend({"id": "22222222-2222-2222-2222-222222222222", **r} for r in b); self._out(b)
             def do_PATCH(self): log.append(("patch", self.path, json.loads(self._raw()))); self._out({})
 

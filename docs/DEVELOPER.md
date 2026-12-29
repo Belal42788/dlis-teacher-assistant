@@ -43,7 +43,7 @@ Feature files (each is a mixin of `Service`):
 <!-- AUTO:features -->
 | Mixin | File | Lines |
 |---|---|---|
-| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 322 |
+| `AdminPanelMixin` | `app/server/admin_panel_service.py` | 351 |
 | `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 213 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 358 |
@@ -69,8 +69,8 @@ Feature files (each is a mixin of `Service`):
 | `SchemeMixin` | `app/server/scheme_service.py` | 153 |
 | `LibraryMixin` | `app/server/library_service.py` | 590 |
 | `ParentWeekMixin` | `app/server/parent_week_service.py` | 83 |
-| `CoverageMixin` | `app/server/coverage_service.py` | 140 |
-| `CloudMixin` | `app/server/cloud_service.py` | 408 |
+| `CoverageMixin` | `app/server/coverage_service.py` | 166 |
+| `CloudMixin` | `app/server/cloud_service.py` | 409 |
 | `MessagesMixin` | `app/server/messages_service.py` | 226 |
 | `YearEndMixin` | `app/server/yearend_service.py` | 132 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |
@@ -93,7 +93,7 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `cover`, `map`, `followup`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `cover`, `map`, `department`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -246,6 +246,7 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/inspection-pack` | local | `inspection_pack` |
 | POST | `/api/status/push` | school | `push_status` |
 | GET | `/api/status/staff` | admin | `staff_status` |
+| GET | `/api/department` | school | `department_status` |
 | GET | `/api/cloud` | local | `get_cloud` |
 | PUT | `/api/cloud` | local | `put_cloud` |
 | POST | `/api/cloud/code` | admin | `cloud_code_make` |

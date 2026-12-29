@@ -8,11 +8,16 @@ from datetime import date, timedelta
 
 from ..core.errors import AppError
 from ..core.timetable import sessions_on
+from .cloud_service import _CLOUD_LOCK
 
 
 def _safe(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", s or "").strip("_") or "teacher"
 
+
+def _same(x) -> str:
+    """Two names of the same thing compare equal when they differ only in case or spaces at the ends."""
+    return str(x or "").strip().lower()
 
 class CoverageMixin:
     def coverage(self, today: str = "") -> dict:
@@ -117,6 +122,27 @@ class CoverageMixin:
             q += f"&trimester=eq.{pos['trimester']}&week=eq.{pos['week']}"
         c = self._cloud_client()
         return {"week": pos.get("week"), "trimester": pos.get("trimester"), "rows": c.select("teacher_status", q), "columns": self._school_columns(c)}
+
+    def department_status(self) -> dict:
+        """For a head of department: the same weekly follow-up the administration sees, only for the teachers of his own department. Read only: the school server
+        decides what he may read (the subjects the administration wrote under his department), this only asks and tidies."""
+        cfg = self._cloud_cfg()
+        if cfg["role"] != "teacher" or not cfg.get("uid"):
+            raise AppError("not_department_head", "Only a head of department can see this.", status=403)
+        c = self._cloud_client()
+        dep = c.head_of()                                          # asked again: the administration may have changed it since the sign-in
+        if dep != cfg.get("head_of", ""):
+            with _CLOUD_LOCK:
+                cfg = self._cloud_cfg(); cfg["head_of"] = dep; self._cloud_save(cfg)
+        if not dep:
+            raise AppError("not_department_head", "Only a head of department can see this.", status=403)
+        pos = self._calendar_service().position(date.today())
+        q = "select=teacher_name,subject,trimester,week,done,total,progress_percent,items,updated_at&order=teacher_name"
+        if pos.get("state") == "in_term":
+            q += f"&trimester=eq.{pos['trimester']}&week=eq.{pos['week']}"
+        mine = {_same(r.get("name")) for r in c.select("subjects", "select=name,department&limit=1000") if _same(r.get("department")) == _same(dep)}
+        rows = [r for r in c.select("teacher_status", q) if _same(r.get("subject")) in mine]      # his own row too, when his own subject is not of his department, is not shown
+        return {"department": dep, "week": pos.get("week"), "trimester": pos.get("trimester"), "rows": rows, "columns": self._school_columns(c)}
 
     # ------------------------------------------------------------ the columns of the week follow-up (the administration's, for every connected teacher)
     def _school_columns(self, c) -> list:

@@ -36,14 +36,14 @@ export async function renderAdmin(root) {
   async function loadPeople() {
     try {
       const d = await api.get(`/api/admin/people${term.trim() ? `?q=${encodeURIComponent(term.trim())}` : ""}`);
-      const rows = d.people.map((p) => personRow(p));
+      const rows = d.people.map((p) => personRow(p, d.departments || []));
       people.replaceChildren(
         bar(search, h("button", { class: "btn", onClick: () => { term = search.value; loadPeople(); } }, t("ap_find"))),
         h("p", { class: "muted small" }, d.searched ? t("ap_found", { n: d.people.length }) : t("ap_staff_note")),
-        d.people.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_name"), t("ap_email"), t("ap_main_role"), t("ap_also"), ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows)) : h("p", { class: "muted" }, t("ap_none")));
+        d.people.length ? h("table", { class: "tasks-table" }, h("thead", {}, h("tr", {}, [t("ap_name"), t("ap_email"), t("ap_main_role"), t("ap_also"), t("ap_head_of"), ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows)) : h("p", { class: "muted" }, t("ap_none")));
     } catch (e) { fail(people, e); }
   }
-  function personRow(p) {
+  function personRow(p, departments) {
     const name = field(p.name, { "aria-label": t("ap_name") });
     const me = p.id === c.uid;                                                  // nobody takes their own administration away; the server keeps at least one administrator too
     const main = h("select", { "aria-label": t("ap_main_role"), disabled: me && p.role === "admin" ? true : null }, ROLES.filter((r) => !(c.it && r === "admin" && p.role !== "admin")).map((r) => h("option", { value: r, selected: r === p.role ? true : null }, roleName(r))));
@@ -51,8 +51,11 @@ export async function renderAdmin(root) {
     const also = h("div", { class: "row small" }, boxes.filter((x) => !(c.it && x.r === "admin")).map((x) => h("label", {}, x.box, " ", roleName(x.r))));
     const sync = () => boxes.forEach((x) => { x.box.disabled = x.r === main.value; if (x.r === main.value) x.box.checked = false; });
     main.addEventListener("change", sync); sync();
+    const staff = ["admin", "it", "teacher"].includes(p.role);                    // a family member is never a head of department
+    const heads = staff ? h("select", { "aria-label": t("ap_head_of") }, h("option", { value: "" }, t("ap_head_none")),
+      [...new Set([...departments, ...(p.head_of ? [p.head_of] : [])])].map((x) => h("option", { value: x, selected: x === p.head_of ? true : null }, x))) : null;
     const save = h("button", { class: "btn", onClick: () => guarded(async () => {
-      const r = await api.post("/api/admin/people", { id: p.id, name: name.value, role: main.value, roles: boxes.filter((x) => x.box.checked).map((x) => x.r) });
+      const r = await api.post("/api/admin/people", { id: p.id, name: name.value, role: main.value, roles: boxes.filter((x) => x.box.checked).map((x) => x.r), ...(heads ? { head_of: heads.value } : {}) });
       saved(r.changed.length); loadPeople();
     }) }, t("save"));
     const off = h("button", { class: p.disabled ? "btn" : "btn danger", disabled: me ? true : null, onClick: () => guarded(async () => {
@@ -60,7 +63,7 @@ export async function renderAdmin(root) {
       await api.post("/api/admin/people/disable", { id: p.id, disabled: !p.disabled }); toast(t(p.disabled ? "ap_enabled" : "ap_disabled_done")); loadPeople();
     }) }, t(p.disabled ? "ap_enable" : "ap_disable"));
     const mine = c.it && (p.role === "admin" || p.roles.includes("admin"));      // IT never changes an administrator (the school server refuses it too)
-    if (mine) { name.disabled = true; main.disabled = true; boxes.forEach((x) => { x.box.disabled = true; }); save.disabled = true; off.disabled = true; }
+    if (mine) { name.disabled = true; main.disabled = true; if (heads) heads.disabled = true; boxes.forEach((x) => { x.box.disabled = true; }); save.disabled = true; off.disabled = true; }
     const reset = h("button", { class: "btn", disabled: me || mine ? true : null, onClick: () => guarded(async () => {
       if (!await confirmBox(t("ap_reset_confirm", { name: p.name || p.email }), { okLabel: t("ap_reset"), danger: false })) return;
       const r = await api.post("/api/admin/people/reset-password", { id: p.id });
@@ -69,7 +72,7 @@ export async function renderAdmin(root) {
         h("p", { class: "dir-ltr", style: "font-size:1.6rem;font-weight:800;letter-spacing:.08em;text-align:center;user-select:all" }, r.password), h("p", { class: "muted small" }, t("ap_reset_note"))),
         actions: [{ label: t("close"), kind: "primary" }] });
     }) }, t("ap_reset"));
-    return h("tr", { class: p.disabled ? "muted" : "" }, h("td", {}, name, p.disabled ? h("div", { class: "small" }, h("b", {}, t("ap_is_disabled"))) : null), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, h("div", { class: "row" }, save, reset, off)));
+    return h("tr", { class: p.disabled ? "muted" : "" }, h("td", {}, name, p.disabled ? h("div", { class: "small" }, h("b", {}, t("ap_is_disabled"))) : null), h("td", { class: "small", dir: "ltr" }, p.email), h("td", {}, main), h("td", {}, also), h("td", {}, heads || "—"), h("td", {}, h("div", { class: "row" }, save, reset, off)));
   }
 
   // ---------------------------------------------------------- classes

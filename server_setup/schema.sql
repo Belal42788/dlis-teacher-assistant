@@ -31,6 +31,7 @@
 --   27. «get my classes and students from the school»
 --   28. the columns of the week follow-up
 --   29. a backup that is complete
+--   30. department heads
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1380,3 +1381,27 @@ revoke all on function admin_backup_counts() from public, anon;
 revoke all on function admin_backup_page(text, int, int) from public, anon;
 grant execute on function admin_backup_counts() to authenticated;
 grant execute on function admin_backup_page(text, int, int) to authenticated;
+
+-- ============================================================ department heads
+-- A head of department reads (never writes) the weekly follow-up of the teachers of his department. The administration says who heads which department
+-- (staff.head_of, one of the departments written on the subjects); a teacher belongs to a department through the subject he teaches (subjects.department).
+alter table staff add column if not exists head_of text not null default '';
+
+-- the department this account heads (empty: none, or the account is disabled)
+create or replace function my_head_of() returns text language sql stable security definer set search_path = public as
+$$ select coalesce((select btrim(s.head_of) from staff s where s.user_id = auth.uid() and account_active() limit 1), '') $$;
+
+-- may this account read what a teacher of this subject sends? (he heads the department the subject belongs to)
+create or replace function head_sees_subject(p_subject text) returns boolean language sql stable security definer set search_path = public as
+$$ select my_head_of() <> '' and exists (select 1 from subjects s
+     where lower(btrim(s.name)) = lower(btrim(coalesce(p_subject, ''))) and btrim(s.department) <> '' and lower(btrim(s.department)) = lower(my_head_of())) $$;
+
+revoke all on function my_head_of() from public, anon;
+revoke all on function head_sees_subject(text) from public, anon;
+grant execute on function my_head_of() to authenticated;
+grant execute on function head_sees_subject(text) to authenticated;
+
+-- the follow-up numbers (never the files): the administration, the teacher himself, and the head of the department of that subject
+drop policy if exists p_ts_read on teacher_status;
+create policy p_ts_read on teacher_status for select using (
+  (select my_role()) = 'admin' or teacher_id = (select auth.uid()) or ((select my_role()) = 'teacher' and head_sees_subject(subject)));

@@ -66,6 +66,7 @@ const PAGES = [
   { id: "classtt", icon: "timetable", group: "admin", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "cover", icon: "user", group: "admin", need: "admin", load: () => import("./pages/cover.js").then((m) => m.renderCover) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
+  { id: "department", icon: "tasks", group: "school", need: "head", load: () => import("./pages/followup.js").then((m) => m.renderDepartment) },
   { id: "followup", icon: "tasks", group: "admin", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
   { id: "help", icon: "info", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
@@ -246,7 +247,7 @@ function paintNet(c) {
   if (c && c.signed_in && c.role === "admin") watchAdminUnseen();
   if (c && c.signed_in && c.role === "teacher" && !c.it) watchSchoolChanges(() => reloadApp());      // the administration's changes reach a connected teacher as a notice, never by themselves      // signing in after the program opened must start the message watcher too
   const n = lastNet; if (!n) return;
-  document.querySelectorAll(".nav a[data-need], .tabs .tab[data-need]").forEach((a) => { a.hidden = !(n.signed_in && n.role === "admin"); });
+  document.querySelectorAll(".nav a[data-need], .tabs .tab[data-need]").forEach((a) => { a.hidden = !(n.signed_in && (a.dataset.need === "head" ? n.role === "teacher" && !!n.head_of : n.role === "admin")); });      // «head»: only a head of department sees the department page
   if (openGroup === "admin" && !(n.signed_in && n.role === "admin")) setGroup("day");
   document.querySelectorAll('.nav a[data-page="messages"]').forEach((a) => { a.hidden = !!n.it; });      // IT never sees the families' conversations   // only the teachers' follow-up hides; the other school-server pages say "not connected"
   const el = document.getElementById("net-chip"); if (!el) return; el.hidden = false;
@@ -320,7 +321,7 @@ let shownPage = null;
 const SEED = {
   today: ["/api/tasks", "/api/log/last", "/api/log"], tasks: ["/api/tasks", "/api/weekly"],
   tools: ["/api/tools"], library: ["/api/library", "/api/publications"], chat: ["/api/chats"],
-  announcements: ["/api/announcements"], followup: ["/api/cloud"], classtt: ["/api/class-timetables"], cover: ["/api/cover"], map: ["/api/map", "/api/structure"],
+  announcements: ["/api/announcements"], followup: ["/api/cloud"], department: ["/api/cloud"], classtt: ["/api/class-timetables"], cover: ["/api/cover"], map: ["/api/map", "/api/structure"],
   timetable: ["/api/timetable", "/api/structure"], calendar: ["/api/calendar", "/api/school-calendar", "/api/overview"], classes: ["/api/structure"],
 };
 const prepare = (id) => { const own = readsFor(id); warm(own.length ? own : (SEED[id] || [])); };

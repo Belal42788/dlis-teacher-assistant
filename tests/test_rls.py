@@ -1343,5 +1343,36 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(T2, "substitutions"), 0)
 
 
+    def test_40_a_head_of_department_reads_the_follow_up_of_his_department_and_nothing_else(self):
+        self.run_sql("delete from teacher_status;")
+        self.ok(ADMIN, "update subjects set department = 'Technology' where name = 'ICT'; update subjects set department = 'Science' where name = 'Math';")
+        self.ok(T1, "insert into teacher_status (trimester, week, teacher_name, subject) values (1, 1, 'T1', ' ict ');")          # spelled with other case and spaces
+        self.ok(T2, "insert into teacher_status (trimester, week, teacher_name, subject) values (1, 1, 'T2', 'Math');")
+        self.assertEqual(self.count(T2, "teacher_status"), 1)                                      # a teacher who heads nothing sees his own row only
+        self.assertEqual(self.count(P1, "teacher_status"), 0)
+        self.assertEqual(self.ok(T2, "select my_head_of();"), "")
+        self.untouched(T2, "update staff set head_of = 'Technology';")                              # a teacher cannot name himself a head
+        self.ok(ADMIN, f"update staff set head_of = 'Technology' where user_id = '{T2}';")
+        self.assertEqual(self.ok(T2, "select my_head_of();"), "Technology")
+        self.assertEqual(sorted(self.ok(T2, "select teacher_name from teacher_status;").split()), ["T1", "T2"])      # his department's teacher and his own row
+        self.assertEqual(self.count(T1, "teacher_status"), 1)                                      # the other way round nothing opens: T1 is not a head
+        self.untouched(T2, "update teacher_status set done = 5 where teacher_name = 'T1';")         # read only
+        self.untouched(T2, "delete from teacher_status where teacher_name = 'T1';")                  # and he cannot remove it either
+        self.assertEqual(self.count(P1, "teacher_status"), 0)
+        self.ok(ADMIN, f"update staff set head_of = 'Science' where user_id = '{T2}';")           # moved to another department: ICT is no longer his
+        self.assertEqual(self.ok(T2, "select teacher_name from teacher_status;"), "T2")
+        self.ok(ADMIN, f"update staff set head_of = 'Sports' where user_id = '{T2}';")             # a department nobody teaches shows nothing but his own row
+        self.assertEqual(self.count(T2, "teacher_status"), 1)
+        self.ok(ADMIN, f"update staff set head_of = 'Technology' where user_id = '{T2}';")
+        self.run_sql(f"update profiles set disabled_at = now() where id = '{T2}';")
+        try:
+            self.assertEqual(self.ok(T2, "select my_head_of();"), "")                              # a disabled account is no head
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id = '{T2}';")
+        self.ok(ADMIN, f"update staff set head_of = '' where user_id = '{T2}';")
+        self.assertEqual(self.count(T2, "teacher_status"), 1)
+        self.assertEqual(self.count(ADMIN, "teacher_status"), 2)                                    # the administration still sees everyone
+
+
 if __name__ == "__main__":
     unittest.main()

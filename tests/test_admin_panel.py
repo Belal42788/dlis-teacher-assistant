@@ -16,6 +16,7 @@ class Srv:
             "students": [{"class_id": "g4-a"}, {"class_id": "g4-a"}],
             "subjects": [{"id": "s1", "name": "ICT", "name_ar": "", "name_en": "", "department": "", "archived_at": None}],
             "audit_log": [{"id": 2, "action": "update"}, {"id": 1, "action": "insert"}],
+            "staff": [],
         }
         self.calls, self.queries = [], []
         self.t["class_student_counts"] = [{"class_id": "g4-a", "students": 21}]
