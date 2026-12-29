@@ -454,7 +454,7 @@ class TestOneStudentOneCode(unittest.TestCase):
         self.assertEqual(got["ساره عمر"], {"code": "sC", "parent": "", "student": ""})             # a student with no code yet is still the same student
 
     def test_a_grade_never_goes_to_a_guessed_child(self):
-        from app.server.grades_service import pick_person
+        from app.core.people import pick_person
         kids = [("a", "محمد أحمد"), ("b", "محمد أحمد علي"), ("c", "سارة عمر حسن")]
         self.assertEqual(pick_person(kids, "محمد أحمد"), ("a", False))              # the full name wins over a longer one that contains it
         self.assertEqual(pick_person(kids, "سارة عمر"), ("c", False))               # fewer words, still one child

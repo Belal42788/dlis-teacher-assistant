@@ -11,7 +11,7 @@ from datetime import date
 from ..core import results as R
 from ..core.cloud import upsert_by_student
 from ..core.errors import AppError
-from .grades_service import pick_person
+from ..core.upload_plans import plan_results_upload
 
 
 def _final(v, top: float):
@@ -137,20 +137,8 @@ class ResultsMixin:
             raise self._missing_students_error(c, room)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous, no_average, names_by_code = [], [], [], [], [], {}
-        for i, s in enumerate(res["students"]):
-            code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
-            if many:
-                ambiguous.append(s["name"]); continue
-            if not code:
-                missing.append(s["name"]); continue
-            if s["term"] is None and s["final"] is None:
-                gone.append(code); continue
-            if s["term"] is None:
-                no_average.append(s["name"])             # a final mark but no weekly marks at all: the total can never be worked out, say so
-            names_by_code[code] = s["name"]
-            rows.append({"student_code": code, "trimester": tri, "subject": subject, "avg_score": s["term"], "final_score": s["final"],
-                         "avg_max": s["term_max"] or res["term_of"] or 1, "final_max": s["final_max"], "parts": self._part_breakdown(res["parts"], s)})
+        plan = plan_results_upload(res["students"], theirs, english, subject, tri, res["term_of"], res["parts"], self._part_breakdown)
+        rows, gone, missing, ambiguous, no_average, names_by_code = plan.rows, plan.gone, plan.missing, plan.ambiguous, plan.no_average, plan.names_by_code
         # what THIS account already sent for the class and term: a copy under another name, and students who are no longer in the list
         uid = c.uid() if hasattr(c, "uid") else ""
         mine = []

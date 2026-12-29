@@ -6,7 +6,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 
 from ..core.errors import AppError
-from .grades_service import norm_name
+from ..core.people import norm_name
 from .cloud_service import _cloud_log, _typed_name
 
 

@@ -60,9 +60,9 @@ Feature files (each is a mixin of `Service`):
 | `SeatingMixin` | `app/server/seating_service.py` | 56 |
 | `BehaviorMixin` | `app/server/behavior_service.py` | 89 |
 | `UpdateMixin` | `app/server/update_service.py` | 230 |
-| `InsightsMixin` | `app/server/grades_service.py` | 368 |
-| `GradesMixin` | `app/server/grades_service.py` | 368 |
-| `ResultsMixin` | `app/server/results_service.py` | 217 |
+| `InsightsMixin` | `app/server/grades_service.py` | 279 |
+| `GradesMixin` | `app/server/grades_service.py` | 279 |
+| `ResultsMixin` | `app/server/results_service.py` | 205 |
 | `ResultsAdminMixin` | `app/server/results_admin_service.py` | 157 |
 | `LinksMixin` | `app/server/links_service.py` | 81 |
 | `ToolsMixin` | `app/server/tools_service.py` | 65 |
@@ -72,7 +72,7 @@ Feature files (each is a mixin of `Service`):
 | `CoverageMixin` | `app/server/coverage_service.py` | 140 |
 | `CloudMixin` | `app/server/cloud_service.py` | 408 |
 | `MessagesMixin` | `app/server/messages_service.py` | 225 |
-| `YearEndMixin` | `app/server/yearend_service.py` | 195 |
+| `YearEndMixin` | `app/server/yearend_service.py` | 132 |
 | `SchoolClassesMixin` | `app/server/school_classes_service.py` | 93 |
 | `SchoolStudentsMixin` | `app/server/school_students_service.py` | 75 |
 | `DocsMixin` | `app/server/docs_service.py` | 419 |
@@ -80,7 +80,7 @@ Feature files (each is a mixin of `Service`):
 | `AiChatMixin` | `app/server/ai_chat_service.py` | 101 |
 | `ChatsMixin` | `app/server/chats_service.py` | 62 |
 | `AlarmsMixin` | `app/server/alarms_service.py` | 88 |
-| `ChangesMixin` | `app/server/changes_service.py` | 114 |
+| `ChangesMixin` | `app/server/changes_service.py` | 39 |
 | `LogMixin` | `app/server/log_service.py` | 99 |
 | `SlidesMixin` | `app/server/slides_service.py` | 373 |
 | `RevisionMixin` | `app/server/revision_service.py` | 104 |

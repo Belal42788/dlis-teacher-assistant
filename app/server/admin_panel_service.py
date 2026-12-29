@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from ..core.errors import AppError
 from ..core.ordering import class_key
-from .grades_service import norm_name
+from ..core.people import norm_name
 
 _q = urllib.parse.quote
 STAFF_ROLES = ("admin", "it", "teacher")

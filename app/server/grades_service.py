@@ -7,7 +7,6 @@ from __future__ import annotations
 import base64
 import csv
 import io
-import re
 import threading
 import urllib.parse
 from datetime import date
@@ -15,38 +14,10 @@ from datetime import date
 from ..core import gradeparts as GP
 from ..core.cloud import upsert_by_student
 from ..core.errors import AppError
+from ..core.lms_import import detect_columns, detect_max, match_scores
+from ..core.people import num as _num
+from ..core.upload_plans import plan_week_upload
 from ..core.upload_check import check_document
-
-def norm_name(s: str) -> str:
-    s = re.sub(r"[ً-ٰٟـ]", "", str(s or "").lower())
-    s = re.sub(r"[أإآٱ]", "ا", s).replace("ى", "ي").replace("ة", "ه")
-    return " ".join(re.sub(r"[^\w\s]", " ", s).split())
-
-
-def _same_person(a: str, b: str) -> bool:
-    a, b = norm_name(a), norm_name(b)
-    if not a or not b:
-        return False
-    if a == b:
-        return True
-    ta, tb = a.split(), b.split()
-    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
-    return len(short) >= 2 and all(w in long_ for w in short)
-
-
-def pick_person(items: list, *queries: str) -> tuple:
-    """Which of `items` ((key, name) pairs) is the person called any of `queries`? Returns (key, False) for one clear match, (None, False) for none,
-    and (None, True) when two or more people fit equally well (the caller must not guess: a grade must never go to the wrong child).
-    The same full name wins over a name that merely contains the words."""
-    qs = [q for q in queries if norm_name(q)]
-    exact = [k for k, n in items if any(norm_name(n) == norm_name(q) for q in qs)]
-    if exact:
-        return (exact[0], False) if len(exact) == 1 else (None, True)
-    part = [k for k, n in items if any(_same_person(n, q) for q in qs)]
-    if part:
-        return (part[0], False) if len(part) == 1 else (None, True)
-    return None, False
-
 
 def _table(filename: str, data: bytes) -> list[list[str]]:
     low = (filename or "").lower()
@@ -70,18 +41,6 @@ def _table(filename: str, data: bytes) -> list[list[str]]:
     except csv.Error:
         dialect = csv.excel
     return [[c.strip() for c in r] for r in csv.reader(io.StringIO(text), dialect)]
-
-
-def _num(v):
-    try:
-        x = float(str(v).replace(",", ".").strip())
-    except (ValueError, TypeError):
-        return None
-    if x != x:                                   # "nan" is not a number
-        return None
-    if x in (float("inf"), float("-inf")):       # "inf" / "1e999" are numbers far outside any range: the range check says so, nothing crashes
-        return 1e18 if x > 0 else -1e18
-    return int(x) if x == int(x) else round(x, 2)
 
 
 _GRADES_FILE_LOCK = threading.RLock()     # read the grades file, change one sheet, write it back: nobody else may write in between (a send to the portal is slow and runs outside the other lock)
@@ -198,47 +157,17 @@ class GradesMixin:
         rows = [r for r in _table(str(b.get("filename", "")), raw) if any(c for c in r)]
         if len(rows) < 2:
             raise AppError("file_unreadable", "The file has no rows.", status=400)
-        head = rows[0]
-        name_c = next((i for i, c in enumerate(head) if re.search(r"name|student|اسم|الطالب|طالب", c, re.I)), None)
-        grade_c = next((i for i, c in enumerate(head) if re.search(r"grade|score|mark|total|point|درج|المجموع|النتيجة", c, re.I)), None)
-        body = rows[1:]
-        if grade_c is None:
-            width = max(len(r) for r in body)
-            grade_c = next((i for i in range(width - 1, -1, -1) if sum(_num(r[i]) is not None for r in body if i < len(r)) >= max(1, len(body) // 2)), None)
-        if name_c is None:
-            width = max(len(r) for r in body)
-            name_c = next((i for i in range(width) if i != grade_c and sum(bool(r[i].strip()) and _num(r[i]) is None for r in body if i < len(r)) >= max(1, len(body) // 2)), None)
-        if name_c is None or grade_c is None:
-            raise AppError("columns_not_found", "Could not find a student-name column and a grade column.", status=400)
-        mx = _num(b.get("max"))
-        if mx and mx > GP.MAX_MARK:
-            raise AppError("grade_out_of_range", f"The maximum must be at most {GP.MAX_MARK}.", status=400)
-        if not mx:
-            m = re.search(r"[(/]\s*(\d+(?:\.\d+)?)\s*\)?\s*$", head[grade_c]) or re.search(r"(\d+(?:\.\d+)?)", head[grade_c])
-            mx = _num(m.group(1)) if m else 0
-            if mx and mx > GP.MAX_MARK:
-                mx = 0                                                    # a number in the heading that cannot be a maximum (a year, a code): not taken as one
+        name_c, grade_c = detect_columns(rows)
+        mx = detect_max(rows[0][grade_c], _num(b.get("max")))
         st = self.get_students(room)
         names, english = st["names"], [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
         data = self._grades()
         key = self._gkey(room, tri, week)
         sheet = data.get(key) or {"absent": [], "marks": {}, "lms_max": 0, "uploaded": ""}
-        done, unmatched, ambiguous, invalid = 0, [], [], []
-        for r in body:
-            if name_c >= len(r) or grade_c >= len(r) or not r[name_c].strip():
-                continue
-            score = _num(r[grade_c])
-            if score is None:
-                continue
-            if score < 0 or score > (mx or GP.MAX_MARK):                # a grade outside 0..max is a mistake in the file: it is reported, never stored
-                invalid.append(r[name_c].strip()); continue
-            i, many = pick_person([(k, n) for k, n in enumerate(names)] + [(k, english[k]) for k in range(len(names)) if k < len(english) and english[k]], r[name_c])
-            if many:
-                ambiguous.append(r[name_c].strip()); continue
-            if i is None:
-                unmatched.append(r[name_c].strip()); continue
+        scores = match_scores(rows[1:], name_c, grade_c, mx, names, english)
+        done, unmatched, ambiguous, invalid = len(scores.marks), scores.unmatched, scores.ambiguous, scores.invalid
+        for i, score in scores.marks.items():
             sheet["marks"].setdefault(names[i], {})["lms"] = score
-            done += 1
         if done:
             sheet["lms_max"] = mx or sheet.get("lms_max") or 0
             data[key] = sheet
@@ -275,26 +204,8 @@ class GradesMixin:
             raise self._missing_students_error(c, room)
         st = self.get_students(room)
         english = [e or a for e, a in zip(st["english"], st.get("auto") or st["english"])]
-        rows, gone, missing, ambiguous, kept, name_of = [], [], [], [], {}, {}
-        for i, s in enumerate(sheet["students"]):
-            code, many = pick_person([(x["code"], x["display_name"]) for x in theirs], s["name"], english[i] if i < len(english) else "")
-            if many:
-                ambiguous.append(s["name"]); continue             # two students on the server fit: nothing is sent for this one
-            if not code:
-                missing.append(s["name"]); continue
-            if not s["marks"]:
-                gone.append(code); continue                       # nothing marked: nothing shows for the week (an absent student with marks is sent like the others)
-            mine = []
-            for p in sheet["parts"]:
-                if p["key"] in s["marks"]:
-                    mine.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": p["label"], "score": s["marks"][p["key"]], "max_score": p["max"]})
-            if "lms" in s["marks"]:
-                mine.append({"student_code": code, "trimester": tri, "week": week, "subject": subject, "item": "Total", "score": s["marks"]["lms"], "max_score": sheet["lms_max"] or None})
-            if not mine:                                          # the only marks left belong to a part that was deleted: nothing to show, and an empty "item not in ()" filter would be refused by the server
-                gone.append(code); continue
-            rows += mine
-            name_of[code] = s["name"]
-            kept.setdefault(tuple(sorted(r["item"] for r in mine)), []).append(code)
+        plan = plan_week_upload(sheet, theirs, english, subject, tri, week)
+        rows, gone, missing, ambiguous, kept, name_of = plan.rows, plan.gone, plan.missing, plan.ambiguous, plan.kept, plan.name_of
         q = urllib.parse.quote
         refused_codes: set = set()
         if rows:                                                  # first what is added (it can be sent again safely), then what must disappear

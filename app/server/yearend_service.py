@@ -8,38 +8,22 @@
 4. The students' codes for the parents' portal follow them to their new class, so the families stay linked.
    What the school server needs to change is remembered in yearend.json for the administration's server step."""
 import csv
-import re
 import shutil
 from datetime import datetime
 
 from ..core.errors import AppError
-from ..core.presets import GRADE_PRESET_BY_ID, GRADE_PRESETS
+from ..core.yearend_plan import fate, next_of, plan_year_end, safe_label, server_refusal, server_summary
 
 YEAR_FILES = ("grades.json", "lesson_log.json", "behavior.json", "parent_week.json", "seating.json")
-_ORDER = [g["id"] for g in sorted(GRADE_PRESETS, key=lambda g: g.get("order", 0))]
-
-
-def _safe_label(s: str) -> str:
-    return re.sub(r"[^\w.-]+", "_", s or "").strip("_") or "year"
 
 
 class YearEndMixin:
     def _yearend_path(self):
         return self._need_store().root / "yearend.json"
 
-    def _next_of(self, room) -> tuple[str, str] | None:
-        """(grade id, room id) of the class this one becomes next year, or None when it is the last grade."""
-        if room.grade_id not in _ORDER:
-            return None
-        i = _ORDER.index(room.grade_id)
-        if i + 1 >= len(_ORDER):
-            return None
-        letter = room.id.rsplit("-", 1)[-1]
-        return _ORDER[i + 1], f"{_ORDER[i + 1]}-{letter}"
-
     def _year_label(self) -> str:
         cal = self._need_store().load_calendar()
-        return _safe_label(cal.academic_year or f"{datetime.now():%Y}")
+        return safe_label(cal.academic_year or f"{datetime.now():%Y}")
 
     def yearend_preview(self) -> dict:
         store = self._need_store()
@@ -47,9 +31,8 @@ class YearEndMixin:
         ids = {r.id: r for r in rooms}
         out = []
         for r in rooms:
-            nxt = self._next_of(r)
-            fate = "graduates" if nxt is None else "moves" if nxt[1] in ids else "elsewhere"
-            out.append({"id": r.id, "name": r.name, "students": [x["name"] for x in store.load_students_full(r.id)], "fate": fate,
+            nxt = next_of(r.grade_id, r.id)
+            out.append({"id": r.id, "name": r.name, "students": [x["name"] for x in store.load_students_full(r.id)], "fate": "graduates" if nxt is None else fate(r.grade_id, r.id, set(ids)),
                         "next_name": ids[nxt[1]].name if nxt and nxt[1] in ids else (nxt[1] if nxt else "")})
         have = [f for f in YEAR_FILES if (store.root / f).exists()]
         last = dict(store.read_json(self._yearend_path(), {}) or {})
@@ -86,36 +69,10 @@ class YearEndMixin:
 
         codes_path = self._codes_path()
         mapping = store.read_json(codes_path, {}) or {}
-        new_lists: dict[str, list] = {r.id: [] for r in rooms}
-        new_map = {k: v for k, v in mapping.items()}
-        moved, removed, report = [], [], {"moved": 0, "left": 0, "graduated": 0, "elsewhere": 0}
-        left_rows = []
-        for r in rooms:
-            nxt = self._next_of(r)
-            for s in lists[r.id]:
-                key = f"{r.id}|{s['name']}"
-                if s["name"] in leaving.get(r.id, set()):
-                    why = "left"
-                elif nxt is None:
-                    why = "graduated"
-                else:
-                    why = "moves" if nxt[1] in by_id else "elsewhere"
-                if why in ("left", "graduated"):
-                    report[why] += 1; left_rows.append([r.name, s["name"], why])
-                    if key in new_map:
-                        removed.append(new_map.pop(key)["student"])
-                    continue
-                if why == "moves":
-                    new_lists[nxt[1]].append(s); report["moved"] += 1
-                else:
-                    report["elsewhere"] += 1                                       # a class this app does not have yet: the name waits in that class's folder and appears the day the class is added
-                    new_lists.setdefault(nxt[1], []).append(s)
-                if key in new_map:                                                 # the code stays, the class changes
-                    entry = new_map.pop(key)
-                    new_map[f"{nxt[1]}|{s['name']}"] = entry
-                    moved.append({"code": entry["student"], "class_id": nxt[1], "grade_id": nxt[0]})
+        plan = plan_year_end(rooms, lists, leaving, mapping)
+        new_lists, new_map, moved, removed, report = plan.new_lists, plan.new_map, plan.moved, plan.removed, plan.report
         with open(arch / "left_the_school.csv", "w", newline="", encoding="utf-8-sig") as fh:
-            w = csv.writer(fh); w.writerow(["Class", "Name", "Why"]); w.writerows(left_rows)
+            w = csv.writer(fh); w.writerow(["Class", "Name", "Why"]); w.writerows(plan.left_rows)
 
         for f in YEAR_FILES:
             (store.root / f).unlink(missing_ok=True)
@@ -136,16 +93,6 @@ class YearEndMixin:
         store.write_json(self._yearend_path(), {"label": label, "at": datetime.now().isoformat(timespec="seconds"), "archive": str(arch), "backup": str(backup),
                                                 "created": created, "server": {"moved": moved, "removed": removed, "done": False}})
         return {**report, "label": label, "archive": str(arch), "backup": str(backup), "empty": empty, "waiting": waiting, "server_changes": len(moved) + len(removed), "server_moved": len(moved), "server_removed": len(removed)}
-
-    @staticmethod
-    def _stayed_class_name(class_id: str) -> dict:
-        """g4-b -> {"id": "g4-b", "name": "Grade 4 B", "name_ar": "الصف الرابع B"} (an id the presets do not know is shown as it is)."""
-        grade, _, letter = str(class_id).rpartition("-")
-        g = GRADE_PRESET_BY_ID.get(grade)
-        if not g:
-            return {"id": class_id, "name": class_id, "name_ar": class_id}
-        L = letter.upper()
-        return {"id": class_id, "name": f"{g['name']} {L}".strip(), "name_ar": f"{g['name_ar']} {L}".strip()}
 
     def yearend_server_run(self, b: dict) -> dict:
         """Administration only, after the local end of the year: the school server follows, for the WHOLE school, in ONE step that happens completely or not at all (run_year_end on the server).
@@ -169,14 +116,7 @@ class YearEndMixin:
         try:
             r = dict(c.rpc("run_year_end", {"p_label": label, "p_leaving": sorted(set(srv.get("removed", [])))}) or {})      # 2. everything on the server, in one step
         except AppError as e:
-            d = e.details or {}
-            if d.get("http") == 404 and "run_year_end" in f"{d.get('server_code', '')} {e.message}":
-                raise AppError("server_not_updated", "The school server has not been updated for the end of the year yet. Run schema.sql, then try again.", status=409) from e
-            if "already done on the server" in e.message:
-                raise AppError("yearend_done", "The school server already did the end of this year.", status=409) from e
-            # Any other refusal: the server does the whole step in one transaction, so it rolled back completely and nothing there changed. Say so, and say what state the two sides are in.
-            raise AppError("yearend_server_failed", "The school server stopped the end of the year and undid everything: its data is exactly as it was. This computer is already in the new year; the server is still in the old one. After the problem is fixed, press the button again: running it again is safe.",
-                           status=502, server_message=str(e.message)[:300]) from e
+            raise server_refusal(e) from e
         paths_ = [p for p in (r.get("paths") or []) if p]
         failed = 0
         for p in paths_:                                                               # 3. the old files leave the storage (the records are already gone: a failure here only leaves a stray file)
@@ -189,7 +129,4 @@ class YearEndMixin:
         srv["done"] = True
         info["server"] = srv; info["server_at"] = datetime.now().isoformat(timespec="seconds")
         store.write_json(self._yearend_path(), info)
-        marks = dict(r.get("marks") or {})
-        return {"backup": backup["name"], "backup_path": backup["path"], "moved": int(r.get("moved") or 0), "graduated": int(r.get("graduated") or 0),
-                "removed": int(r.get("left_school") or 0) + int(r.get("graduated") or 0), "stayed": int(r.get("stayed") or 0), "stayed_classes": [self._stayed_class_name(x) for x in (r.get("stayed_classes") or [])],
-                "publications": int(r.get("publications") or 0), "files": len(paths_) - failed, "files_failed": failed, "marks_archived": sum(int(v or 0) for v in marks.values())}
+        return {"backup": backup["name"], "backup_path": backup["path"], **server_summary(r, len(paths_), failed)}
