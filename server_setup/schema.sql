@@ -1,6 +1,40 @@
 -- DLIS Teacher Assistant: free Supabase server, one-time setup.
 -- Supabase dashboard -> SQL Editor -> New query -> paste ALL of this -> Run.
+--
+-- WHAT IS IN THIS FILE, in order (each part starts with a line  -- ==== <title>; the test tests/test_schema_index.py keeps this list true):
+--    1. accounts and roles
+--    2. announcements and students
+--    3. the weekly marks, approved files and week plans
+--    4. storage for the approved files
+--    5. activation codes: linking a family to a child
+--    6. what the administration sees about each teacher's week
+--    7. talking to each other
+--    8. indexes for the questions the app asks most
+--    9. the classes' own timetables
+--   10. teachers work only with their own classes
+--   11. final results (per student, subject and trimester)
+--   12. the school years
+--   13. the archive of a finished school year
+--   14. the school's public page: news
+--   15. roles: who may change them
+--   16. classes, subjects and staff
+--   17. the audit log
+--   18. taking an account away (and giving it back)
+--   19. the school's grade settings (period length, textbook, LMS stage name, age band)
+--   20. the school map (one drawing for the whole school)
+--   21. a new password for someone who cannot get in (the administration for anyone, IT for anyone but an administrator)
+--   22. the log lines the administration is told about
+--   23. the end of the school year on the server
+--   24. what the administration changed (for the teachers' "update now" notice)
+--   25. cover for an absent teacher
+--   26. one-day changes to a lesson
+--   27. «get my classes and students from the school»
+--   28. the columns of the week follow-up
+--   29. a backup that is complete
+--
+-- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
+-- ============================================================ accounts and roles
 create table if not exists profiles (
   id uuid primary key references auth.users on delete cascade,
   role text not null default 'parent' check (role in ('admin','teacher','parent')),
@@ -53,6 +87,7 @@ $$ begin insert into profiles (id, email) values (new.id, coalesce(new.email, ''
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function new_user();
 
+-- ============================================================ announcements and students
 -- announcements: only the administration writes them
 create table if not exists announcements (
   id uuid primary key default gen_random_uuid(),
@@ -89,6 +124,7 @@ create table if not exists student_accounts (
   student_code text not null unique references students(code) on delete cascade
 );
 
+-- ============================================================ the weekly marks, approved files and week plans
 create table if not exists grades (
   student_code text not null references students(code) on delete cascade,
   trimester int not null, week int not null default 0, subject text not null, item text not null,
@@ -179,6 +215,7 @@ create policy p_pub_read on publications for select using (
 drop policy if exists p_wp_read on week_plans;
 create policy p_wp_read on week_plans for select using ((select my_role()) = 'admin' or ((select my_role()) = 'teacher' and teacher_id = (select auth.uid())) or (approved and class_id in (select my_classes())));
 
+-- ============================================================ storage for the approved files
 -- private storage for the approved files
 insert into storage.buckets (id, name, public) values ('files', 'files', false) on conflict do nothing;
 drop policy if exists p_files_parent on storage.objects;
@@ -190,6 +227,7 @@ insert into storage.buckets (id, name, public) values ('announce', 'announce', t
 drop policy if exists p_announce_admin on storage.objects;
 create policy p_announce_admin on storage.objects for all using (bucket_id = 'announce' and (select my_role()) = 'admin') with check (bucket_id = 'announce' and (select my_role()) = 'admin');
 
+-- ============================================================ activation codes: linking a family to a child
 -- activation codes: the school prints one per student; the parent types it in the portal to link their account to the child
 create table if not exists activation_codes (
   code text primary key, student_code text not null references students(code) on delete cascade,
@@ -265,6 +303,7 @@ end $$;
 revoke all on function claim_student(text, text) from public, anon;
 grant execute on function claim_student(text, text) to authenticated;
 
+-- ============================================================ what the administration sees about each teacher's week
 -- what the administration sees about each teacher's week (numbers only, never the files)
 create table if not exists teacher_status (
   teacher_id uuid not null default auth.uid() references auth.users on delete cascade,
@@ -419,6 +458,7 @@ create policy p_rep_read on message_reports for select using ((select my_real_ro
 drop policy if exists p_rep_done on message_reports;
 create policy p_rep_done on message_reports for update using ((select my_real_role()) = 'admin') with check ((select my_real_role()) = 'admin');
 
+-- ============================================================ indexes for the questions the app asks most
 -- indexes for the questions the app asks most (by class, by student, by parent)
 create index if not exists i_students_class on students (class_id);
 create index if not exists i_pub_class on publications (class_id, created_at desc);
@@ -615,6 +655,7 @@ create policy p_settings_read on school_settings for select using ((select my_ro
 drop policy if exists p_settings_write on school_settings;
 create policy p_settings_write on school_settings for all using ((select my_role()) = 'admin') with check ((select my_role()) = 'admin');
 
+-- ============================================================ the school years
 -- THE SCHOOL YEARS: one row per year, with the year's calendar (terms, holidays, events: the same shape the parents' site reads) and which year is the current one.
 -- The live tables (grades, results...) always hold the current year; a finished year lives in year_archive under its label (below), so a mark is never mixed between years.
 create table if not exists school_years (
@@ -650,6 +691,7 @@ end $$;
 revoke all on function publish_school_year(text, jsonb) from public, anon;
 grant execute on function publish_school_year(text, jsonb) to authenticated;
 
+-- ============================================================ the archive of a finished school year
 -- ARCHIVE OF A FINISHED SCHOOL YEAR: at the end of the year the marks and final results are moved out of the live tables into year_archive (one row each, kept as they were),
 -- so the new year starts empty and the old year can be brought back. Only the administration can do either, and only through these two functions.
 create table if not exists year_archive (
@@ -725,7 +767,7 @@ revoke all on function restore_school_year(text) from public, anon;
 grant execute on function archive_school_year(text) to authenticated;
 grant execute on function restore_school_year(text) to authenticated;
 
--- ============================================================
+-- ============================================================ the school's public page: news
 -- The school's public page shows its news from here (the landing page, before anyone signs in).
 -- Nothing reaches it unless the administration ticked "show on the website" AND the announcement is for everyone ('all') AND it is current.
 -- Two separate locks, so a mistake in one is not enough:
@@ -761,7 +803,7 @@ revoke all on public_news from public, anon, authenticated;
 grant select on public_news to anon, authenticated;
 notify pgrst, 'reload schema';
 
--- ============================================================
+-- ============================================================ roles: who may change them
 -- Roles: who may change them
 -- The school's IT may do everything the administration does EXCEPT read the conversations of families (see my_real_role above), so IT must never be able to
 -- make itself an administrator: only an administrator can give, take away or change the 'admin' role, in either table that holds it.
@@ -814,7 +856,7 @@ insert into user_roles (user_id, role) select id, role from profiles on conflict
 revoke all on function guard_admin_role() from public, anon, authenticated;
 revoke all on function sync_profile_role() from public, anon, authenticated;
 
--- ============================================================
+-- ============================================================ classes, subjects and staff
 -- Classes, subjects, staff: one row for each, so they can be named, grouped, renamed and archived in one place.
 -- The apps still send a class id and a subject as plain text (that does not change); a row for it is made the first time it is seen, and the administration then
 -- gives it a name, a stage, a department, or archives it. Nothing here deletes or blocks anything the apps already do.
@@ -899,7 +941,7 @@ insert into staff (full_name, user_id) select btrim(full_name), id from profiles
 insert into staff (full_name) select n from (select distinct btrim(unnest(string_to_array(teacher, '/'))) n from class_timetable) x
   where n <> '' on conflict do nothing;                       -- teachers who are in the timetable but have no account yet
 
--- ============================================================
+-- ============================================================ the audit log
 -- AUDIT LOG: who in the administration (or IT) changed what, and when. Read by the administration and IT only; nobody can change or delete a line.
 -- Only changes made by a signed-in administration/IT account are written (teachers' marks and parents' actions are not, and neither is the SQL editor, so a bulk fix there stays quiet).
 create table if not exists audit_log (
@@ -1004,6 +1046,7 @@ end $$;
 revoke all on function admin_reset_password(uuid) from public, anon;
 grant execute on function admin_reset_password(uuid) to authenticated;
 
+-- ============================================================ the log lines the administration is told about
 -- the log lines the administration is told about: who linked or unlinked a family, gave a role, took or gave back an account, reset a password, printed codes
 create table if not exists audit_seen (user_id uuid primary key references auth.users on delete cascade, seen_id bigint not null default 0);
 alter table audit_seen enable row level security;
@@ -1099,7 +1142,7 @@ grant select on class_student_counts to authenticated;
 
 notify pgrst, 'reload schema';
 
--- ============================================================
+-- ============================================================ the end of the school year on the server
 -- THE END OF THE SCHOOL YEAR ON THE SERVER, in one step that happens completely or not at all (a plain function is one transaction).
 -- Only the administration. It moves EVERY student up one grade (kg1 -> kg2 -> g1 ... g12), keeping the class letter and the code, so the families stay linked;
 -- the students you listed as leaving and the last grade are archived (kept, hidden, can be brought back); a student whose next class does not exist (or is archived) stays where he is and is reported;
@@ -1309,7 +1352,7 @@ do $$ begin
   end if;
 end $$;
 
--- ---------------------------------------------------------------- a backup that is complete
+-- ============================================================ a backup that is complete
 -- The administration's backup reads EVERY table of the school server through these two functions, not through the tables' own rules (those would hide rows from
 -- an account, so a backup made that way could be silently incomplete). Only the administration account may call them; nobody else (not IT, not anon).
 create or replace function admin_backup_counts() returns jsonb language plpgsql stable security definer set search_path = public as

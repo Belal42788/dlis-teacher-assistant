@@ -83,7 +83,9 @@ class TestServerRules(unittest.TestCase):
         subprocess.run([*cls.as_postgres, f"{PG}/pg_ctl", "-D", data, "-o", opts, "-w", "-l", os.path.join(cls.dir, "log"), "start"], check=True, capture_output=True)
         cls.run_sql(STUBS)
         cls.run_sql(SCHEMA.read_text(encoding="utf-8"))
+        cls.shape_first = cls.shape()
         cls.run_sql(SCHEMA.read_text(encoding="utf-8"))          # running it again must change nothing and not fail
+        cls.shape_second = cls.shape()
         cls.run_sql(f"""
             insert into auth.users (id, email) values ('{ADMIN}','admin'),('{T1}','t1'),('{T2}','t2'),('{P1}','p1'),('{P2}','p2'),('{P3}','p3'),('{S1}','s1'),('{S2}','s2'),('{KID}','kid'),('{LOCK}','lock');
             update profiles set role = 'admin' where id = '{ADMIN}';
@@ -109,6 +111,14 @@ class TestServerRules(unittest.TestCase):
             pre = f"set role authenticated; set request.jwt.claim.sub = '{who}';\n"
         return subprocess.run(["psql", "-X", "-q", "-At", "-h", cls.dir, "-p", str(cls.port), "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"],
                               input=pre + sql, capture_output=True, text=True)
+
+    @classmethod
+    def shape(cls):
+        """Everything the schema built (tables, columns, functions, policies, triggers, indexes, grants) as one text: the same after a second run means the second run changed nothing."""
+        r = subprocess.run([f"{PG}/pg_dump", "--schema-only", "--no-owner", "-h", cls.dir, "-p", str(cls.port), "-U", "postgres", "-d", "postgres"], capture_output=True, text=True)
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        return "\n".join(x for x in r.stdout.splitlines() if not x.startswith(("\\restrict", "\\unrestrict")))      # newer pg_dump puts a random one-time word in these two lines
 
     @classmethod
     def run_sql(cls, sql):
@@ -140,6 +150,10 @@ class TestServerRules(unittest.TestCase):
         return int(self.ok(who, f"select count(*) from {table} where {where};").splitlines()[-1])
 
     # ------------------------------------------------------------------ accounts and codes
+    def test_00_running_the_schema_again_changes_nothing(self):
+        self.assertGreater(len(self.shape_first), 50000)                  # a real dump, not an empty one
+        self.assertEqual(self.shape_first, self.shape_second)
+
     def test_01_codes_make_parents_and_students(self):
         self.assertEqual(self.ok(P1, "select claim_student('parent-01');").splitlines()[-1], "st1")      # dashes and case do not matter
         self.assertEqual(self.ok(P1, "select claim_student('PARENT01');").splitlines()[-1], "st1")      # typing it again changes nothing
