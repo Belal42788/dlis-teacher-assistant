@@ -2,11 +2,12 @@
 // Run it with  sh scripts/check_i18n.sh  (that makes the .mjs copies of the two word files that this script reads).
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import en from "../app/web/js/i18n_en.mjs";
 import ar from "../app/web/js/i18n_ar.mjs";
 const STR = { en, ar };
 
-const root = new URL("../app/web/js/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../app/web/js/", import.meta.url));
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : f.name.endsWith(".js") && files.push(path.join(d, f.name)); })(root);
 const used = new Set();

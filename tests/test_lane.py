@@ -29,7 +29,7 @@ console.log(JSON.stringify({ out, log, lone, keys }));
 class TestLane(unittest.TestCase):
     def test_order_failure_and_independence(self):
         import json
-        r = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % str(ROOT / "app/web/js/lane.js")], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % (ROOT / "app/web/js/lane.js").as_uri()], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         self.assertEqual(got["out"], ["a", "failed b", "c", "d"])
