@@ -10,6 +10,7 @@ import time
 import webbrowser
 
 from .core import paths
+from .window_shell import Native, Ringer, Shell, WindowControls
 
 paths.startup_mark("launcher loaded")
 
@@ -379,261 +380,88 @@ def _window_state(window):
         return None
 
 
-def _run_app_window(server, args) -> int:
-    """The app window (pywebview) with the tray icon, reminders ringing and the window controls. Raises if there is no web view
-    on this computer, and the caller then falls back to the browser."""
-    import webview  # pywebview: a real app window, no browser bars
+def _purge_sound() -> None:
+    """Stops the tone that is playing right now (Windows)."""
+    if sys.platform == "win32":
+        try:
+            import winsound
+            winsound.PlaySound(None, winsound.SND_PURGE)
+        except Exception:
+            pass
+        _mci_stop()
 
-    frameless = sys.platform == "win32" and args.custom_titlebar and not args.native_titlebar  # the normal title bar gives Windows 11 snap layouts (hover on maximize, Win+Z)
-    svc = server.service
-    state = {"tray": None, "quitting": False, "hidden": False, "was_max": bool(paths.read_prefs().get("window_max"))}
-    holder: dict = {}
 
-    ring = {"stop": None}
-    _MY_SOUND["path"] = svc.sound_path
-
-    def stop_ring():
-        ev = ring["stop"]
-        if ev:
-            ev.set()
-        if sys.platform == "win32":
-            try:
-                import winsound
-                winsound.PlaySound(None, winsound.SND_PURGE)         # the tone that is playing stops too
-            except Exception:
-                pass
-            _mci_stop()
-
-    def start_ring(seconds, kind="bell"):
-        stop_ring()              # one ring at a time: every ring has its own stop flag, so an old one can never keep going beside the new one
-        ev = threading.Event()
-        ring["stop"] = ev
-
-        def run():
-            end = time.time() + (seconds if seconds > 0 else 3600)
-            while not ev.is_set() and time.time() < end:
-                gap = _native_play(kind)
-                ev.wait(gap)
-        threading.Thread(target=run, daemon=True).start()
-
-    def remember_max():
-        """Remember whether the window was full screen, so it comes back the same way after being hidden or after a restart."""
-        st = _window_state(holder.get("window"))
-        if st in (0, 2):
-            state["was_max"] = st == 2
-            try:
-                paths.write_prefs(window_max=state["was_max"])
-            except OSError:
-                pass
-
-    def show_window(force_max: bool = False):
-        w = holder.get("window")
-        if w:
-            try:
-                w.show()
-                # only un-minimize: restore() on a maximized window would shrink it back to its small size
-                minimized = True
-                if sys.platform == "win32":
-                    try:
-                        minimized = int(w.native.WindowState) == 1  # FormWindowState.Minimized
-                    except Exception:
-                        minimized = True
-                was_away = minimized or state["hidden"]
-                if was_away:
-                    w.restore()
-                    if force_max or state["was_max"]:   # coming back from the tray or the taskbar: full screen, like it was
-                        w.maximize()
-                state["hidden"] = False
-            except Exception:
-                pass
-
-    hooks: dict = {}
-    if not _single_instance(show_window, lambda: hooks.get("quit") and hooks["quit"]()):
-        server.shutdown()
-        return 0
-    paths.startup_mark("single copy checked")
-
-    ar = paths.read_prefs().get("language") == "ar"
-
-    def start_tray():
-        if state["tray"] or not _tray_available():
-            return
+def _make_tray(ar: bool):
+    """The tray icon with its two entries (opens pystray only when a tray is really needed: importing it is slow on Windows)."""
+    def make(show, quit_):
         import pystray
         from PIL import Image
 
         menu = pystray.Menu(
-            pystray.MenuItem("فتح البرنامج" if ar else "Open", lambda *a: show_window(), default=True),
-            pystray.MenuItem("إغلاق تمامًا" if ar else "Quit", lambda *a: quit_app()))
+            pystray.MenuItem("فتح البرنامج" if ar else "Open", lambda *a: show(), default=True),
+            pystray.MenuItem("إغلاق تمامًا" if ar else "Quit", lambda *a: quit_()))
         icon = pystray.Icon("DLIS", Image.open(paths.resources_dir() / "icon.png"), paths.APP_NAME, menu)
         icon.run_detached()
-        state["tray"] = icon
+        return icon
+    return make
 
-    def stop_tray():
-        if state["tray"]:
-            try:
-                state["tray"].stop()
-            except Exception:
-                pass
-            state["tray"] = None
 
-    def quit_app():
-        remember_max()
-        state["quitting"] = True
-        stop_tray()
-        try:
-            holder["window"].destroy()
-        except Exception:
-            pass
+def _native(ar: bool) -> Native:
+    """The real computer functions, for the window pieces in window_shell.py."""
+    return Native(play=_native_play, purge_sound=_purge_sound, drag=_drag_window, keep_taskbar=_keep_taskbar_visible, enable_minimize=_enable_taskbar_minimize,
+                  set_icon=_set_window_icon, window_state=_window_state, set_autostart=_set_autostart, tray_available=_tray_available, make_tray=_make_tray(ar),
+                  can_autostart=sys.platform == "win32" and bool(getattr(sys, "frozen", False)))
 
-    hooks["quit"] = quit_app
-    svc.quit_hook = quit_app   # lets "Download and install" close the program so the installer can replace it
 
-    def close_clicked():
-        if state["tray"] and not state["quitting"]:
-            remember_max()
-            holder["window"].hide()
-            state["hidden"] = True
-        else:
-            quit_app()
+def _pick_folder(webview, window, start: str = "") -> str:
+    kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
+    start = start if start and Path(start).is_dir() else str(Path.home())
+    res = window.create_file_dialog(kind, directory=start)
+    return res[0] if res else ""
 
-    class WindowControls:  # called from the page
-        def minimize(self):
-            holder["window"].minimize()
 
-        def toggle_maximize(self):
-            _keep_taskbar_visible(holder["window"])
-            state_max = getattr(self, "_max", state["was_max"])
-            (holder["window"].restore if state_max else holder["window"].maximize)()
-            self._max = not state_max
-            state["was_max"] = self._max
-            try:
-                paths.write_prefs(window_max=self._max)
-            except OSError:
-                pass
+def _run_app_window(server, args) -> int:
+    """The app window (pywebview) with the tray icon, reminders ringing and the window controls. Raises if there is no web view
+    on this computer, and the caller then falls back to the browser. The pieces themselves are in window_shell.py; this only wires them to the real window."""
+    import webview  # pywebview: a real app window, no browser bars
 
-        def start_drag(self):
-            """Move the window while the mouse button is held (our own title bar; works on every Windows version)."""
-            _drag_window(holder["window"])
+    frameless = sys.platform == "win32" and args.custom_titlebar and not args.native_titlebar  # the normal title bar gives Windows 11 snap layouts (hover on maximize, Win+Z)
+    svc = server.service
+    native = _native(paths.read_prefs().get("language") == "ar")
+    shell = Shell(svc, native, Ringer(native.play, native.purge_sound))
+    _MY_SOUND["path"] = svc.sound_path
+    if not _single_instance(shell.show, shell.quit):
+        server.shutdown()
+        return 0
+    paths.startup_mark("single copy checked")
 
-        def close(self):
-            close_clicked()
-
-        def notify(self, title="", text=""):
-            threading.Thread(target=_notify, args=(title, text), daemon=True).start()
-
-        def reminder_stop(self):
-            stop_ring()
-
-        def play_sound(self, kind="bell"):
-            """The preview in Settings (and the test reminder)."""
-            stop_ring()
-            ev = threading.Event()
-            ring["stop"] = ev
-            threading.Thread(target=_native_play, args=(kind,), daemon=True).start()
-
-        def reminder_alert(self, text="", sound=True, seconds=60, kind="bell"):
-            """A reminder is due: bring the window up, ring (played by the computer itself, because a minimised
-            web page is not allowed to make sound) and show a balloon if it was hidden."""
-            was_hidden = state["hidden"]
-            if sound:
-                start_ring(int(seconds or 0), kind)
-            show_window(force_max=True)
-            if was_hidden and state["tray"]:
-                try:
-                    state["tray"].notify(str(text)[:200], paths.APP_NAME)
-                except Exception:
-                    pass
-
-    # (the method above is `reminder_alert`; this one is for a new message)
-    def _notify(title, text):
-        """A balloon from the notification area, also when the window is behind another or minimised. With no tray running yet, one is shown for a few seconds."""
-        try:
-            started = False
-            if not state["tray"] and svc.background_support["tray"]:
-                start_tray(); started = True; time.sleep(1.5)
-            if state["tray"]:
-                state["tray"].notify(str(text)[:200], str(title)[:60] or paths.APP_NAME)
-            if started and not svc.get_background().get("keep_running"):
-                threading.Timer(10, lambda: None if svc.get_background().get("keep_running") else stop_tray()).start()
-        except Exception:
-            pass
-
-    # what this computer can do in the background
-    svc.background_support = {"tray": _tray_available(), "autostart": sys.platform == "win32" and bool(getattr(sys, "frozen", False))}
-
-    def apply_background(cfg):
-        if cfg.get("keep_running"):
-            start_tray()
-        else:
-            stop_tray()
-            show_window()
-        if svc.background_support["autostart"]:
-            try:
-                _set_autostart(bool(cfg.get("autostart")))
-            except Exception:
-                pass
-
-    svc.apply_background = apply_background
-    saved_bg = paths.read_prefs().get("background") or {}
-    if saved_bg.get("keep_running"):
+    svc.quit_hook = shell.quit   # lets "Download and install" close the program so the installer can replace it
+    svc.background_support = {"tray": native.tray_available(), "autostart": native.can_autostart}     # what this computer can do in the background
+    svc.apply_background = shell.apply_background
+    if (paths.read_prefs().get("background") or {}).get("keep_running"):
         if args.background:
-            start_tray()                                   # a hidden start needs the tray at once: it is the only way back to the window
+            shell.start_tray()                                   # a hidden start needs the tray at once: it is the only way back to the window
         else:
-            threading.Thread(target=start_tray, daemon=True).start()     # a normal start does not wait for the tray library
-    start_hidden = bool(args.background and state["tray"])
+            threading.Thread(target=shell.start_tray, daemon=True).start()     # a normal start does not wait for the tray library
+    shell.hidden = bool(args.background and shell.tray.icon)
 
     paths.startup_mark("creating the window")
-    window = webview.create_window(paths.APP_NAME, server.url, width=1320, height=860, min_size=(960, 640), hidden=start_hidden,
-                                   frameless=frameless, easy_drag=False, js_api=WindowControls())
-    holder["window"] = window
-    state["hidden"] = start_hidden
+    window = webview.create_window(paths.APP_NAME, server.url, width=1320, height=860, min_size=(960, 640), hidden=shell.hidden,
+                                   frameless=frameless, easy_drag=False, js_api=WindowControls(shell))
+    shell.window = window
     svc.frameless = frameless
-
-    def on_closing():  # the system close button / Alt+F4: hide near the clock instead of quitting
-        if state["tray"] and not state["quitting"]:
-            remember_max()
-            window.hide()
-            state["hidden"] = True
-            return False
-        remember_max()
-        return None
-
-    window.events.closing += on_closing
-    def on_shown():
-        paths.startup_mark("window shown")
-        _keep_taskbar_visible(window)
-        _enable_taskbar_minimize(window)
-        _set_window_icon(window)
-        if state["was_max"] and not state["hidden"] and _window_state(window) == 0:
-            try:
-                window.maximize()
-            except Exception:
-                pass
-
-    window.events.shown += on_shown
+    window.events.closing += shell.on_closing
+    window.events.shown += shell.on_shown
     window.events.loaded += lambda: paths.startup_mark("page loaded")
+    svc.native_folder_dialog = lambda start="": _pick_folder(webview, window, start)
 
-    def native_folder_dialog(start: str = ""):
-        kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
-        start = start if start and Path(start).is_dir() else str(Path.home())
-        res = window.create_file_dialog(kind, directory=start)
-        return res[0] if res else ""
-
-    svc.native_folder_dialog = native_folder_dialog
-
-    def keep_ticking():  # a hidden window may slow its timers down; nudge the reminder check
+    def keep_ticking():
         while True:
             time.sleep(20)
-            if state["hidden"]:
-                try:
-                    window.evaluate_js("window.__dlisTick && window.__dlisTick()")
-                except Exception:
-                    pass
-
-
+            shell.tick_if_hidden()
     threading.Thread(target=keep_ticking, daemon=True).start()
     webview.start()
-    stop_tray()
+    shell.tray.stop()
     server.shutdown()
     return 0
 

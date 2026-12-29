@@ -19,7 +19,8 @@ Windows installer: `build_windows.bat` (needs Python and Inno Setup) or the GitH
 | `app/core` | No web code. `paths` (folders, prefs, log), `store` (reads/writes the data folder, backups), `documents` (fills the Word templates, grade table), `pptx_builder`, `ai_client` (OpenAI-compatible and Anthropic adapters, urllib only), `image_client`, `models` (pydantic), `academic` (calendar, weeks), `timetable`, `translit`. |
 | `app/server` | `Service` is built from one mixin per feature (list below). `http.py` is the plumbing (token, files, errors); `routes.py` is the table of addresses: `(method, regex, who, handler)`. |
 | `app/web` | Vanilla ES modules. `js/pages/*` one file per page, `js/components/*` shared pieces, `js/i18n.js` (lookup) with the words in `js/i18n_en.js` and `js/i18n_ar.js` (only the language in use is loaded), `js/help_content.json` (the in-app guide), `css/style.css`. |
-| `app/launcher.py` | The window, tray icon, single instance, title bar controls (`WindowControls`), native reminder sound. |
+| `app/launcher.py` | Starts the server and the window; the computer-specific parts (Windows calls, tray library, native sound, single instance) and the wiring of the pieces below to the real window. |
+| `app/window_shell.py` | What the window does, testable without a screen: `Ringer` (reminder sound), `Tray`, `Shell` (hide / show / quit / full screen), `WindowControls` (the only methods the page may call). |
 | `resources` | Word templates, logo, bell schedule, official calendar, built-in roster, school map seed, AI provider list and prompts. |
 | `tests`, `scripts` | Unit tests; e2e, i18n check, guide builder. |
 
