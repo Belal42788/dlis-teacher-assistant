@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import paths
 from .errors import AppError
 
 
@@ -37,8 +38,8 @@ class Cloud:
         if self.on_event:
             try:
                 self.on_event(name, detail)
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("cloud.on_event", e)
 
     def _call(self, method: str, path: str, body=None, token: str = "", extra: dict | None = None, timeout: int | None = None):
         if not self.url or not self.key:
@@ -62,8 +63,8 @@ class Cloud:
                 msg = str(j.get("msg") or j.get("message") or j.get("error_description") or j.get("error") or "")
                 why = str(j.get("error_code") or "")
                 code = str(j.get("code") or "")      # PostgREST/Postgres put theirs here ("42703": no such column); the caller needs it to tell an old server from a broken one
-            except Exception:
-                pass
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
+                pass                                          # an error body that is not JSON: the status below says what it can
             if "/auth/" in path:      # tell the three common sign-in failures apart: they need three different fixes
                 low = f"{why} {msg}".lower()
                 if "email_not_confirmed" in low or "not confirmed" in low:
@@ -183,7 +184,7 @@ class Cloud:
                 if isinstance(got, dict) and got.get("id"):
                     self.user = got
             except AppError:
-                pass
+                pass  # the sign-in is kept as it is: the user's details are only a refresh
         return str((self.user or {}).get("id") or "")
 
     def role(self) -> str:

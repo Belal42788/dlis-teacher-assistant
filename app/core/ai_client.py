@@ -64,8 +64,8 @@ def http_bytes(method: str, url: str, headers: dict | None = None, body: dict | 
             detail = ""
             try:
                 detail = e.read().decode("utf-8", "replace")[:200]
-            except Exception:
-                pass
+            except (OSError, ValueError, http.client.HTTPException):
+                pass                                          # the answer's body could not be read: the status alone is what is reported
             raise _map_status(e.code, detail) from e
         except TimeoutError as e:
             raise AppError("ai_timeout", "The picture service took too long to answer.", status=504) from e
@@ -93,8 +93,8 @@ def _http_once(method: str, url: str, headers: dict, body: dict | None, timeout:
             raw = json.loads(e.read().decode("utf-8", "replace"))
             err = raw.get("error", raw) if isinstance(raw, dict) else raw
             detail = (err.get("message") if isinstance(err, dict) else str(err)) or ""
-        except Exception:
-            pass
+        except (OSError, ValueError, AttributeError, http.client.HTTPException):
+            pass                                              # the body is not the usual JSON: the status alone is what is reported
         raise _map_status(e.code, detail) from e
     except TimeoutError as e:
         raise AppError("ai_timeout", "The AI service took too long to answer.", status=504) from e

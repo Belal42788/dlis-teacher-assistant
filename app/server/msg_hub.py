@@ -10,6 +10,7 @@ import os
 import threading
 import time
 
+from ..core import paths
 from ..core.errors import AppError
 
 POLL_SLOW, POLL_FAST, FULL_EVERY, KEEP_MSGS, KEEP_THREADS = 10, 3, 120, 60, 80     # seconds: nothing open / a conversation open / a full reload of the list
@@ -63,8 +64,8 @@ class MsgHub:
             tmp = p.with_name(p.name + ".tmp")
             tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, p)
-        except OSError:
-            pass
+        except OSError as e:
+            paths.note_problem("hub.cache_write", e)
 
     def forget(self, disk: bool = True) -> None:
         """Signing out (or another account): nothing of the old account stays."""
@@ -74,7 +75,7 @@ class MsgHub:
             try:
                 self._path().unlink()
             except OSError:
-                pass
+                pass  # nothing to forget: the file is not there
 
     # ------------------------------------------------------------------ the account
     def _who(self):
@@ -109,8 +110,8 @@ class MsgHub:
                 if not self._who():
                     return
                 self.tick()
-            except Exception:       # the worker must never die: the next round tries again
-                pass
+            except Exception as e:       # the worker must never die: the next round tries again
+                paths.note_problem("hub.worker", e)
             self.stop.wait(POLL_FAST if time.time() < self.fast_until else POLL_SLOW)
 
     # ------------------------------------------------------------------ refreshing
@@ -178,7 +179,7 @@ class MsgHub:
             try:
                 self.tick(force=True)
             except AppError:
-                pass
+                pass  # offline or not updated: the last list is shown
         return self.payload
 
     def notices(self, since: int | None) -> dict:
@@ -214,8 +215,8 @@ class MsgHub:
     def _bg_fetch(self, tid: str) -> None:
         try:
             self._fetch(tid, full=time.time() - self.msgs.get(tid, {}).get("full", 0) > FULL_EVERY)
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("hub.fetch", e)
         finally:
             self.busy.discard(tid)
 

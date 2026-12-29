@@ -145,6 +145,6 @@ def parse_file(filename: str, data: bytes) -> dict:
         try:
             dialect = csv.Sniffer().sniff(text[:2000], delimiters=",;\t")
         except csv.Error:
-            pass
+            pass  # the separator could not be guessed: the default one is used
         return parse_rows(list(csv.reader(io.StringIO(text), dialect)))
     return parse_text(text)

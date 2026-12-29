@@ -190,7 +190,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
             if log.exists():
                 lines += ["", "Last errors:"] + ["  " + x for x in log.read_text(encoding="utf-8", errors="replace").splitlines()[-60:]]
         except OSError:
-            pass
+            pass  # no error log yet: the report goes without it
         out = self._need_store().root / "Documents" / "DLIS_Feedback.txt"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -302,7 +302,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
                         if child.is_dir():
                             shortcuts.append({"label": child.name, "path": str(child), "cloud": True})
         except OSError:
-            pass
+            pass  # a folder that cannot be listed is left out of the shortcuts
         if sys.platform == "win32":
             for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
                 if os.path.exists(f"{letter}:\\"):

@@ -42,7 +42,7 @@ def _build_id() -> str:
         if getattr(sys, "frozen", False):
             return f"{paths.VERSION}-{int(os.path.getmtime(sys.executable))}"
     except OSError:
-        pass
+        pass  # no file time: the plain version is used
     return paths.VERSION
 
 
@@ -115,7 +115,7 @@ def _set_autostart(on: bool) -> None:
             try:
                 winreg.DeleteValue(k, name)
             except FileNotFoundError:
-                pass
+                pass  # nothing to remove: it was never set
 
 
 def _tray_available() -> bool:
@@ -145,8 +145,8 @@ def _keep_taskbar_visible(window) -> None:
             form.MaximizedBounds = Screen.FromControl(form).WorkingArea
 
         form.Invoke(Action(_set))
-    except Exception:
-        pass  # not critical; --native-titlebar always respects the taskbar
+    except Exception as e:
+        paths.note_problem("launcher.maximized_bounds", e)  # not critical; --native-titlebar always respects the taskbar
 
 
 def _set_window_icon(window) -> None:
@@ -209,8 +209,8 @@ def _report_crash() -> None:
 
             ctypes.windll.user32.MessageBoxW(0, f"The program could not start.\n\nPlease send the file below to {paths.DEV_EMAIL}:\n{where}\n\n{text[-600:]}",
                                              "DLIS Teacher Assistant", 0x10)
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("launcher.crash_box", e)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -218,8 +218,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DLIS.TeacherAssistant")
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("launcher.app_id", e)
     try:
         return _main(argv)
     except SystemExit:
@@ -287,8 +287,8 @@ def _mci_stop() -> None:
     if sys.platform == "win32":
         try:
             _mci(f"stop {_MCI}"); _mci(f"close {_MCI}")
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("launcher.sound_stop", e)
 
 
 def _native_play(kind: str) -> float:
@@ -320,8 +320,8 @@ def _native_play(kind: str) -> float:
             Path(f.name).unlink(missing_ok=True)
         else:
             print("\a", end="", flush=True)
-    except Exception:
-        pass
+    except Exception as e:
+        paths.note_problem("launcher.beep", e)
     return sounds.SOUNDS[sounds.sound_id(kind)]["gap"]
 
 
@@ -386,8 +386,8 @@ def _purge_sound() -> None:
         try:
             import winsound
             winsound.PlaySound(None, winsound.SND_PURGE)
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("launcher.sound_purge", e)
         _mci_stop()
 
 
@@ -494,8 +494,8 @@ def _main(argv: list[str] | None = None) -> int:
         try:
             import webview  # noqa: F401  (loaded here, used when the window is made)
             paths.startup_mark("window library loaded")
-        except Exception:
-            pass   # _run_app_window reports it and falls back to the browser
+        except Exception as e:
+            paths.note_problem("launcher.window_library", e)   # _run_app_window reports it and falls back to the browser
     loader.join()
     server = loaded["AppServer"](port=args.port, locked=not args.selftest)
     server.start_in_thread()
@@ -520,7 +520,7 @@ def _main(argv: list[str] | None = None) -> int:
             try:
                 print(f"(No app window available: {e}. Opening your browser instead.)")
             except Exception:
-                pass
+                pass  # no console to print on: the browser still opens below
 
     webbrowser.open(server.url)
     _wait_for_browser_close(server)

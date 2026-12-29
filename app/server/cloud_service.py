@@ -62,7 +62,7 @@ def _unlock_file(fh) -> None:
             import fcntl
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
     except OSError:
-        pass
+        pass  # an unlock that fails is harmless: closing the file releases the lock
 
 
 @contextlib.contextmanager
@@ -109,7 +109,7 @@ def _cloud_log(name: str, detail: str = "") -> None:
         with f.open("a", encoding="utf-8") as fh:
             fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {name} {detail}".rstrip() + "\n")
     except OSError:
-        pass
+        pass  # the event log is a help for the programmer: never stop the work for it
 
 
 def _typed_name(name: str, english: str) -> str:
@@ -145,7 +145,7 @@ def save_once(c, table: str, row: dict) -> bool:
             if c.select(table, f"select=id&id=eq.{row['id']}&limit=1"):
                 return True
         except AppError:
-            pass
+            pass  # cannot tell if the row is there: the save goes on as if it was not
         raise
 
 

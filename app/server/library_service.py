@@ -6,6 +6,7 @@ import re
 import time
 import uuid
 
+from ..core import paths
 from ..core.errors import AppError
 from ..core.upload_check import check_document
 
@@ -356,8 +357,8 @@ class LibraryMixin:
         if p.suffix.lower() in SRC_EXT and not _private(p.name):   # the AI can use it at once; picture-only pages are read afterwards
             try:
                 self._import_bytes(p.name, raw, file_rel=rel)
-            except AppError:
-                pass
+            except AppError as e:
+                paths.note_problem("library.import_file", e)
         return {**self.library_list(), "added": rel}
 
     def library_link_delete(self, b: dict) -> dict:

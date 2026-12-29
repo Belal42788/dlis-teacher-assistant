@@ -12,6 +12,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from . import paths
 from .errors import AppError
 from .models import (Calendar, Settings, Structure, Timetable, SCHEMA_VERSION, is_safe_id)
 
@@ -201,8 +202,8 @@ class DataStore:
                 if path.exists():
                     try:
                         self._backup(path)
-                    except OSError:
-                        pass  # a missing backup must never stop the teacher's save
+                    except OSError as e:
+                        paths.note_problem("store.backup_before_save", e)  # a missing backup must never stop the teacher's save
                 self._replace(tmp, path)
             except AppError:
                 raise
@@ -263,8 +264,8 @@ class DataStore:
                 os.replace(path, aside / f"{path.name}.{datetime.now():%Y%m%d_%H%M%S}.damaged")
                 if restored:
                     self._write_bytes(path, json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8"))
-            except OSError:
-                pass
+            except OSError as e:
+                paths.note_problem("store.damaged_file_aside", e)
             self.problems.append({"file": str(rel), "restored": restored})
             return result
 
@@ -379,14 +380,14 @@ class DataStore:
                 if (date.today() - date.fromisoformat(old[-1].stem[-10:])).days < every_days:
                     return None
             except ValueError:
-                pass
+                pass  # a backup name with no date in it: treated as old, a new backup is made
         dest = folder / f"DLIS_auto_{date.today():%Y-%m-%d}.zip"
         self._zip_to(dest)
         for extra in sorted(folder.glob("DLIS_auto_*.zip"))[:-keep]:
             try:
                 extra.unlink()
             except OSError:
-                pass
+                pass  # an old extra backup that cannot be removed now: the next backup tries again
         return dest
 
 

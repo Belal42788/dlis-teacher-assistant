@@ -77,8 +77,8 @@ class SlidesMixin:
             data = self._plans()
             data["lesson"][_key(grade_id, tri, week)] = keep
             self._need_store().write_json(self._plans_path(), data)
-        except AppError:
-            pass
+        except AppError as e:
+            paths.note_problem("slides.keep_lesson_plan", e)
 
     def remember_trimester(self, grade_id: str, tri: int, numbers: list[int], lessons: list[str]) -> None:
         titles = {str(n): t.strip() for n, t in zip(numbers, lessons) if t and t.strip()}
@@ -88,8 +88,8 @@ class SlidesMixin:
             data = self._plans()
             data["trimester"][f"{grade_id}|{tri}"] = titles
             self._need_store().write_json(self._plans_path(), data)
-        except AppError:
-            pass
+        except AppError as e:
+            paths.note_problem("slides.keep_trimester_plan", e)
 
     def slide_topics(self, grade_id: str, tri: int) -> dict:
         """For each week of the trimester: the topic from the lesson plan, else from the trimester plan, else empty."""
@@ -341,8 +341,8 @@ class SlidesMixin:
         try:
             self._made_source(out, [{"text": deck["title"] + ("\n" + deck["subtitle"] if deck["subtitle"] else "")}] + [
                 {"text": "\n".join([x["title"]] + x["bullets"] + ([x["explain"]] if x["explain"] else [])), "notes": x["notes"]} for x in slides])
-        except Exception:
-            pass  # the deck itself is made; listing it under "my slides" is a bonus
+        except Exception as e:
+            paths.note_problem("slides.list_made_deck", e)  # the deck itself is made; listing it under "my slides" is a bonus
         if tri >= 0 and week > 0:  # remember how many slides this lesson has (the lesson log can show "slide 12 of 18")
             data = self._plans()
             data.setdefault("slides", {})[_key(grade.id, tri, week)] = {"count": len(slides) + 1, "file": out.name}

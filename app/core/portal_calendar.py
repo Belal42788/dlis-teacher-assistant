@@ -82,8 +82,8 @@ def build(src: Path | None = None, local: dict | None = None) -> dict:
         ac = AcademicCalendar(Calendar.model_validate({"academic_year": mine["academic_year"], "trimesters": mine["trimesters"], "holidays": []}), [])
         for i, t in enumerate(terms):
             t["weeks"] = len(ac._weeks_in(i))
-    except Exception:       # an odd calendar: the site counts the weeks itself
-        pass
+    except Exception as e:       # an odd calendar: the site counts the weeks itself
+        paths.note_problem("portal_calendar.weeks", e)
     out = {"year": mine["academic_year"], "terms": terms, "holidays": holidays, "events": events}
     if local:
         out["app"] = mine

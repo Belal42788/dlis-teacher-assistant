@@ -8,6 +8,7 @@ import re
 import urllib.parse
 from datetime import datetime, timezone
 
+from ..core import paths
 from ..core.errors import AppError
 from .msg_hub import MsgHub
 
@@ -157,8 +158,8 @@ class MessagesMixin:
         if cfg["role"] in ("teacher", "admin") and cfg.get("uid"):
             try:
                 self.cloud_sync_classes()              # the classes of today's timetable, not the ones of the last sign-in
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("messages.sync_classes", e)
         mine = c.select("teacher_classes", f"select=class_id,subject&teacher_id=eq.{_Q(cfg['uid'])}")      # the classes this person teaches, administration included (the server only lets a teacher write to his own students)
         ids = sorted({r["class_id"] for r in mine})
         if not ids:
@@ -181,7 +182,7 @@ class MessagesMixin:
             self._hub().ensure()
             self._hub().tick(force=True)           # the new conversation is in the local list before the page asks for it
         except AppError:
-            pass
+            pass  # the list refreshes by itself on the next round
         return {"id": row[0]["id"], "existing": False}
 
     # ------------------------------------------------------------ the administration: reports and hiding

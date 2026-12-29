@@ -104,7 +104,7 @@ def _undo_year_end(store: DataStore, info: dict, names: set[str]) -> list[str]:
             try:
                 p.parent.rmdir()                                           # only when nothing else lives there
             except OSError:
-                pass
+                pass  # the folder still holds something else: it stays
     if "yearend.json" not in names:                                        # (a backup that holds an older record has just put that one back)
         (store.root / "yearend.json").unlink(missing_ok=True)
     return gone

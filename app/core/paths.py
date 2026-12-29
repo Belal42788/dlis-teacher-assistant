@@ -107,7 +107,7 @@ def startup_mark(name: str, once: bool = True) -> None:
         with log.open("w" if first else "a", encoding="utf-8") as f:
             f.write(f"{time.perf_counter() - _T0:6.2f} s  {name}\n")
     except Exception:
-        pass
+        pass  # a timing note is optional: never stop the start for it
 
 
 def log_error(text: str) -> None:
@@ -122,4 +122,17 @@ def log_error(text: str) -> None:
         with log.open("a", encoding="utf-8") as f:
             f.write(f"--- {datetime.now():%Y-%m-%d %H:%M:%S}\n{text}\n")
     except Exception:
-        pass
+        pass  # the error log cannot report its own failure
+
+
+_NOTED: set = set()
+
+
+def note_problem(where: str, exc: BaseException) -> None:
+    """For a failure that must not stop the work but must not vanish either: one line in error.log (what failed, where), once per place and kind in a run,
+    so a worker that fails every few seconds writes one line, not thousands."""
+    key = (where, type(exc).__name__)
+    if key in _NOTED:
+        return
+    _NOTED.add(key)
+    log_error(f"[{where}] {type(exc).__name__}: {str(exc)[:300]}")

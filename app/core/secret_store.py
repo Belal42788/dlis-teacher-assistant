@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 
+from . import paths
+
 _DEFAULT_SERVICE = "DLIS Teacher Assistant"
 
 
@@ -149,5 +151,5 @@ def delete(name: str) -> None:
     if b:
         try:
             _OPS[b][2](name)
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("secret_store.forget", e)

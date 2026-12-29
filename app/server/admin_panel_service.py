@@ -7,6 +7,7 @@ import re
 import urllib.parse
 from datetime import datetime, timezone
 
+from ..core import paths
 from ..core.errors import AppError
 from ..core.ordering import class_key
 from ..core.people import norm_name
@@ -167,8 +168,8 @@ class AdminPanelMixin:
         """One line in the school's log for a step that is many rows (printing codes). Best effort: a server that does not have the function yet, or is down, leaves the step as it is."""
         try:
             self._cloud_client().rpc("note_audit", {"p_action": action, "p_target": target, "p_key": key, "p_detail": detail})
-        except (AppError, AttributeError):
-            pass
+        except (AppError, AttributeError) as e:
+            paths.note_problem("audit.note", e)
 
     # ------------------------------------------------------------ classes and subjects
     @staticmethod

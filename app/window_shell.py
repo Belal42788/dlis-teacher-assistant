@@ -70,8 +70,8 @@ class Tray:
         if self.icon:
             try:
                 self.icon.stop()
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("tray.stop", e)
             self.icon = None
 
     def notify(self, message: str, title: str) -> None:
@@ -97,8 +97,8 @@ class Shell:
             self.was_max = st == 2
             try:
                 paths.write_prefs(window_max=self.was_max)
-            except OSError:
-                pass
+            except OSError as e:
+                paths.note_problem("window.save_size_on_close", e)
 
     def show(self, force_max: bool = False) -> None:
         w = self.window
@@ -113,8 +113,8 @@ class Shell:
                 if force_max or self.was_max:               # coming back from the tray or the taskbar: full screen, like it was
                     w.maximize()
             self.hidden = False
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("window.restore", e)
 
     def start_tray(self) -> None:
         self.tray.start(self.show, self.quit)
@@ -125,8 +125,8 @@ class Shell:
         self.tray.stop()
         try:
             self.window.destroy()
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("window.destroy", e)
 
     def close_clicked(self) -> None:
         """Our own close button: hide near the clock when there is a tray, otherwise quit."""
@@ -155,8 +155,8 @@ class Shell:
         if self.was_max and not self.hidden and self.native.window_state(self.window) == 0:
             try:
                 self.window.maximize()
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("window.maximize", e)
 
     def toggle_maximize(self) -> None:
         self.native.keep_taskbar(self.window)
@@ -166,8 +166,8 @@ class Shell:
         self.was_max = self._toggled
         try:
             paths.write_prefs(window_max=self.was_max)
-        except OSError:
-            pass
+        except OSError as e:
+            paths.note_problem("window.save_size", e)
 
     # ---- a reminder is due, a message arrived
     def reminder_alert(self, text: str = "", sound: bool = True, seconds: int = 60, kind: str = "bell") -> None:
@@ -179,8 +179,8 @@ class Shell:
         if was_hidden and self.tray.icon:
             try:
                 self.tray.notify(str(text)[:200], paths.APP_NAME)
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("window.notify", e)
 
     def notify(self, title: str, text: str) -> None:
         """A balloon from the notification area, also when the window is behind another or minimised. With no tray running yet, one is shown for a few seconds."""
@@ -192,8 +192,8 @@ class Shell:
                 self.tray.notify(str(text)[:200], str(title)[:60] or paths.APP_NAME)
             if started and not self.svc.get_background().get("keep_running"):
                 threading.Timer(10, lambda: None if self.svc.get_background().get("keep_running") else self.tray.stop()).start()
-        except Exception:
-            pass
+        except Exception as e:
+            paths.note_problem("window.notify_tray", e)
 
     # ---- the "keep running in the background" setting
     def apply_background(self, cfg: dict) -> None:
@@ -205,16 +205,16 @@ class Shell:
         if self.svc.background_support["autostart"]:
             try:
                 self.native.set_autostart(bool(cfg.get("autostart")))
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("window.autostart", e)
 
     def tick_if_hidden(self) -> None:
         """A hidden window may slow its timers down: nudge the reminder check."""
         if self.hidden:
             try:
                 self.window.evaluate_js("window.__dlisTick && window.__dlisTick()")
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("window.tick", e)
 
 
 class WindowControls:

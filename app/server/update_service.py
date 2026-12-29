@@ -162,7 +162,7 @@ class UpdateMixin:
                 try:
                     part.unlink(missing_ok=True)
                 except OSError:
-                    pass
+                    pass  # a half-downloaded file that cannot be removed now: the next download replaces it
 
     def update_progress(self) -> dict:
         return {k: v for k, v in self._upd_job.items() if k != "path"}
@@ -184,8 +184,8 @@ class UpdateMixin:
         if hook:
             try:
                 hook()
-            except Exception:
-                pass
+            except Exception as e:
+                paths.note_problem("update.hook", e)
         threading.Timer(6.0, lambda: os._exit(0)).start()   # if the window did not close, the installer still must not wait for ever
 
     def dismiss_update(self, version: str) -> dict:

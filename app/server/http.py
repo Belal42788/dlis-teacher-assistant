@@ -166,19 +166,19 @@ class Handler(BaseHTTPRequestHandler):
         except AppError as e:
             self._json(e.status, e.to_dict())
         except (BrokenPipeError, ConnectionResetError):
-            pass
+            pass  # the page was closed before the answer arrived: nobody is waiting for it
         except (ValueError, TypeError, IndexError, KeyError, OverflowError):  # a request with strange values
             paths.log_error(traceback.format_exc())
             try:
                 self._json(400, {"error": "bad_request", "message": "A value in the request is not valid."})   # the Python text stays in the log, not on the screen
             except OSError:
-                pass
+                pass  # the connection is gone: nobody is waiting for the answer
         except Exception as e:  # never show a stack trace to a teacher; keep it in the console
             paths.log_error(traceback.format_exc())
             try:
                 self._json(500, {"error": "internal", "message": str(e)})
             except OSError:
-                pass
+                pass  # the connection is gone: nobody is waiting for the answer
 
     # ------------------------------------------------------------ static files
     _preload_cache: bytes | None = None

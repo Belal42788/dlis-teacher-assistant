@@ -296,7 +296,7 @@ class ClassTimetableMixin:
                 if rows and rows[0].get("full_name"):
                     return str(rows[0]["full_name"])
             except AppError:
-                pass
+                pass  # the name could not be read: the caller uses its fallback
         return self._need_store().load_settings().teacher_name
 
     def timetable_from_school(self, apply: bool = False, pick: str = "") -> dict:

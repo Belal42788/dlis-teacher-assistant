@@ -157,7 +157,7 @@ class AiMixin:
         try:
             os.chmod(tmp, 0o600)
         except OSError:
-            pass
+            pass  # this system cannot restrict file access (Windows): the file stays as it is
         tmp.replace(p)
 
     @staticmethod

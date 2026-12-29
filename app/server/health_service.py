@@ -23,14 +23,14 @@ class HealthMixin:
                 try:
                     size += p.stat().st_size
                 except OSError:
-                    pass
+                    pass  # one file that cannot be measured is left out of the size
         rooms = students = 0
         for f in (store.root / "rooms").glob("*/students.csv"):
             rooms += 1
             try:
                 students += max(0, len([x for x in f.read_text(encoding="utf-8-sig").splitlines() if x.strip()]) - 1)
             except OSError:
-                pass
+                pass  # one file that cannot be read is left out of the count
         log = paths.app_support_dir() / "error.log"
         try:
             errors = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()][-8:] if log.is_file() else []

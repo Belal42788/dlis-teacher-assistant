@@ -75,8 +75,8 @@ def extract_pptx(raw: bytes):
                     a = (sh.width or 0) * (sh.height or 0)
                     if a > area:
                         best, area = sh.image.blob, a
-                except Exception:
-                    pass
+                except Exception as e:                    # one picture that cannot be read: the others and the text are still taken
+                    paths.note_problem("source.slide_picture", e)
         notes = slide.notes_slide.notes_text_frame.text.strip() if slide.has_notes_slide else ""
         text = _clean("\n".join(parts))
         img = None
@@ -317,7 +317,7 @@ class SourceMixin:
                 try:
                     text = raw.decode(m.group(1), "replace")
                 except LookupError:
-                    pass
+                    pass  # an unknown text encoding: the text is read with replacement characters
             parser = _Text()
             parser.feed(text)
             body = re.sub(r"[ \t]+", " ", "".join(parser.parts))

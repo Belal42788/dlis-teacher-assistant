@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import urllib.parse
 
+from ..core import paths
 from ..core.errors import AppError
 from ..core.ordering import natural_key
 from ..core import school_config as SC
@@ -73,8 +74,8 @@ class GradeSettingsMixin:
                 if raw:
                     SC.apply_setup(SC.clean_setup(raw))
                     return
-        except Exception:                                      # a damaged copy or a cloud setting that cannot be read: the program's own numbers
-            pass
+        except Exception as e:                                      # a damaged copy or a cloud setting that cannot be read: the program's own numbers
+            paths.note_problem("grade_settings.load", e)
         SC.apply_setup(None)
 
     def _school_numbers_pull(self) -> bool:
