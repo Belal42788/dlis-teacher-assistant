@@ -1,5 +1,6 @@
 import { t, hasKey } from "./i18n.js";
 import { toast } from "./dom.js";
+import { laneKey, makeLane } from "./lane.js";
 
 const TOKEN = document.querySelector('meta[name="dlis-token"]').content;
 
@@ -68,9 +69,16 @@ function read(path) {
 // fetch ahead of time, quietly: a failure here must never show anything to the teacher
 export function warm(paths) { for (const path of paths) if (!NEVER.test(path) && !kept.has(path) && !flying.has(path)) read(path).catch(() => {}); }
 
+// Saves of the same thing (the same address, or the same item) go one after another in the order asked (lane.js); everything else is independent.
+const inLane = makeLane();
+
 async function write(method, path, body) {
-  forgetReads();
-  try { return await send(method, path, body); } finally { forgetReads(); }
+  const go = async () => {
+    forgetReads();
+    try { return await send(method, path, body); } finally { forgetReads(); }
+  };
+  const key = laneKey(method, path);
+  return key ? inLane(key, go) : go();
 }
 
 export const api = {

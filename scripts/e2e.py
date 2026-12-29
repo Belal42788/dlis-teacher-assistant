@@ -333,6 +333,13 @@ try:
         page.click(".modal .bk-row >> nth=1 >> button >> nth=0"); page.wait_for_timeout(400)   # move the second one up
         page.click(".modal footer .btn.primary"); page.wait_for_selector(".modal .banner.ok", timeout=20000); shot("17r_exam")
         page.keyboard.press("Escape"); page.wait_for_selector(".bk-basket", state="hidden")
+        # two saves of the same thing, the first one slow: they must reach the program in the order they were made (the real api.js, not a copy of it)
+        order = page.evaluate("""async () => {
+            const { api } = await import("/js/api.js"); const real = window.fetch; const sent = []; let n = 0;
+            window.fetch = (u, o) => { if (o && o.method === "PUT" && String(u).includes("/api/bank/basket")) { const mine = ++n; return new Promise((r) => setTimeout(r, mine === 1 ? 500 : 0)).then(() => { sent.push(mine); return real(u, o); }); } return real(u, o); };
+            try { await Promise.all([api.put("/api/bank/basket", { ids: [] }), api.put("/api/bank/basket", { ids: [] })]); } finally { window.fetch = real; }
+            return sent; }""")
+        assert order == [1, 2], order
         # teacher tools: pick a tool, fill its form, the (fake) AI writes, save as Word; a student tool offers the name picker
         page.click(".nav a[data-page=docs]"); wait_docs(page); page.click(".opt[data-tool-opt] >> nth=0"); page.wait_for_selector(".tl-form")
         page.select_option("select[aria-label='اختار الأداة']", "rubric")
