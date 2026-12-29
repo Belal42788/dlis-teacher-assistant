@@ -179,6 +179,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r["count"], 2)
         self.assertTrue(Path(r["path"]).is_file())
         self.assertIn("شهادة تفوّق", texts(r)); self.assertIn("سارة", texts(r))
+        self.assertIn("مدرسة دار لقمان الدولية", texts(r)); self.assertNotIn("الحكيم", texts(r))        # the Arabic name decided by the school
         import zipfile
         z = zipfile.ZipFile(r["path"])   # the app's own font (Cairo) travels inside the file
         self.assertTrue({"word/fonts/font1.odttf", "word/fonts/font2.odttf"} <= set(z.namelist()))

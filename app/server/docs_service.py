@@ -15,7 +15,7 @@ from ..core import paths
 from ..core.errors import AppError
 from ..core.models import WEEKDAYS, is_safe_id
 from ..core.names import english_name
-from ..core.school_config import SCHOOL_NAME_EN
+from ..core.school_config import SCHOOL_NAME_AR, SCHOOL_NAME_EN
 
 IMPORTANCE = ("high", "medium", "low")
 
@@ -276,7 +276,7 @@ class DocsMixin:
         if not names:
             raise AppError("no_names", "Choose a class or type at least one name.", status=409)
         teacher = to_arabic(s.teacher_name or "") if lang == "ar" else (s.teacher_name or "")
-        school = "مدرسة دار لقمان الحكيم الدولية" if (lang == "ar" and s.school_name == SCHOOL_NAME_EN) else s.school_name
+        school = SCHOOL_NAME_AR if (lang == "ar" and s.school_name == SCHOOL_NAME_EN) else s.school_name
         try:
             when = _fmt_full(date.fromisoformat(str(b.get("date", ""))))
         except ValueError:

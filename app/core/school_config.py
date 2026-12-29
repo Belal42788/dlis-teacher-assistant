@@ -12,7 +12,7 @@ import copy
 import re
 
 # ---------------------------------------------------------------- the school
-SCHOOL_NAME_AR = "مدرسة دار لقمان الحكيم الدولية"
+SCHOOL_NAME_AR = "مدرسة دار لقمان الدولية"
 SCHOOL_NAME_EN = "Dar Lokman International School"      # spelled as on the school's own site and pages; the same everywhere (a test guards it)
 # What this name used to be: a teacher whose saved settings still hold one of these gets the current name (see Settings in models.py)
 SCHOOL_NAME_EN_BEFORE = ("Dar Luqman Al-Hakim International School", "Dar Luqman International School")

@@ -2,7 +2,7 @@
 import { state } from "./core.js";
 
 const ar = {
-  app: "بوابة الأسرة", school: "دار لقمان الحكيم الدولية",
+  app: "بوابة الأسرة", school: "دار لقمان الدولية",
   // sign in
   login: "تسجيل الدخول", signup: "إنشاء حساب", email: "البريد الإلكتروني", pass: "كلمة السر", code: "كود التفعيل من المدرسة", codeHint: "اكتب الكود اللي المدرسة سلّمته لك، وعلّم فوق إنه كود ولي الأمر ولا كود الطالب.", codeFor: "الكود ده بتاع مين", asParent: "ولي أمر", asStudent: "طالب",
   enterHint: "Enter يبعت · Shift+Enter سطر جديد",

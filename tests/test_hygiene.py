@@ -213,6 +213,22 @@ class TestSchoolName(unittest.TestCase):
                             bad.append(f"{f.relative_to(ROOT)}:{n}")
         self.assertEqual(sorted(set(bad)), [])
 
+    def test_the_arabic_name_is_the_same_in_every_file(self):
+        """«مدرسة دار لقمان الدولية» (decided by the school's owner): no «الحكيم» in the name anywhere, and the certificates and Arabic documents print this one."""
+        from app.core import result_certificate as RC
+        from app.core import school_config as SC
+        self.assertEqual(SC.SCHOOL_NAME_AR, "مدرسة دار لقمان الدولية")
+        self.assertEqual(RC._TXT["ar"]["school"], "مدرسة دار لقمان الدولية")      # what the certificate prints
+        bad = []
+        for folder in ("app", "portal", "resources", "installer", "scripts", "docs", "tests", "."):
+            files = (ROOT / folder).glob("*") if folder == "." else (ROOT / folder).rglob("*")
+            for f in files:
+                if f.is_file() and f.suffix in (".py", ".js", ".html", ".css", ".json", ".md", ".iss", ".txt") and "node_modules" not in f.parts and f.name != "test_hygiene.py":
+                    for n, line in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                        if "لقمان الحكيم" in line:
+                            bad.append(f"{f.relative_to(ROOT)}:{n}")
+        self.assertEqual(sorted(set(bad)), [])
+
     def test_the_map_links_search_for_the_same_name(self):
         page = (ROOT / "portal" / "js" / "landing-page.js").read_text(encoding="utf-8")
         links = re.findall(r"(?:query|q)=([^&\"']*)", page)
