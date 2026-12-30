@@ -6,6 +6,7 @@ import { api } from "./core.js";
 import { WEEK, time12, dayWord } from "./timetable.js";
 import { classLabel } from "./data.js";
 import { classesView } from "./teacher_classes.js";
+import { talkView, talkBack } from "./teacher_talk.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const num = (p) => parseFloat(p) || 0;
@@ -18,14 +19,16 @@ export async function loadWeek() {
 }
 
 // Where the teacher is on his screen: the tab (week | classes), and the class he opened (with its section)
-export const T = { tab: "week", cls: null, sec: "files", repaint: () => {} };
+export const T = { tab: "week", cls: null, sec: "files", repaint: () => {} };      // tab: week | classes | talk
 export function teacherBack() {                           // the phone's back button: one step back, false when there is nowhere to go (the app may close)
+  if (T.tab === "talk" && talkBack()) return true;
   if (T.cls) { T.cls = null; T.repaint(); return true; }
   if (T.tab !== "week") { T.tab = "week"; T.repaint(); return true; }
   return false;
 }
 export function teacherBody(box, data) {
   if (T.tab === "classes") return classesView(box, data);
+  if (T.tab === "talk") return talkView(box, data);
   return weekView(box, data);
 }
 

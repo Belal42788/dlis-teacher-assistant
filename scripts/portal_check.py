@@ -39,7 +39,7 @@ DB = {
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 LOSE = {"on": True}
 WEEK = {"old": False}
-TDB = {"pubs": [], "links": [], "refuse": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
+TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
 seen = []
 UID = lambda: {"parent": PARENT, "student": STUDENT}.get(ROLE["v"], TEACHER)
 
@@ -64,7 +64,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "publications" and ROLE["v"] == "teacher":          # a teacher reads only his own rows of the class
             return self._send([r for r in TDB["pubs"] if f"eq.{r['class_id']}" == qs.get("class_id", [""])[0] and f"eq.{TEACHER}" == qs.get("teacher_id", [""])[0]])
         rows = list(DB.get(name, []))
-        for col in ("thread_id", "student_code", "id"):
+        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code"):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or r.get(col) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
@@ -109,12 +109,15 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "/rpc/claim_student" in self.path: return self._send("!expired" if body.get("p_code") == "OLD-00000" else "!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
         if "/storage/v1/object/sign/" in self.path: return self._send({"signedURL": "/object/sign/files/x?token=1"})
         if "/rest/v1/threads" in self.path:
+            if TDB["refuse_thread"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             row = {"id": "th-new", "kind": body["kind"], "teacher_id": body["teacher_id"], "student_code": body["student_code"], "last_at": "2026-11-24T09:00:00Z"}; DB["threads"].append(row); return self._send([row], 201)
         if "/rest/v1/messages" in self.path:
             if body.get("id") and any(m["id"] == body["id"] for m in DB["messages"]): return self._send({"code": "23505", "message": "duplicate key"}, 409)      # the same message id twice
             row = {"id": body.get("id") or f"m{len(DB['messages']) + 1}", "thread_id": body["thread_id"], "sender_id": UID(), "sender_role": ROLE["v"], "sender_name": "", "body": body["body"], "created_at": "2026-11-24T09:05:00Z"}; DB["messages"].append(row)
             if body["body"] == "Lost answer" and LOSE["on"]: LOSE["on"] = False; return self._send({"message": "gateway"}, 500)       # it arrived, but the answer never did
             return self._send([row], 201)
+        if "/rest/v1/thread_reads" in self.path and ROLE["v"] == "teacher":
+            DB["thread_reads"].append({"thread_id": body["thread_id"], "read_at": "2026-11-30T10:00:00Z"}); return self._send({}, 201)         # the teacher's read marks are kept, so the unread number goes away
         if "/rest/v1/thread_reads" in self.path or "/rest/v1/message_reports" in self.path: return self._send({}, 201)
         self._send({})
 
@@ -270,7 +273,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ a teacher signs in to the site (or the Android app): his own week and his cover, read only, no family tabs
     ROLE["v"] = "teacher"; seen.clear(); WEEK["old"] = False
     pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Mr Ahmed")
-    assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي"], "a teacher has his own two tabs, not the family ones"
+    assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي", "الرسايل"], "a teacher has his own three tabs, not the family ones"
     pg.wait_for_selector(".tt-row >> text=Science"); assert "الصف 5 B" in pg.inner_text(".card.tt-day"), "the class is written as a person reads it: " + repr(pg.inner_text(".card.tt-day"))
     assert pg.is_visible("text=حصص بديل ليك") and pg.is_visible("text=Geography") and pg.is_visible("text=Ms Mona"), "the cover the administration gave is shown"
     assert pg.locator(".chips button[aria-pressed=true]").inner_text().startswith("الاثنين"), "the screen opens on today (Monday in this test)"
@@ -310,6 +313,38 @@ with sync_playwright() as p:
     TDB["refuse"] = False
     pg.click("text=رجوع"); pg.wait_for_selector(".pick .row")
     assert not [x for x in seen if x[0] == "GET" and "/rest/v1/students" in x[1]], "no student list"
+    # his messages: the talks he has with parents and students of his classes, a new one (class -> student -> parent or student), the chat itself
+    snap = (list(DB["threads"]), list(DB["messages"]), list(DB["students"]), list(DB["thread_reads"]))
+    DB["threads"][:] = [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}]      # the earlier family scenarios leave their own talks: this one starts clean
+    DB["thread_reads"][:] = []
+    DB["messages"][:] = [{"id": "m1", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "Ali did well today", "created_at": "2026-11-20T10:00:00Z"}]
+    DB["students"].append({"code": "s2", "class_id": "g4-a", "grade_id": "g4", "display_name": "سارة أحمد", "display_name_en": ""})
+    DB["messages"].append({"id": "m2", "thread_id": "th1", "sender_id": PARENT, "sender_role": "parent", "sender_name": "", "body": "When is the quiz?", "created_at": "2026-11-21T10:00:00Z"})
+    TDB.update(links=[], refuse_thread=False); seen.clear()
+    pg.click(".tabs >> text=الرسايل"); pg.wait_for_selector(".thread >> text=When is the quiz?")
+    assert pg.locator(".thread").count() == 1 and pg.is_visible(".thread >> text=محادثة ولي الأمر") and pg.inner_text(".thread .dot") == "1", "his conversation, with what the parent wrote last and one unread"
+    shot(pg, "16-teacher-talks")
+    pg.click(".thread"); pg.wait_for_selector(".bubble.mine >> text=Ali did well today"); assert pg.locator(".bubble").count() == 2 and pg.locator(".bubble.mine").count() == 1
+    assert any(s[0] == "POST" and "/rest/v1/thread_reads" in s[1] for s in seen), "opening the talk marks it read"
+    pg.fill(".compose textarea", "The quiz is on Sunday"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=The quiz is on Sunday")
+    sent = [s[2] for s in seen if s[0] == "POST" and s[1].startswith("/rest/v1/messages")]; assert len(sent) == 1 and sent[0]["thread_id"] == "th1" and len(sent[0]["id"]) == 36, sent
+    shot(pg, "17-teacher-chat")
+    pg.click(".chat-head button"); pg.wait_for_selector(".thread"); assert pg.locator(".thread .dot").count() == 0, "what he opened is read"
+    pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=اختار الفصل"); assert pg.locator(".pick .row").count() == 3, "the classes of his week"
+    pg.click(".pick .row >> text=الصف 4 A"); pg.wait_for_selector(".pick .row >> text=سارة أحمد")
+    assert TDB["links"] == [{"class_id": "g4-a", "subject": "Math", "teacher_name": "Mr Ahmed"}], "the class is linked to him before he writes to its children"
+    assert pg.locator(".pick .row").count() == 2, "the children of this class only"
+    TDB["refuse_thread"] = True; pg.click(".pick .row >> text=سارة أحمد"); pg.click("text=رسالة للطالب"); pg.wait_for_selector("text=السيرفر مارضيش")
+    assert len(DB["threads"]) == 1, "a refused talk is not half made"; TDB["refuse_thread"] = False
+    pg.click("text=رسالة للطالب"); pg.wait_for_selector(".chat-head >> text=سارة أحمد"); assert pg.is_visible(".chat-head >> text=محادثة الطالب")
+    made = DB["threads"][-1]; assert (made["kind"], made["teacher_id"], made["student_code"]) == ("student_teacher", TEACHER, "s2"), made
+    pg.fill(".compose textarea", "Hi Sara"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Hi Sara")
+    pg.click(".chat-head button"); pg.wait_for_selector(".thread >> text=سارة أحمد"); assert pg.locator(".thread").count() == 2
+    pg.click("text=رسالة جديدة"); pg.click(".pick .row >> text=الصف 4 A"); pg.click(".pick .row >> text=سارة أحمد"); pg.click("text=رسالة للطالب"); pg.wait_for_selector(".bubble.mine >> text=Hi Sara")
+    assert len(DB["threads"]) == 1 + 1, "a second tap on the same child finds the first talk, not a second one"
+    pg.click(".chat-head button"); pg.click(".tabs >> text=أسبوعي"); pg.click(".tabs >> text=الرسايل"); pg.wait_for_selector(".thread")
+    pg.click("text=رسالة جديدة"); pg.click("text=رجوع"); pg.wait_for_selector(".thread"); assert pg.locator(".thread").count() == 2, "back from the steps returns to the list"
+    DB["threads"][:], DB["messages"][:], DB["students"][:], DB["thread_reads"][:] = snap
     pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()

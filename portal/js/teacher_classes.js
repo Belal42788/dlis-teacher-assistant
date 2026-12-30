@@ -12,7 +12,7 @@ const SHARE_EXT = /\.(docx|pptx|xlsx|pdf|doc|ppt|xls|txt|csv|png|jpe?g)$/i;     
 const KINDS = ["presentation", "revision", "other"];
 
 // the classes and subjects he teaches, one card each: from the timetable lessons and the links the school server already has
-async function myClasses(week) {
+export async function myClasses(week) {
   const seen = new Map(), put = (c, s) => { if (c && s) seen.set(`${c}|${s}`, { class_id: c, subject: s }); };
   week.lessons.forEach((l) => put(l.class_id, l.subject));
   try { (await api("GET", "/rest/v1/teacher_classes?select=class_id,subject&limit=300")).forEach((r) => put(r.class_id, r.subject)); } catch (e) { if (e.status !== 404) throw e; }   // an old server: the timetable alone
@@ -21,7 +21,7 @@ async function myClasses(week) {
 
 // The server lets a teacher write for a class only when it is linked to him (teacher_classes); the administration's timetable is what makes the link allowed. Said once per class and subject.
 const linked = new Set();
-async function ensureLink(c, name) {
+export async function ensureLink(c, name) {
   const key = `${c.class_id}|${c.subject}`; if (linked.has(key)) return;
   await api("POST", "/rest/v1/teacher_classes?on_conflict=teacher_id,class_id,subject", { class_id: c.class_id, subject: c.subject, teacher_name: name || "" }, { Prefer: "resolution=ignore-duplicates,return=minimal" });
   linked.add(key);

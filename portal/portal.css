@@ -131,7 +131,7 @@ th:first-child { background: #f3f7fa; } td.tot { font-weight: 700; color: var(--
 
 /* ---------- messages ---------- */
 .talk { display: flex; gap: 1rem; align-items: stretch; }
-.threads { width: 20rem; flex: none; }
+.threads { width: 20rem; flex: none; } .tthreads { width: 100%; max-width: 42rem; }
 .thread { display: flex; gap: .7rem; align-items: center; width: 100%; padding: .65rem .7rem; border: 1px solid transparent; border-radius: 11px; background: none; text-align: start; color: inherit; }
 .thread:hover { background: var(--paper); } .thread[aria-current="true"] { background: var(--blue-wash); border-color: #bcd9ea; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: linear-gradient(135deg, #5aaed2, var(--blue)); color: #fff; font-weight: 700; }

@@ -8,6 +8,7 @@ import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
 import { viewTimetable } from "./timetable.js";
 import { T, teacherBody, teacherBack, loadWeek } from "./teacher.js";
+import { talkReset } from "./teacher_talk.js";
 import { lastSeen, isNew } from "./fresh.js";
 import { landing } from "./landing.js";
 import { pubs, news } from "./data.js";
@@ -216,12 +217,12 @@ const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-m
 // A teacher's own screen (js/teacher.js): his week and his classes. The bar has the two tabs, the language and sign out.
 let weekData = null;
 async function teacherScreen() {
-  stopAll(); clearInterval(poll); setTitle(); where = "teacher"; trail.length = 0; T.tab = "week"; T.cls = null; weekData = null;
+  stopAll(); clearInterval(poll); setTitle(); where = "teacher"; trail.length = 0; T.tab = "week"; T.cls = null; weekData = null; talkReset();
   const body = h("main", {}, h("div", { class: "boot inline" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("i", {})));
-  const tab = (id, label) => h("button", { class: "tab", role: "tab", "aria-selected": T.tab === id ? "true" : "false", onclick: () => { T.tab = id; T.cls = null; T.repaint(); } }, icon(id === "week" ? "timetable" : "folder"), label);
+  const tab = (id, label) => h("button", { class: "tab", role: "tab", "aria-selected": T.tab === id ? "true" : "false", onclick: () => { T.tab = id; T.cls = null; talkReset(); T.repaint(); } }, icon(id === "week" ? "timetable" : id === "talk" ? "mail" : "folder"), label);
   const bar = () => h("div", { class: "sticky" }, h("header", { class: "top" },
     h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "img/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app")), h("small", {}, school()))),
-    h("nav", { class: "tabs", role: "tablist" }, tab("week", t("tabWeek")), tab("classes", t("tabClasses"))),
+    h("nav", { class: "tabs", role: "tablist" }, tab("week", t("tabWeek")), tab("classes", t("tabClasses")), tab("talk", t("tabTalk"))),
     h("div", { class: "tools" }, h("button", { class: "pill", id: "lang", onclick: () => { setLang(state.lang === "ar" ? "en" : "ar"); T.repaint(); } }, t("lang")),
       h("button", { class: "pill", id: "signout", onclick: signOut }, icon("logout"), t("out")))));
   T.repaint = () => { if (where !== "teacher") return; clear(app, bar(), body); if (weekData) teacherBody(body, weekData); window.scrollTo(0, 0); };
