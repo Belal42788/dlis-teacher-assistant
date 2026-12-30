@@ -33,6 +33,7 @@
 --   29. a backup that is complete
 --   30. department heads
 --   31. my week: a teacher's own lessons and cover, for the phone
+--   32. files a teacher adds from the phone
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1448,3 +1449,17 @@ $$ with me as (select full_name, lower(regexp_replace(full_name, '\s', '', 'g'))
                         from substitutions s, me where s.sub_id = auth.uid() and s.day >= current_date), '[]'::jsonb)) $$;
 revoke all on function my_week() from public, anon;
 grant execute on function my_week() to authenticated;
+
+-- ============================================================ files a teacher adds from the phone
+-- The teacher program looks inside a file before it uploads it (a Word file that is really a program, a picture that does not open). A phone sends the file straight to the server and cannot,
+-- so the server now takes from a teacher only the kinds of files a family may open (the same list the program shares: Word, PowerPoint, Excel, PDF, text, csv, pictures) and, where the
+-- server supports it, nothing over 15 MB. A page, a script or a program is refused whoever sends it. (The administration is not limited by the name.)
+drop policy if exists p_files_teacher on storage.objects;
+create policy p_files_teacher on storage.objects for all
+  using (bucket_id = 'files' and (select my_role()) = 'teacher' and (owner = (select auth.uid()) or owner_id = (select auth.uid())::text))
+  with check (bucket_id = 'files' and (select my_role()) = 'teacher' and name ~* '\.(docx|pptx|xlsx|pdf|doc|ppt|xls|txt|csv|png|jpe?g)$');
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'file_size_limit') then
+    update storage.buckets set file_size_limit = 15 * 1024 * 1024 where id = 'files';
+  end if;
+end $$;

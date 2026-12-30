@@ -36,6 +36,7 @@ const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   revision: '<path d="M4 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-6a3 3 0 0 0-3 3"/><path d="M20 5v13h-7"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
   logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   cal: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3M9 15l2 2 4-4"/>',
@@ -150,6 +151,16 @@ export async function apiAll(path, page = 1000) {
   }
   throw new Error("too many rows");
 }
+// A file straight to the school server's storage (a teacher adding a file from the phone). The server itself decides which names and sizes it takes.
+const objectPath = (bucket, path) => `/storage/v1/object/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`;
+export async function uploadFile(bucket, path, file) {
+  if (!CFG.url || !CFG.key) throw new Error("notSet");
+  const tok = await token(); let res;
+  try { res = await fetch(CFG.url + objectPath(bucket, path), { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + tok, "Content-Type": file.type || "application/octet-stream", "x-upsert": "false" }, body: file }); }
+  catch { throw new NetErr(); }
+  if (!res.ok) { let d = null; try { d = await res.json(); } catch { /* not json */ } const e = new Error((d && (d.message || d.error)) || "error"); e.status = res.status; throw e; }
+}
+export async function removeFile(bucket, path) { try { await raw("DELETE", objectPath(bucket, path), undefined, await token()); } catch { /* a file that is already gone, or a moment without a network: the list row is what matters */ } }
 export const me = () => store.get() || {};
 export const errText = (e) => (e instanceof NetErr ? t("net") : e.message === "notSet" ? t("notSet") : e.message);
 

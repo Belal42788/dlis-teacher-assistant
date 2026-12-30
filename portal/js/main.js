@@ -7,7 +7,7 @@ import { viewHome, viewWeek, viewFiles, viewGrades, viewResults, viewNews } from
 import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
 import { viewTimetable } from "./timetable.js";
-import { teacherView, loadWeek } from "./teacher.js";
+import { T, teacherBody, teacherBack, loadWeek } from "./teacher.js";
 import { lastSeen, isNew } from "./fresh.js";
 import { landing } from "./landing.js";
 import { pubs, news } from "./data.js";
@@ -27,6 +27,7 @@ const backs = [];
 const onBack = (fn) => { backs.push(fn); onLeave(() => { const i = backs.indexOf(fn); if (i >= 0) backs.splice(i, 1); }); };
 function goBack() {                          // true when it went back a step; false when there is nowhere to go (the app may close)
   for (let i = backs.length - 1; i >= 0; i--) if (backs[i]()) return true;
+  if (where === "teacher") return teacherBack();
   if (where === "app") {
     const prev = trail.pop();
     if (prev) { route.tab = prev.tab; route.sub = prev.sub; render(); window.scrollTo(0, 0); return true; }
@@ -212,15 +213,20 @@ async function render() {
 // a session the server ended says so on the login screen; a person who was never signed in (or signed out on purpose) sees the school page
 function signedOut() { if (ended.v) { ended.v = false; return loginScreen(false, t("sessionEnded")); } return inApp ? loginScreen(false) : landingScreen(); }
 const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("span", {}, "DLIS"), h("i", {}));
-// A teacher's own screen: his week and his cover (js/teacher.js). No tabs, no children: the bar only has the language and sign out.
+// A teacher's own screen (js/teacher.js): his week and his classes. The bar has the two tabs, the language and sign out.
+let weekData = null;
 async function teacherScreen() {
-  stopAll(); clearInterval(poll); setTitle(); where = "app"; trail.length = 0; route.tab = "home";
+  stopAll(); clearInterval(poll); setTitle(); where = "teacher"; trail.length = 0; T.tab = "week"; T.cls = null; weekData = null;
   const body = h("main", {}, h("div", { class: "boot inline" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("i", {})));
-  clear(app, h("div", { class: "sticky" }, h("header", { class: "top" },
-    h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "img/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app")), h("small", {}, school()))), h("span", { class: "grow tabs" }),
-    h("div", { class: "tools" }, h("button", { class: "pill", id: "lang", onclick: () => { setLang(state.lang === "ar" ? "en" : "ar"); teacherScreen(); } }, t("lang")),
-      h("button", { class: "pill", id: "signout", onclick: signOut }, icon("logout"), t("out"))))), body);
-  try { teacherView(body, await loadWeek()); }
+  const tab = (id, label) => h("button", { class: "tab", role: "tab", "aria-selected": T.tab === id ? "true" : "false", onclick: () => { T.tab = id; T.cls = null; T.repaint(); } }, icon(id === "week" ? "timetable" : "folder"), label);
+  const bar = () => h("div", { class: "sticky" }, h("header", { class: "top" },
+    h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "img/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app")), h("small", {}, school()))),
+    h("nav", { class: "tabs", role: "tablist" }, tab("week", t("tabWeek")), tab("classes", t("tabClasses"))),
+    h("div", { class: "tools" }, h("button", { class: "pill", id: "lang", onclick: () => { setLang(state.lang === "ar" ? "en" : "ar"); T.repaint(); } }, t("lang")),
+      h("button", { class: "pill", id: "signout", onclick: signOut }, icon("logout"), t("out")))));
+  T.repaint = () => { if (where !== "teacher") return; clear(app, bar(), body); if (weekData) teacherBody(body, weekData); window.scrollTo(0, 0); };
+  clear(app, bar(), body);
+  try { weekData = await loadWeek(); T.repaint(); }
   catch (e) {
     if (e.message === "signedout") return signedOut();
     clear(body, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: teacherScreen }, t("retry")));

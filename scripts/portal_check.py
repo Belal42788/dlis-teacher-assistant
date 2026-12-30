@@ -39,8 +39,9 @@ DB = {
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 LOSE = {"on": True}
 WEEK = {"old": False}
+TDB = {"pubs": [], "links": [], "refuse": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
 seen = []
-UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
+UID = lambda: {"parent": PARENT, "student": STUDENT}.get(ROLE["v"], TEACHER)
 
 class Fake(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -60,6 +61,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "profiles": return self._send([{"role": ROLE["v"]}])
         if name == "parent_students": return self._send([{"student_code": "s1"}] if ROLE["v"] == "parent" and not ROLE.get("nokids") else [])
         if name == "student_accounts": return self._send([{"student_code": "s1"}] if ROLE["v"] == "student" else [])
+        if name == "publications" and ROLE["v"] == "teacher":          # a teacher reads only his own rows of the class
+            return self._send([r for r in TDB["pubs"] if f"eq.{r['class_id']}" == qs.get("class_id", [""])[0] and f"eq.{TEACHER}" == qs.get("teacher_id", [""])[0]])
         rows = list(DB.get(name, []))
         for col in ("thread_id", "student_code", "id"):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or r.get(col) == qs[col][0][3:]]
@@ -68,8 +71,28 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "offset" in qs: rows = rows[int(qs["offset"][0]):int(qs["offset"][0]) + min(int(qs.get("limit", ["1000"])[0]), 1000)]       # the server answers 1000 rows at most
         if name == "messages": rows.sort(key=lambda r: r["created_at"], reverse="order=created_at.desc" in url.query)
         self._send(rows)
+    def do_PATCH(self):
+        n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("PATCH", self.path, body))
+        rid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0][3:]
+        for r in TDB["pubs"]:
+            if r["id"] == rid: r.update(body)
+        self._send([])
+    def do_DELETE(self):
+        seen.append(("DELETE", self.path)); url = urllib.parse.urlparse(self.path)
+        if "/storage/v1/object/" in url.path: TDB["removed"].append(urllib.parse.unquote(url.path.split("/object/files/")[1])); return self._send({})
+        rid = urllib.parse.parse_qs(url.query).get("id", [""])[0][3:]; TDB["pubs"][:] = [r for r in TDB["pubs"] if r["id"] != rid]; self._send([])
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("POST", self.path, body))
+        n = int(self.headers.get("Content-Length", 0)); raw_body = self.rfile.read(n)
+        if "/storage/v1/object/files/" in self.path:
+            seen.append(("UPLOAD", self.path, len(raw_body), self.headers.get("Content-Type")))
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
+        body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
+        if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/publications") and ROLE["v"] == "teacher":
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            if all(r["id"] != body["id"] for r in TDB["pubs"]): TDB["pubs"].append({"created_at": "2026-11-30T09:00:00Z", **body})
+            return self._send([], 201)
         if ROT["on"] and "grant_type=refresh_token" in self.path:
             if body.get("refresh_token") not in ROT["valid"]: return self._send({"error_code": "refresh_token_already_used", "msg": "spent"}, 400)
             ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
@@ -247,7 +270,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ a teacher signs in to the site (or the Android app): his own week and his cover, read only, no family tabs
     ROLE["v"] = "teacher"; seen.clear(); WEEK["old"] = False
     pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Mr Ahmed")
-    assert pg.locator(".tabs button").count() == 0, "a teacher has no family tabs"
+    assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي"], "a teacher has his own two tabs, not the family ones"
     pg.wait_for_selector(".tt-row >> text=Science"); assert "الصف 5 B" in pg.inner_text(".card.tt-day"), "the class is written as a person reads it: " + repr(pg.inner_text(".card.tt-day"))
     assert pg.is_visible("text=حصص بديل ليك") and pg.is_visible("text=Geography") and pg.is_visible("text=Ms Mona"), "the cover the administration gave is shown"
     assert pg.locator(".chips button[aria-pressed=true]").inner_text().startswith("الاثنين"), "the screen opens on today (Monday in this test)"
@@ -255,6 +278,39 @@ with sync_playwright() as p:
     pg.click(".chips >> text=الأحد"); pg.wait_for_selector(".tt-row >> text=Math")
     pg.click(".chips >> text=الأسبوع كله"); pg.wait_for_selector(".tt-week >> text=Science"); assert "KG1 A" in pg.inner_text(".tt-week"); shot(pg, "14-teacher-week")
     assert not any(s[0] == "GET" and ("/rest/v1/students" in s[1] or "/rest/v1/class_timetable" in s[1]) for s in seen), "no student list and no whole timetable is asked for"
+    # his classes: what he shares with the families (files, links, notes) - added, shown or hidden, deleted - straight from the phone
+    TDB.update(pubs=[], links=[], refuse=False, uploads=[], removed=[]); seen.clear()
+    pg.click(".tabs >> text=فصولي"); pg.wait_for_selector(".pick .row >> text=الصف 5 B"); assert pg.locator(".pick .row").count() == 3, "one card for each class and subject of his week"
+    pg.click(".pick .row >> text=Science"); pg.wait_for_selector("text=لسه ماشاركتش حاجة في الفصل ده")
+    pg.click("summary >> text=أضف حاجة للأسر"); pg.click(".seg >> text=رسالة قصيرة")
+    pg.click("text=حفظ"); pg.wait_for_selector("text=اكتب عنوان")
+    pg.fill("input[placeholder=العنوان]", "Bring your books"); pg.click("text=حفظ"); pg.wait_for_selector("text=اكتب الرسالة")
+    pg.fill("textarea", "Tomorrow  we start\n\n  the new unit"); pg.click("text=حفظ"); pg.wait_for_selector(".card >> text=Bring your books")
+    note = TDB["pubs"][0]
+    assert (note["kind"], note["class_id"], note["approved"], note["body"], len(note["id"])) == ("message", "g5-b", True, "Tomorrow we start\n\nthe new unit", 36), note
+    assert TDB["links"] == [{"class_id": "g5-b", "subject": "Science", "teacher_name": "Mr Ahmed"}], "the class is linked to him once before he writes"
+    pg.click(".seg >> text=رابط"); pg.fill("input[placeholder=العنوان]", "Video"); pg.fill("input[type=url]", "javascript:alert(1)"); pg.click("text=حفظ"); pg.wait_for_selector("text=https://")
+    assert len(TDB["pubs"]) == 1, "an address that is not https:// is not saved"
+    pg.fill("input[type=url]", "https://youtu.be/abc"); pg.click("text=حفظ"); pg.wait_for_selector(".card >> text=Video"); assert TDB["pubs"][1]["url"] == "https://youtu.be/abc" and TDB["pubs"][1]["kind"] == "presentation"
+    assert len(TDB["links"]) == 1, "the link to the class is made once"
+    pg.click(".seg >> text=ملف"); pg.fill("input[placeholder=العنوان]", "Fractions"); pg.set_input_files("input[type=file]", files=[{"name": "my notes.html", "mimeType": "text/html", "buffer": b"<b>x</b>"}]); pg.click("text=حفظ"); pg.wait_for_selector("text=شارك ملف Word")
+    pg.set_input_files("input[type=file]", files=[{"name": "big.pdf", "mimeType": "application/pdf", "buffer": b"x" * (15 * 1024 * 1024 + 1)}]); pg.click("text=حفظ"); pg.wait_for_selector("text=أكبر من 15 ميجا")
+    assert not TDB["uploads"], "a page and a file over 15 MB never leave the phone"
+    pg.set_input_files("input[type=file]", files=[{"name": "الدرس 1.PDF", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 x"}]); pg.click("text=حفظ"); pg.wait_for_selector(".card >> text=Fractions")
+    up = [x for x in seen if x[0] == "UPLOAD"]; assert len(up) == 1 and up[0][3] == "application/pdf" and up[0][2] == 10, up
+    assert len(TDB["uploads"]) == 1 and TDB["uploads"][0].startswith("g5-b/") and TDB["uploads"][0].endswith("_1.PDF") and "الدرس" not in TDB["uploads"][0], TDB["uploads"]
+    assert TDB["pubs"][2]["file_path"] == TDB["uploads"][0], "the row points at the uploaded file"
+    shot(pg, "15-teacher-files")
+    pg.click(".card:has-text('Video') .chip"); pg.wait_for_selector(".card:has-text('Video') .chip >> text=مخفي"); assert TDB["pubs"][1]["approved"] is False, "hidden from the families"
+    pg.once("dialog", lambda d: d.accept()); pg.click(".card:has-text('Fractions') >> text=مسح"); pg.wait_for_selector(".card:has-text('Fractions')", state="detached")
+    assert TDB["removed"] == TDB["uploads"] and len(TDB["pubs"]) == 2, "deleting a file removes the row and the file"
+    TDB["refuse"] = True; seen.clear()                                                    # the server turns the upload down (a class that is not his, a name that is not allowed)
+    pg.fill("input[placeholder=العنوان]", "Refused one"); pg.set_input_files("input[type=file]", files=[{"name": "a.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}]); pg.click("text=حفظ"); pg.wait_for_selector("text=السيرفر رفض")
+    assert len(TDB["pubs"]) == 2 and not TDB["uploads"][1:], "nothing is half saved"
+    TDB["refuse"] = False
+    pg.click("text=رجوع"); pg.wait_for_selector(".pick .row")
+    assert not [x for x in seen if x[0] == "GET" and "/rest/v1/students" in x[1]], "no student list"
+    pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()
     WEEK["old"] = True                                                                      # a school server that has not been updated: a clear message, not a broken page

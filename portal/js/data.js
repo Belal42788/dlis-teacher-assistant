@@ -1,6 +1,6 @@
 "use strict";
 // What the portal reads from the school server, with a short cache so switching tabs does not ask again.
-import { api, apiAll, me, NetErr, state, lsGet, lsSet } from "./core.js";
+import { api, apiAll, me, NetErr, state, lsGet, lsSet, t } from "./core.js";
 
 export const S = { role: "", kids: [], cur: 0, unread: 0, flash: "" };
 export const kid = () => S.kids[S.cur];
@@ -16,6 +16,12 @@ export function shortName(full) {
   return out;
 }
 export const kidShort = (k) => shortName(kidName(k));
+// g4-a -> «Grade 4 A», kg1-b -> «KG1 B»; anything else is shown as written
+export function classLabel(id) {
+  const m = /^(kg|g)(\d{1,2})-(.+)$/i.exec(String(id || ""));
+  if (!m) return String(id || "");
+  return (m[1].toLowerCase() === "kg" ? `KG${m[2]}` : `${t("classGrade")} ${m[2]}`) + " " + m[3].toUpperCase();
+}
 const q = encodeURIComponent;
 
 const cache = new Map();

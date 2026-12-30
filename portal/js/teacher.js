@@ -1,16 +1,12 @@
 "use strict";
-// A teacher (or an administrator who teaches) who signs in to the school site or the Android app sees his own week: the lessons the class timetables give to his name, and the cover
-// the administration gave him. Read only: marks, files and the rest stay in the teacher program on the computer for now.
+// A teacher (or an administrator who teaches) who signs in to the school site or the Android app: his own week (the lessons the class timetables give to his name, and the cover the
+// administration gave him) and his classes (js/teacher_classes.js). Making content (AI, quizzes, exams, files) stays in the teacher program on the computer.
 import { h, clear, icon, t } from "./core.js";
 import { api } from "./core.js";
 import { WEEK, time12, dayWord } from "./timetable.js";
+import { classLabel } from "./data.js";
+import { classesView } from "./teacher_classes.js";
 
-// g4-a -> «Grade 4 A», kg1-b -> «KG1 B»; anything else is shown as written
-export function classLabel(id) {
-  const m = /^(kg|g)(\d{1,2})-(.+)$/i.exec(String(id || ""));
-  if (!m) return String(id || "");
-  return (m[1].toLowerCase() === "kg" ? `KG${m[2]}` : `${t("classGrade")} ${m[2]}`) + " " + m[3].toUpperCase();
-}
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const num = (p) => parseFloat(p) || 0;
 const byPeriod = (a, b) => num(a.period) - num(b.period) || String(a.period).localeCompare(String(b.period));
@@ -21,7 +17,19 @@ export async function loadWeek() {
   catch (e) { if (e.status === 404) return { name: "", lessons: [], cover: [], old: true }; throw e; }          // a school server that has not been updated yet
 }
 
-export function teacherView(box, data) {
+// Where the teacher is on his screen: the tab (week | classes), and the class he opened (with its section)
+export const T = { tab: "week", cls: null, sec: "files", repaint: () => {} };
+export function teacherBack() {                           // the phone's back button: one step back, false when there is nowhere to go (the app may close)
+  if (T.cls) { T.cls = null; T.repaint(); return true; }
+  if (T.tab !== "week") { T.tab = "week"; T.repaint(); return true; }
+  return false;
+}
+export function teacherBody(box, data) {
+  if (T.tab === "classes") return classesView(box, data);
+  return weekView(box, data);
+}
+
+function weekView(box, data) {
   const todayName = WEEK[new Date().getDay()], today = iso(new Date());
   const days = WEEK.filter((d) => data.lessons.some((l) => l.day === d));
   let sel = days.includes(todayName) ? todayName : days[0] || "";

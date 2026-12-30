@@ -1448,5 +1448,19 @@ class TestServerRules(unittest.TestCase):
             self.run_sql(f"update profiles set full_name = '{old}' where id = '{T1}'; delete from class_timetable where class_id in ('mw1','mw2'); delete from substitutions where class_id in ('mw1','mw2');")
 
 
+    def test_43_a_teacher_can_add_only_the_kinds_of_files_a_family_may_open(self):
+        """Files now come straight from the phone, which cannot look inside them: the server takes only the shareable kinds from a teacher."""
+        self.run_sql("delete from storage.objects where name like 'phone/%';")
+        for good in ("a.pdf", "b.DOCX", "c.pptx", "d.xlsx", "e.txt", "f.csv", "g.png", "h.JPG", "i.jpeg", "j.doc", "k.ppt", "l.xls"):
+            self.ok(T1, f"insert into storage.objects (bucket_id, name, owner) values ('files','phone/{good}','{T1}');")
+        for bad in ("a.html", "b.htm", "c.svg", "d.js", "e.exe", "f.apk", "g.pdf.html", "h", "i.pdf ", "j.zip"):
+            self.no(T1, f"insert into storage.objects (bucket_id, name, owner) values ('files','phone/{bad}','{T1}');")
+        self.no(T1, f"insert into storage.objects (bucket_id, name, owner) values ('other','phone/x.pdf','{T1}');")           # only the files bucket
+        self.no(P1, f"insert into storage.objects (bucket_id, name, owner) values ('files','phone/p.pdf','{P1}');")            # a family adds nothing
+        self.ok(ADMIN, f"insert into storage.objects (bucket_id, name, owner) values ('files','phone/admin.bin','{ADMIN}');")   # the administration is not limited by the name
+        self.no(T1, "update storage.objects set name = 'phone/renamed.html' where name = 'phone/a.pdf';")                 # and a file cannot be renamed into a page afterwards
+        self.run_sql("delete from storage.objects where name like 'phone/%';")
+
+
 if __name__ == "__main__":
     unittest.main()
