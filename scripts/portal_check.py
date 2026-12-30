@@ -38,6 +38,7 @@ DB = {
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 LOSE = {"on": True}
+WEEK = {"old": False}
 seen = []
 UID = lambda: PARENT if ROLE["v"] == "parent" else STUDENT
 
@@ -74,6 +75,13 @@ class Fake(http.server.BaseHTTPRequestHandler):
             ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
             return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": f"RT{ROT['n']}", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/auth/v1/signup" in self.path or "grant_type" in self.path: return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": "RT", "expires_in": 3600, "user": {"email": "p@x.com"}})
+        if "/rpc/my_week" in self.path:
+            if WEEK["old"]: return self._send({"message": "Could not find the function"}, 404)
+            return self._send({"name": "Mr Ahmed", "lessons": [
+                {"day": "Sunday", "period": "1", "class_id": "g4-a", "subject": "Math", "start": "08:15", "end": "08:55"},
+                {"day": "Monday", "period": "1", "class_id": "g5-b", "subject": "Science", "start": "08:15", "end": "08:55"},
+                {"day": "Monday", "period": "3", "class_id": "kg1-a", "subject": "Art", "start": "09:35", "end": "10:15"}],
+                "cover": [{"day": "2026-11-30", "period": "5", "class_id": "g4-a", "subject": "Geography", "absent": "Ms Mona"}]})
         if "/rpc/my_past_results" in self.path: return self._send([{"year_label": "2025-2026", "trimester": 2, "subject": "ICT", "avg_score": 80, "final_score": 10, "avg_max": 85, "final_max": 15}] if body.get("p_student") == "s1" else [])
         if "/rpc/claim_student" in self.path: return self._send("!expired" if body.get("p_code") == "OLD-00000" else "!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
         if "/storage/v1/object/sign/" in self.path: return self._send({"signedURL": "/object/sign/files/x?token=1"})
@@ -236,6 +244,22 @@ with sync_playwright() as p:
     assert any(s[0] == "POST" and s[1].startswith("/rest/v1/threads") and s[2]["kind"] == "student_teacher" for s in seen), "a student talk must be the student's kind"
     pg.fill(".compose textarea", "May I ask something?"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=May I ask something?"); assert pg.locator(".bubble.mine .who").count() == 0
     assert not errs, errs; pg.context.close()
+    # ------------------------------------------------ a teacher signs in to the site (or the Android app): his own week and his cover, read only, no family tabs
+    ROLE["v"] = "teacher"; seen.clear(); WEEK["old"] = False
+    pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Mr Ahmed")
+    assert pg.locator(".tabs button").count() == 0, "a teacher has no family tabs"
+    pg.wait_for_selector(".tt-row >> text=Science"); assert "الصف 5 B" in pg.inner_text(".card.tt-day"), "the class is written as a person reads it: " + repr(pg.inner_text(".card.tt-day"))
+    assert pg.is_visible("text=حصص بديل ليك") and pg.is_visible("text=Geography") and pg.is_visible("text=Ms Mona"), "the cover the administration gave is shown"
+    assert pg.locator(".chips button[aria-pressed=true]").inner_text().startswith("الاثنين"), "the screen opens on today (Monday in this test)"
+    assert "Math" not in pg.inner_text(".card.tt-day"), "only the chosen day"
+    pg.click(".chips >> text=الأحد"); pg.wait_for_selector(".tt-row >> text=Math")
+    pg.click(".chips >> text=الأسبوع كله"); pg.wait_for_selector(".tt-week >> text=Science"); assert "KG1 A" in pg.inner_text(".tt-week"); shot(pg, "14-teacher-week")
+    assert not any(s[0] == "GET" and ("/rest/v1/students" in s[1] or "/rest/v1/class_timetable" in s[1]) for s in seen), "no student list and no whole timetable is asked for"
+    pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
+    assert not errs, errs; pg.context.close()
+    WEEK["old"] = True                                                                      # a school server that has not been updated: a clear message, not a broken page
+    pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=سيرفر المدرسة محتاج تحديث")
+    assert not errs, errs; pg.context.close(); WEEK["old"] = False
     # ------------------------------------------------ the link in the "forgot password" email: a new password screen, then straight in
     ROLE["v"] = "parent"; seen.clear(); pg, errs = fresh(b, 1280)
     pg.goto(f"http://127.0.0.1:{site.server_port}/index.html#access_token=e30.e30.x&refresh_token=RT&expires_in=3600&type=recovery")
@@ -262,8 +286,8 @@ with sync_playwright() as p:
     assert len([x for x in seen if x[0] == "POST" and "grant_type=refresh_token" in x[1]]) == 1, "four requests at once must share ONE refresh"
     assert pg.evaluate("!!localStorage.getItem('sess')"), "the family must still be signed in"
     ROT["on"] = False; assert not errs, errs; pg.context.close()
-    # ------------------------------------------------ a teacher account is turned away
-    ROLE["v"] = "teacher"; pg, errs = fresh(b, 1280); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=حساب مدرس")
+    # ------------------------------------------------ an IT account has nothing here (a teacher and an administrator who teaches get their week, above): told plainly where to go
+    ROLE["v"] = "it"; pg, errs = fresh(b, 1280); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=حساب إدارة أو IT")
     # ------------------------------------------------ wrong codes: told plainly, and a locked account is told to ask the school
     ROLE.update(v="parent", nokids=True); pg, errs = fresh(b, 390)
     pg.click("text=أول مرة"); pg.fill("input[type=email]", "n@x.com"); pg.fill("input[type=password]", "password1"); pg.fill("#cd", "WRONG-000"); pg.click("button[type=submit]")

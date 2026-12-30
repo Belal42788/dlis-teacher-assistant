@@ -7,6 +7,7 @@ import { viewHome, viewWeek, viewFiles, viewGrades, viewResults, viewNews } from
 import { viewMessages } from "./talk.js";
 import { viewCalendar } from "./calendar.js";
 import { viewTimetable } from "./timetable.js";
+import { teacherView, loadWeek } from "./teacher.js";
 import { lastSeen, isNew } from "./fresh.js";
 import { landing } from "./landing.js";
 import { pubs, news } from "./data.js";
@@ -211,9 +212,24 @@ async function render() {
 // a session the server ended says so on the login screen; a person who was never signed in (or signed out on purpose) sees the school page
 function signedOut() { if (ended.v) { ended.v = false; return loginScreen(false, t("sessionEnded")); } return inApp ? loginScreen(false) : landingScreen(); }
 const bootScreen = () => h("div", { class: "boot" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("span", {}, "DLIS"), h("i", {}));
+// A teacher's own screen: his week and his cover (js/teacher.js). No tabs, no children: the bar only has the language and sign out.
+async function teacherScreen() {
+  stopAll(); clearInterval(poll); setTitle(); where = "app"; trail.length = 0; route.tab = "home";
+  const body = h("main", {}, h("div", { class: "boot inline" }, h("img", { src: "img/logo-mark.png", alt: "" }), h("i", {})));
+  clear(app, h("div", { class: "sticky" }, h("header", { class: "top" },
+    h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "img/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app")), h("small", {}, school()))), h("span", { class: "grow tabs" }),
+    h("div", { class: "tools" }, h("button", { class: "pill", id: "lang", onclick: () => { setLang(state.lang === "ar" ? "en" : "ar"); teacherScreen(); } }, t("lang")),
+      h("button", { class: "pill", id: "signout", onclick: signOut }, icon("logout"), t("out"))))), body);
+  try { teacherView(body, await loadWeek()); }
+  catch (e) {
+    if (e.message === "signedout") return signedOut();
+    clear(body, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: teacherScreen }, t("retry")));
+  }
+}
 async function boot() {
   clear(app, bootScreen());
   try { await loadAccount(); } catch (e) { if (e.message === "signedout") return signedOut(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
+  if (S.role === "teacher" || S.role === "admin") return teacherScreen();
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
   route.tab = "home"; trail.length = 0;
   render();

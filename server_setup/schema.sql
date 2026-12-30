@@ -32,6 +32,7 @@
 --   28. the columns of the week follow-up
 --   29. a backup that is complete
 --   30. department heads
+--   31. my week: a teacher's own lessons and cover, for the phone
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1430,3 +1431,20 @@ drop policy if exists p_pub_read on publications;
 create policy p_pub_read on publications for select using (
   (select my_role()) = 'admin' or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or head_sees_teacher(teacher_id)))
   or (approved and class_id in (select my_classes()) and (visible_from is null or visible_from <= now()) and (visible_until is null or visible_until >= now())));
+
+-- ============================================================ my week: a teacher's own lessons and cover, for the phone
+-- The teacher's view in the phone app shows his own week without downloading the whole school's timetable: the lessons the class timetables give to HIS name (spaces and capitals do not
+-- count, the same match as my_timetable_classes) and the cover lessons the administration gave him from today on. One answer; reading only. A family, a disabled account and a visitor get nothing.
+create or replace function my_week() returns jsonb language sql stable security definer set search_path = public as
+$$ with me as (select full_name, lower(regexp_replace(full_name, '\s', '', 'g')) as k from profiles where id = auth.uid() and disabled_at is null and role in ('teacher', 'admin'))
+   select jsonb_build_object(
+     'name', coalesce((select full_name from me), ''),
+     'lessons', coalesce((select jsonb_agg(jsonb_build_object('day', t.day, 'period', t.period, 'class_id', t.class_id, 'subject', t.subject, 'start', t.start_time, 'end', t.end_time)
+                                           order by t.day, t.period, t.class_id)
+                          from class_timetable t, me
+                          where me.k <> '' and t.subject <> ''
+                            and me.k = any (select lower(regexp_replace(x, '\s', '', 'g')) from unnest(regexp_split_to_array(t.teacher, '\s*[,/&;+]\s*')) x)), '[]'::jsonb),
+     'cover', coalesce((select jsonb_agg(jsonb_build_object('day', s.day, 'period', s.period, 'class_id', s.class_id, 'subject', s.subject, 'absent', s.absent_name) order by s.day, s.period)
+                        from substitutions s, me where s.sub_id = auth.uid() and s.day >= current_date), '[]'::jsonb)) $$;
+revoke all on function my_week() from public, anon;
+grant execute on function my_week() to authenticated;

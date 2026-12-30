@@ -1405,5 +1405,48 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("delete from publications where id = '00000000-0000-0000-0000-00000000bb01';")
 
 
+    def test_42_my_week_gives_a_teacher_his_own_lessons_and_cover_and_nobody_else_gets_any(self):
+        """The phone app's teacher view: the lessons the class timetables give to the signed-in teacher's name (spaces and capitals do not count) and his cover from today on."""
+        import json
+        old = self.run_sql(f"select full_name from profiles where id = '{T1}';")
+        self.run_sql(f"update profiles set full_name = 'Mr  Tee One' where id = '{T1}'; delete from class_timetable where class_id in ('mw1','mw2'); delete from substitutions where class_id in ('mw1','mw2');")
+        try:
+            self.run_sql("insert into class_timetable (class_id, day, period, subject, teacher, start_time, end_time) values "
+                         "('mw1','Sunday','1','Math','mr tee one','08:00','08:40'),('mw1','Sunday','2','Art','Ms Other','08:40','09:20'),"
+                         "('mw2','Monday','3','Science','Ms Other / MR TEEONE','09:00','09:40'),('mw2','Monday','4','','Mr Tee One','09:40','10:20');")        # the last has no subject: not a lesson
+            self.run_sql(f"insert into substitutions (day, class_id, period, subject, absent_name, sub_id, sub_name) values (current_date, 'mw1', '5', 'Math', 'Ms Other', '{T1}', 'Mr Tee One'),"
+                         f"(current_date - 3, 'mw1', '6', 'Math', 'Ms Other', '{T1}', 'Mr Tee One'),(current_date, 'mw2', '5', 'Art', 'Mr Tee One', '{T2}', 'Ms T2');")
+            mine = json.loads(self.ok(T1, "select my_week();"))
+            self.assertEqual(mine["name"], "Mr  Tee One")
+            self.assertEqual(sorted((x["class_id"], x["day"], x["period"], x["subject"]) for x in mine["lessons"]), [("mw1", "Sunday", "1", "Math"), ("mw2", "Monday", "3", "Science")])
+            self.assertEqual([(x["class_id"], x["period"], x["absent"]) for x in mine["cover"]], [("mw1", "5", "Ms Other")])       # his own cover, today on; not the old one, not T2's
+            other = json.loads(self.ok(T2, "select my_week();"))
+            self.assertEqual((other["lessons"], [x["class_id"] for x in other["cover"]]), ([], ["mw2"]))
+            for who in (P1, S1):                                                               # a family gets an empty answer
+                got = json.loads(self.ok(who, "select my_week();"))
+                self.assertEqual((got["name"], got["lessons"], got["cover"]), ("", [], []))
+            self.no("anon", "select my_week();")                                                 # a visitor is refused
+            old_p1 = self.run_sql(f"select full_name from profiles where id = '{P1}';")
+            self.run_sql(f"update profiles set full_name = 'Mr Tee One' where id = '{P1}';")      # a parent who happens to have the teacher's name is still no teacher
+            try:
+                self.assertEqual(json.loads(self.ok(P1, "select my_week();"))["lessons"], [])
+            finally:
+                self.run_sql(f"update profiles set full_name = '{old_p1}' where id = '{P1}';")
+            old_t2 = self.run_sql(f"select full_name from profiles where id = '{T2}';")
+            self.run_sql(f"update profiles set full_name = '' where id = '{T2}'; insert into class_timetable (class_id, day, period, subject, teacher) values ('mw2','Tuesday','1','Art','');")
+            try:
+                self.assertEqual(json.loads(self.ok(T2, "select my_week();"))["lessons"], [])     # a teacher without a name is not given every lesson that has no teacher written
+            finally:
+                self.run_sql(f"update profiles set full_name = '{old_t2}' where id = '{T2}';")
+            self.run_sql(f"update profiles set disabled_at = now() where id = '{T1}';")
+            try:
+                gone = json.loads(self.ok(T1, "select my_week();"))
+                self.assertEqual((gone["name"], gone["lessons"]), ("", []))                    # a disabled account sees nothing
+            finally:
+                self.run_sql(f"update profiles set disabled_at = null where id = '{T1}';")
+        finally:
+            self.run_sql(f"update profiles set full_name = '{old}' where id = '{T1}'; delete from class_timetable where class_id in ('mw1','mw2'); delete from substitutions where class_id in ('mw1','mw2');")
+
+
 if __name__ == "__main__":
     unittest.main()

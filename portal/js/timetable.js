@@ -3,18 +3,18 @@
 import { h, clear, icon, t, state } from "./core.js";
 import { kid, classTimetable, lessonChanges } from "./data.js";
 
-const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const pad = (n) => String(n).padStart(2, "0");
-const mins = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ""); return m ? +m[1] * 60 + +m[2] : null; };
+export const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const pad = (n) => String(n).padStart(2, "0");
+export const mins = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ""); return m ? +m[1] * 60 + +m[2] : null; };
 // 13:40 -> 1:40 PM (or م/ص in Arabic); an empty time stays empty
-function time12(hhmm) {
+export function time12(hhmm) {
   const m = mins(hhmm); if (m === null) return "";
   const hr = Math.floor(m / 60), h12 = hr % 12 || 12, pm = hr >= 12;
   return `${h12}:${pad(m % 60)} ${state.lang === "ar" ? (pm ? "م" : "ص") : (pm ? "PM" : "AM")}`;
 }
 // start and end on two lines, each one left-to-right, so an Arabic sentence never turns "8:15 – 8:55" around
 const spanLines = (r) => (r && r.start_time && r.end_time ? [h("small", { dir: "ltr" }, time12(r.start_time)), h("small", { dir: "ltr" }, time12(r.end_time))] : []);
-const dayWord = (d) => (t("days") || {})[d] || d;
+export const dayWord = (d) => (t("days") || {})[d] || d;
 
 export async function viewTimetable(box) {
   const k = kid(), rows = await classTimetable(k);

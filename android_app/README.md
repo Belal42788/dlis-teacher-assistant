@@ -19,4 +19,6 @@ numbered by the run number, so phones update in place. The first build with the 
 
 The phone's back button steps back through the portal's screens (an open conversation, the page before, the sign-in, the school's page) and closes the app only from the first screen; it needs the `@capacitor/app` plugin (in `package.json`) and the handler in `portal/js/main.js`.
 
+A teacher (or an administrator who teaches) signs in to the same app and the same school site: he sees his own week and the cover the administration gave him, read only (`portal/js/teacher.js`; the server answers with one function, `my_week()`). Marks, files and the rest stay in the teacher program on the computer for now. There is no separate teacher app.
+
 Nothing private is inside: the portal's `config.js` only holds the school server's public address and public key.
