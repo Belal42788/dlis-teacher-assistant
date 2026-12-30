@@ -40,6 +40,7 @@ export default {
   df_benefit: "How to benefit: put this folder inside Google Drive, OneDrive or Dropbox. Then you have an automatic backup, and on another computer you choose the same folder and find all your work.",
   sl_img_test: "Try a picture", sl_img_lead2: "Choose who makes the pictures. If the pictures are not good, try another service here.", sl_img_service: "Picture service",
   sl_img_hf: "Make a free account at huggingface.co, then Settings → Access Tokens → new token (read), and paste it here.",
+  sl_img_step1: "Make a free account at cloudflare.com.", sl_img_step2: "Press “Open the key page” below and create an API token.", sl_img_step3: "Paste your Account ID and the API token below, then press Save.",
   sl_img_gemini_ok: "It uses the Gemini key you saved in Settings → AI assistant. The free plan may not include pictures.", sl_img_gemini_no: "Choose Gemini as your AI service in Settings and save its key first.",
   sl_img_wiki: "Finds a real photo or diagram on Wikimedia Commons that matches the picture words. Very accurate for real things (a keyboard, a plant, a map), but not for made-up scenes.",
   sl_img_poll: "Free, no account. It can be slow at busy times; press the picture button again if it fails.",

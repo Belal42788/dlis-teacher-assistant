@@ -74,6 +74,10 @@ class TestSameWordsInBothLanguages(unittest.TestCase):
     def test_every_word_used_on_screen_exists(self):
         r = subprocess.run(["sh", str(ROOT / "scripts" / "check_i18n.sh")], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-1000:])
+        unused = r.stdout.split(" unused: ")[-1].split()
+        # keys built at run time are used, not unused: t(`qt_${k}`), word("au_n_", k), t(cond ? "a" : "b")
+        for key in ("qt_mcq", "au_n_classes", "bh_reopen", "hide_pw"):
+            self.assertNotIn(key, unused)
 
 
 if __name__ == "__main__":
