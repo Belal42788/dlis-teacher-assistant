@@ -19,6 +19,20 @@ def _same(x) -> str:
     """Two names of the same thing compare equal when they differ only in case or spaces at the ends."""
     return str(x or "").strip().lower()
 
+
+def summarize_results(rows: list) -> list:
+    """One line per subject and trimester: {subject, trimester, students, avg_pct, final_pct}. The percentages are averages of mark / maximum over the students who have that mark
+    (None when nobody has it yet), so subjects with different maximums compare fairly."""
+    groups: dict = {}
+    for r in rows:
+        g = groups.setdefault((_same(r.get("subject")), int(r.get("trimester") or 0)), {"subject": str(r.get("subject") or "").strip(), "students": set(), "avg": [], "final": []})
+        g["students"].add(r.get("student_code"))
+        for key, score, top in (("avg", "avg_score", "avg_max"), ("final", "final_score", "final_max")):
+            if r.get(score) is not None and (r.get(top) or 0) > 0:
+                g[key].append(100.0 * float(r[score]) / float(r[top]))
+    mean = lambda xs: round(sum(xs) / len(xs), 1) if xs else None
+    return [{"subject": g["subject"], "trimester": k[1], "students": len(g["students"]), "avg_pct": mean(g["avg"]), "final_pct": mean(g["final"])} for k, g in sorted(groups.items())]
+
 class CoverageMixin:
     def coverage(self, today: str = "") -> dict:
         """For every class: lessons held so far this term (from the timetable) against lessons logged, and the topic planned for this week."""
@@ -142,7 +156,20 @@ class CoverageMixin:
             q += f"&trimester=eq.{pos['trimester']}&week=eq.{pos['week']}"
         mine = {_same(r.get("name")) for r in c.select("subjects", "select=name,department&limit=1000") if _same(r.get("department")) == _same(dep)}
         rows = [r for r in c.select("teacher_status", q) if _same(r.get("subject")) in mine]      # his own row too, when his own subject is not of his department, is not shown
-        return {"department": dep, "week": pos.get("week"), "trimester": pos.get("trimester"), "rows": rows, "columns": self._school_columns(c)}
+        return {"department": dep, "week": pos.get("week"), "trimester": pos.get("trimester"), "rows": rows, "columns": self._school_columns(c),
+                "results": self._department_results(c, mine), "files": self._department_files(c, mine)}
+
+    def _department_results(self, c, mine: set) -> list:
+        """The term results of the department's subjects, one line per subject and trimester (how many students, the average of the weekly parts and of the final exam, as percentages)."""
+        rows = [r for r in c.select("results", "select=subject,trimester,student_code,avg_score,avg_max,final_score,final_max&limit=20000") if _same(r.get("subject")) in mine]
+        return summarize_results(rows)
+
+    def _department_files(self, c, mine: set) -> list:
+        """What the teachers of the department made for the families (a list only: title, kind, class, whether it is approved), newest first."""
+        who = {r["teacher_id"]: r.get("teacher_name") or "" for r in c.select("teacher_classes", "select=teacher_id,teacher_name,subject&limit=2000") if _same(r.get("subject")) in mine and r.get("teacher_id")}
+        rows = [r for r in c.select("publications", "select=teacher_id,class_id,kind,title,approved,created_at&order=created_at.desc&limit=300") if r.get("teacher_id") in who]
+        return [{"teacher_name": who[r["teacher_id"]], "class_id": r.get("class_id") or "", "kind": r.get("kind") or "", "title": r.get("title") or "",
+                 "approved": bool(r.get("approved")), "created_at": str(r.get("created_at") or "")[:10]} for r in rows[:100]]
 
     # ------------------------------------------------------------ the columns of the week follow-up (the administration's, for every connected teacher)
     def _school_columns(self, c) -> list:

@@ -55,6 +55,28 @@ export async function renderFollowup(root) {
 }
 
 // For a head of department: the same table, only the teachers of his own department, read only.
+const num = (v) => (v == null ? "—" : `${v}%`);
+const KINDS = ["presentation", "quiz", "revision", "link", "other"];
+
+// The term results of the department's subjects: one line per subject and trimester (only averages, no student names).
+function resultsPaper(rows) {
+  if (!rows.length) return h("div", { class: "paper empty" }, h("h3", {}, t("dp_results_none")));
+  return h("div", { class: "paper" }, h("table", { class: "tasks-table" },
+    h("thead", {}, h("tr", {}, [t("dp_c_subject"), t("dp_c_trimester"), t("dp_c_students"), t("dp_c_avg"), t("dp_c_final")].map((x) => h("th", {}, x)))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, h("b", {}, r.subject)), h("td", { class: "small" }, t("trimester_n", { n: r.trimester })),
+      h("td", { class: "small" }, `${r.students}`), h("td", {}, num(r.avg_pct)), h("td", {}, num(r.final_pct)))))));
+}
+
+// What the department's teachers made for the families: a list only (the head sees titles and whether each is approved, not the files).
+function filesPaper(rows) {
+  if (!rows.length) return h("div", { class: "paper empty" }, h("h3", {}, t("dp_files_none")));
+  const kind = (k) => (KINDS.includes(k) ? t(`pb_k_${k}`) : k === "message" ? t("dp_k_message") : k);
+  return h("div", { class: "paper" }, h("table", { class: "tasks-table" },
+    h("thead", {}, h("tr", {}, [t("fu_teacher"), t("dp_c_class"), t("dp_c_kind"), t("dp_c_title"), t("dp_c_state"), t("fu_updated")].map((x) => h("th", {}, x)))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, h("b", {}, r.teacher_name || "—")), h("td", { class: "small" }, r.class_id), h("td", { class: "small" }, kind(r.kind)),
+      h("td", {}, r.title), h("td", { class: "small" }, r.approved ? t("dp_approved") : t("dp_draft")), h("td", { class: "small muted" }, r.created_at))))));
+}
+
 export async function renderDepartment(root) {
   const c = await api.get("/api/cloud");
   if (!c.signed_in || c.role !== "teacher" || !c.head_of) {
@@ -65,5 +87,9 @@ export async function renderDepartment(root) {
   root.replaceChildren(h("div", { class: "page" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_department")), h("p", {}, t("dp_lead", { department: d.department })))),
     statusPaper(d),
+    h("h2", {}, t("dp_results_title")),
+    resultsPaper(d.results || []),
+    h("h2", {}, t("dp_files_title")),
+    filesPaper(d.files || []),
     h("p", { class: "muted small" }, t("dp_note"))));
 }

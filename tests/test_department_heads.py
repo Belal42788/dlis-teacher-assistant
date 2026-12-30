@@ -23,6 +23,12 @@ class Server:
                                {"teacher_name": "Sara", "subject": "Math", "week": 3, "trimester": 1, "done": 2, "total": 2, "progress_percent": 100, "items": [], "updated_at": "x"},
                                {"teacher_name": "Nour", "subject": "Art", "week": 3, "trimester": 1, "done": 0, "total": 2, "progress_percent": 0, "items": [], "updated_at": "x"}],
             "followup_columns": [],
+            "results": [{"subject": "ict", "trimester": 1, "student_code": "a", "avg_score": 70, "avg_max": 85, "final_score": 12, "final_max": 15},
+                        {"subject": "ICT", "trimester": 1, "student_code": "b", "avg_score": 60, "avg_max": 85, "final_score": None, "final_max": 15},
+                        {"subject": "Math", "trimester": 1, "student_code": "a", "avg_score": 10, "avg_max": 85, "final_score": 1, "final_max": 15}],
+            "teacher_classes": [{"teacher_id": "o1", "teacher_name": "Omar", "subject": "ICT"}, {"teacher_id": "t1", "teacher_name": "Sara", "subject": "Math"}],
+            "publications": [{"teacher_id": "o1", "class_id": "g4-a", "kind": "quiz", "title": "Quiz 1", "approved": False, "created_at": "2026-11-02T10:00:00Z"},
+                             {"teacher_id": "t1", "class_id": "g5-a", "kind": "link", "title": "Math site", "approved": True, "created_at": "2026-11-03T10:00:00Z"}],
         }
 
     def rpc(self, name, params=None):
@@ -63,6 +69,11 @@ def _svc(cfg, srv):
 
 
 class TestDepartmentPage(unittest.TestCase):
+    def test_a_head_gets_the_results_and_files_of_his_department_only(self):
+        d = _svc(dict(TEACHER, head_of="Technology"), Server(head="Technology")).department_status()
+        self.assertEqual(d["results"], [{"subject": "ict", "trimester": 1, "students": 2, "avg_pct": 76.5, "final_pct": 80.0}])        # «ict» and «ICT» are one subject; Math (Science) is not his
+        self.assertEqual([(f["teacher_name"], f["title"], f["approved"], f["created_at"]) for f in d["files"]], [("Omar", "Quiz 1", False, "2026-11-02")])
+
     def test_a_head_sees_only_the_teachers_of_his_department(self):
         svc = _svc(TEACHER, Server(head="Technology"))
         d = svc.department_status()

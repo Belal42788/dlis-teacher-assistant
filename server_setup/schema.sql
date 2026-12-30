@@ -1401,7 +1401,32 @@ revoke all on function head_sees_subject(text) from public, anon;
 grant execute on function my_head_of() to authenticated;
 grant execute on function head_sees_subject(text) to authenticated;
 
+-- may this account read what this teacher made? (the teacher teaches a subject of the department he heads)
+create or replace function head_sees_teacher(p_teacher uuid) returns boolean language sql stable security definer set search_path = public as
+$$ select my_head_of() <> '' and exists (select 1 from teacher_classes tc where tc.teacher_id = p_teacher and head_sees_subject(tc.subject)) $$;
+revoke all on function head_sees_teacher(uuid) from public, anon;
+grant execute on function head_sees_teacher(uuid) to authenticated;
+
 -- the follow-up numbers (never the files): the administration, the teacher himself, and the head of the department of that subject
 drop policy if exists p_ts_read on teacher_status;
 create policy p_ts_read on teacher_status for select using (
   (select my_role()) = 'admin' or teacher_id = (select auth.uid()) or ((select my_role()) = 'teacher' and head_sees_subject(subject)));
+
+-- phase 2, still read only: the same head also reads the term results of his department's subjects, the list of who teaches them, and the files (list only) of those teachers.
+-- (These replace the policies written earlier in this file and add one more way to read; everything else is as before.)
+drop policy if exists p_results_read on results;
+create policy p_results_read on results for select using (
+  (select my_role()) = 'admin'
+  or ((select my_role()) = 'teacher' and (grade_row_mine(student_code, teacher_id) or head_sees_subject(subject)))
+  or ((released_class is not null
+       or exists (select 1 from students s join results_release r on r.class_id = s.class_id and r.trimester = results.trimester where s.code = results.student_code))
+      and (student_code in (select parent_codes())
+           or student_code in (select student_codes()))));
+drop policy if exists p_tc_read on teacher_classes;
+create policy p_tc_read on teacher_classes for select using (
+  (select my_role()) = 'admin' or teacher_id = (select auth.uid()) or class_id in (select my_classes())
+  or ((select my_role()) = 'teacher' and head_sees_subject(subject)));
+drop policy if exists p_pub_read on publications;
+create policy p_pub_read on publications for select using (
+  (select my_role()) = 'admin' or ((select my_role()) = 'teacher' and (teacher_id = (select auth.uid()) or head_sees_teacher(teacher_id)))
+  or (approved and class_id in (select my_classes()) and (visible_from is null or visible_from <= now()) and (visible_until is null or visible_until >= now())));

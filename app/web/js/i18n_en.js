@@ -587,4 +587,6 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   nav_department: "My department", dp_lead: "The week of the teachers of the {department} department: who finished this week's papers. Numbers only, and you can only look.",
   dp_note: "The administration chooses who heads a department (Administration → People). The page appears after you sign in again.", dp_not_head: "This page is for heads of department. Sign in with your school account (Settings → School server).",
   ap_head_of: "Head of department", ap_head_none: "None", err_department_unknown: "This department is not written on any subject. Write it on the subjects first.", err_not_department_head: "Only a head of department can see this.",
+  dp_results_title: "Term results", dp_results_none: "No term results yet for the subjects of this department.", dp_c_subject: "Subject", dp_c_trimester: "Trimester", dp_c_students: "Students", dp_c_avg: "Weekly parts (average)", dp_c_final: "Final exam (average)",
+  dp_files_title: "Files and messages the teachers made", dp_files_none: "Nothing yet.", dp_c_class: "Class", dp_c_kind: "Kind", dp_c_title: "Title", dp_c_state: "State", dp_approved: "Approved", dp_draft: "Not approved yet", dp_k_message: "Message",
 };

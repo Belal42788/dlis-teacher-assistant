@@ -1374,5 +1374,36 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(ADMIN, "teacher_status"), 2)                                    # the administration still sees everyone
 
 
+    def test_41_a_head_of_department_also_reads_term_results_teachers_and_files_of_his_department(self):
+        """Phase 2, read only: results of his department's subjects, who teaches them, and the files (list) of those teachers. Nothing of another department, nothing written."""
+        self.ok(ADMIN, "update subjects set department = 'Technology' where name = 'ICT'; update subjects set department = 'Science' where name = 'Math';")
+        self.run_sql(f"insert into staff (full_name, user_id) values ('Head T2 test', '{T2}') on conflict (user_id) do nothing;")      # alone, no earlier test made his row
+        self.run_sql(f"update staff set head_of = '' where user_id = '{T2}';")
+        self.run_sql("delete from results where student_code in ('st1','st3') and subject = 'ICT'; insert into results (student_code, trimester, subject, avg_score, final_score, teacher_id) values "
+                     f"('st1',1,'ICT',70,12,'{T1}'),('st3',1,'ICT',60,null,'{T1}');")
+        self.run_sql(f"insert into publications (id, class_id, kind, title, approved, teacher_id) values ('00000000-0000-0000-0000-00000000bb01','c1','quiz','ICT draft',false,'{T1}') on conflict (id) do nothing;")
+        # not a head: T2 reads no ICT result, does not see who teaches ICT and cannot list the ICT teacher's drafts
+        self.assertEqual(self.count(T2, "results", "subject = 'ICT'"), 0)
+        self.assertEqual(self.count(T2, "teacher_classes", "subject = 'ICT'"), 0)
+        self.assertEqual(self.count(T2, "publications", "title = 'ICT draft'"), 0)
+        self.ok(ADMIN, f"update staff set head_of = 'Technology' where user_id = '{T2}';")
+        self.assertEqual(self.count(T2, "results", "subject = 'ICT'"), 2)
+        self.assertEqual(self.count(T2, "teacher_classes", "subject = 'ICT'"), 1)
+        self.assertEqual(self.count(T2, "publications", "title = 'ICT draft'"), 1)           # a draft too: the head sees what the teacher made, approved or not
+        self.untouched(T2, "update results set avg_score = 1 where subject = 'ICT';")          # read only
+        self.untouched(T2, "delete from results where subject = 'ICT';")
+        self.untouched(T2, "update publications set title = 'x' where title = 'ICT draft';")
+        self.untouched(T2, "delete from publications where title = 'ICT draft';")
+        self.no(T2, "insert into results (student_code, trimester, subject, avg_score) values ('st1',1,'ICT',5) on conflict (student_code, trimester, subject) do update set avg_score = 5;")
+        self.assertEqual(self.count(T1, "publications", "title = 'ICT draft'"), 1)             # still there and the owner's
+        self.assertEqual(self.count(T1, "results", "subject = 'Math'"), 0)                     # T1 is no head: nothing of Math
+        self.assertEqual(self.count(P1, "results", "subject = 'ICT'"), 0)                      # a family sees a result only once it is published
+        self.ok(ADMIN, f"update staff set head_of = 'Science' where user_id = '{T2}';")        # moved: ICT closes again
+        self.assertEqual(self.count(T2, "results", "subject = 'ICT'"), 0)
+        self.assertEqual(self.count(T2, "publications", "title = 'ICT draft'"), 0)
+        self.ok(ADMIN, f"update staff set head_of = '' where user_id = '{T2}';")
+        self.run_sql("delete from publications where id = '00000000-0000-0000-0000-00000000bb01';")
+
+
 if __name__ == "__main__":
     unittest.main()
