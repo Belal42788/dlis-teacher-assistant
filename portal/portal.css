@@ -319,3 +319,7 @@ table.tt-week td small.tt-tag { color: #a43a31; font-weight: 600; } table.tt-wee
 /* a wide table scrolls sideways on a phone, and its first column (the week / the subject) stays in view */
 .wkt th:first-child, .wkt td:first-child, table.res th:first-child, table.res td:first-child { position: sticky; inset-inline-start: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--rule); }
 .wkt thead th:first-child, table.res thead th:first-child { background: #f3f8fb; }
+.wkbar { align-items: center; margin-bottom: .6rem; }
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; margin-top: .5rem; }
+.mk-cell { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.mk-cell input { text-align: center; }

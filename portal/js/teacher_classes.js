@@ -4,6 +4,7 @@
 import { h, clear, icon, t, api, me, newId, fmtDay, say, toast, errText, uploadFile, removeFile } from "./core.js";
 import { classLabel } from "./data.js";
 import { T } from "./teacher.js";
+import { marksSection } from "./teacher_marks.js";
 
 const q = encodeURIComponent;
 const tf = (k, o) => Object.entries(o).reduce((s, [a, b]) => s.replace(`{${a}}`, b), t(k));
@@ -40,8 +41,9 @@ export async function classesView(box, week) {
 function classPage(box, week) {
   const c = T.cls, body = h("div", {});
   clear(box, h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => { T.cls = null; T.repaint(); } }, t("back")), h("div", { style: "margin:0 .6rem" }, h("h2", { style: "margin:0" }, classLabel(c.class_id)), h("small", { class: "muted" }, c.subject))),
+    h("div", { class: "seg", role: "group" }, [["files", "tSecFiles"], ["marks", "tSecMarks"]].map(([id, k]) => h("button", { "aria-pressed": String(T.sec === id), onclick: () => { T.sec = id; T.repaint(); } }, t(k)))),
     body);
-  filesSection(body, c, week);
+  if (T.sec === "marks") marksSection(body, c, week); else filesSection(body, c, week);
 }
 
 async function filesSection(box, c, week) {

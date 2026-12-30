@@ -24,6 +24,12 @@ const weeksIn = (tr) => (tr.weeks > 0 ? tr.weeks : Math.max(0, Math.floor((new D
 export const weekOffset = (ti) => (cached && cached.terms ? cached.terms.slice(0, ti).reduce((a, tr) => a + weeksIn(tr), 0) : 0);
 export const weekNo = (ti, n) => n + weekOffset(ti);
 export const calReady = () => loadCalendar().catch(() => null);
+// every week of every term with the number people read (for the teacher's marks), and which one it is today (null outside the terms); the term index counts from 0 like the marks on the server
+export async function termWeeks() {
+  const cal = await loadCalendar(), list = [];
+  cal.terms.forEach((tr, ti) => { for (let n = 1; n <= weeksIn(tr); n++) list.push({ ti, n, no: weekNo(ti, n) }); });
+  const at = position(cal, todayIso()); return { list, now: at ? list.find((w) => w.ti === at.ti && w.n === at.n) || null : null };
+}
 
 // ---------------------------------------------------------------- dates (plain "YYYY-MM-DD" strings, worked out in UTC so a time zone never moves a day)
 const DAY = 864e5, pad = (n) => String(n).padStart(2, "0");

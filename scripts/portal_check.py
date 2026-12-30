@@ -64,8 +64,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "publications" and ROLE["v"] == "teacher":          # a teacher reads only his own rows of the class
             return self._send([r for r in TDB["pubs"] if f"eq.{r['class_id']}" == qs.get("class_id", [""])[0] and f"eq.{TEACHER}" == qs.get("teacher_id", [""])[0]])
         rows = list(DB.get(name, []))
-        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code"):
-            if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or r.get(col) == qs[col][0][3:]]
+        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code", "trimester", "week", "key"):
+            if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or str(r.get(col)) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
         if "offset" in qs: rows = rows[int(qs["offset"][0]):int(qs["offset"][0]) + min(int(qs.get("limit", ["1000"])[0]), 1000)]       # the server answers 1000 rows at most
@@ -79,6 +79,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
         self._send([])
     def do_DELETE(self):
         seen.append(("DELETE", self.path)); url = urllib.parse.urlparse(self.path)
+        if url.path == "/rest/v1/grades":          # a teacher clears a box: the row of that student, week, subject and item goes
+            f = {k: v[0][3:] for k, v in urllib.parse.parse_qs(url.query).items()}
+            DB["grades"][:] = [r for r in DB["grades"] if not all(str(r.get(k)) == v for k, v in f.items())]; return self._send([])
         if "/storage/v1/object/" in url.path: TDB["removed"].append(urllib.parse.unquote(url.path.split("/object/files/")[1])); return self._send({})
         rid = urllib.parse.parse_qs(url.query).get("id", [""])[0][3:]; TDB["pubs"][:] = [r for r in TDB["pubs"] if r["id"] != rid]; self._send([])
     def do_POST(self):
@@ -89,6 +92,12 @@ class Fake(http.server.BaseHTTPRequestHandler):
             TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
         body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/grades") and ROLE["v"] == "teacher":          # merge-duplicates on (student, term, week, subject, item)
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            for row in body:
+                same = lambda r: all(r.get(k) == row[k] for k in ("student_code", "trimester", "week", "subject", "item"))
+                DB["grades"][:] = [r for r in DB["grades"] if not same(r)] + [row]
+            return self._send([], 201)
         if self.path.startswith("/rest/v1/publications") and ROLE["v"] == "teacher":
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             if all(r["id"] != body["id"] for r in TDB["pubs"]): TDB["pubs"].append({"created_at": "2026-11-30T09:00:00Z", **body})
@@ -296,7 +305,7 @@ with sync_playwright() as p:
     assert len(TDB["pubs"]) == 1, "an address that is not https:// is not saved"
     pg.fill("input[type=url]", "https://youtu.be/abc"); pg.click("text=حفظ"); pg.wait_for_selector(".card >> text=Video"); assert TDB["pubs"][1]["url"] == "https://youtu.be/abc" and TDB["pubs"][1]["kind"] == "presentation"
     assert len(TDB["links"]) == 1, "the link to the class is made once"
-    pg.click(".seg >> text=ملف"); pg.fill("input[placeholder=العنوان]", "Fractions"); pg.set_input_files("input[type=file]", files=[{"name": "my notes.html", "mimeType": "text/html", "buffer": b"<b>x</b>"}]); pg.click("text=حفظ"); pg.wait_for_selector("text=شارك ملف Word")
+    pg.click(".seg >> text=/^ملف$/"); pg.fill("input[placeholder=العنوان]", "Fractions"); pg.set_input_files("input[type=file]", files=[{"name": "my notes.html", "mimeType": "text/html", "buffer": b"<b>x</b>"}]); pg.click("text=حفظ"); pg.wait_for_selector("text=شارك ملف Word")
     pg.set_input_files("input[type=file]", files=[{"name": "big.pdf", "mimeType": "application/pdf", "buffer": b"x" * (15 * 1024 * 1024 + 1)}]); pg.click("text=حفظ"); pg.wait_for_selector("text=أكبر من 15 ميجا")
     assert not TDB["uploads"], "a page and a file over 15 MB never leave the phone"
     pg.set_input_files("input[type=file]", files=[{"name": "الدرس 1.PDF", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 x"}]); pg.click("text=حفظ"); pg.wait_for_selector(".card >> text=Fractions")
@@ -345,6 +354,36 @@ with sync_playwright() as p:
     pg.click(".chat-head button"); pg.click(".tabs >> text=أسبوعي"); pg.click(".tabs >> text=الرسايل"); pg.wait_for_selector(".thread")
     pg.click("text=رسالة جديدة"); pg.click("text=رجوع"); pg.wait_for_selector(".thread"); assert pg.locator(".thread").count() == 2, "back from the steps returns to the list"
     DB["threads"][:], DB["messages"][:], DB["students"][:], DB["thread_reads"][:] = snap
+    # his marks of the week: the school's parts, the boxes he changed (only those are sent), the maximums, half marks, clearing a box, another week, the school's own setup
+    pg.clock.set_fixed_time("2026-11-30T09:00:00")
+    snap_g, snap_k, snap_s, snap_set = list(DB["grades"]), list(DB["students"]), list(DB["school_settings"]), None
+    DB["students"].append({"code": "s2", "class_id": "g4-a", "grade_id": "g4", "display_name": "سارة أحمد", "display_name_en": ""})
+    DB["grades"][:] = [{"student_code": "s1", "trimester": 1, "week": 1, "subject": "Math", "item": "Behavior", "score": 7, "max_score": 10}, {"student_code": "s1", "trimester": 1, "week": 1, "subject": "Math", "item": "Total", "score": 20, "max_score": 30}]
+    TDB.update(links=[], refuse=False); seen.clear()
+    pg.click(".tabs >> text=فصولي"); pg.click(".pick .row >> text=الصف 4 A"); pg.click(".seg >> text=الدرجات"); pg.wait_for_selector(".mk-grid")
+    assert "الأسبوع 12" in pg.inner_text(".wkbar") and pg.locator(".mk input").count() == 10, "this week, five school parts for each of the two children"
+    assert pg.input_value('input[aria-label$="السلوك"] >> nth=0') == "7" and pg.is_visible('.mk-cell small:has-text("/ 20")'), "the mark he already has, and the maximum of each part"
+    shot(pg, "18-teacher-marks")
+    pg.click(".btn.primary >> text=حفظ الدرجات"); pg.wait_for_selector("text=مفيش تغيير للحفظ")
+    assert not any(x[0] == "POST" and x[1].startswith("/rest/v1/grades") for x in seen), "nothing changed, nothing sent"
+    pg.fill('input[aria-label$="الواجب"] >> nth=1', "16"); pg.click(".btn.primary >> text=حفظ الدرجات"); pg.wait_for_selector("text=لازم رقم من 0 لـ 15")
+    assert not any(x[0] == "POST" and x[1].startswith("/rest/v1/grades") for x in seen), "a mark above the maximum is not sent"
+    pg.fill('input[aria-label$="الواجب"] >> nth=1', "14,5"); pg.fill('input[aria-label$="اختبار قصير"] >> nth=0', "17.5"); pg.fill('input[aria-label$="السلوك"] >> nth=0', "")
+    pg.click(".btn.primary >> text=حفظ الدرجات"); pg.wait_for_selector("text=اتحفظ التغيير في 3 خانة")
+    post = [x[2] for x in seen if x[0] == "POST" and x[1].startswith("/rest/v1/grades")]
+    base = {"trimester": 1, "week": 1, "subject": "Math"}      # 30 Nov 2026 is the first week of term 2, which the people read as week 12
+    assert post == [[{"student_code": "s1", **base, "item": "Quiz", "score": 17.5, "max_score": 20}, {"student_code": "s2", **base, "item": "Homework", "score": 14.5, "max_score": 15}]], post
+    assert any(x[0] == "DELETE" and "item=eq.Behavior" in x[1] and "student_code=eq.s1" in x[1] and "subject=eq.Math" in x[1] for x in seen), "a cleared box deletes that one row"
+    got = {(r["student_code"], r["item"]): r["score"] for r in DB["grades"]}
+    assert got == {("s1", "Total"): 20, ("s1", "Quiz"): 17.5, ("s2", "Homework"): 14.5}, "his Total (typed on the computer) is untouched, the cleared Behavior is gone"
+    pg.wait_for_selector('input[aria-label$="اختبار قصير"] >> nth=0'); assert pg.input_value('input[aria-label$="اختبار قصير"] >> nth=0') == "17.5" and pg.input_value('input[aria-label$="السلوك"] >> nth=0') == ""
+    pg.click(".wkbar >> text=الأسبوع اللي قبله"); pg.wait_for_selector(".wkbar >> text=الأسبوع 11")
+    assert all(pg.input_value(f'.mk input >> nth={i}') == "" for i in range(10)), "another week starts empty"
+    TDB["refuse"] = True; pg.fill('input[aria-label$="السلوك"] >> nth=0', "9"); pg.click(".btn.primary >> text=حفظ الدرجات"); pg.wait_for_selector("text=السيرفر مارضيش"); TDB["refuse"] = False
+    DB["school_settings"].append({"key": "grade_setup", "value": {"parts": [{"key": "oral", "en": "Oral", "ar": "شفهي", "max": 8}], "term_max": 85, "final_max": 15}})
+    pg.click(".tabs >> text=أسبوعي"); pg.click(".tabs >> text=فصولي"); pg.click(".pick .row >> text=الصف 4 A"); pg.click(".seg >> text=الدرجات"); pg.wait_for_selector('.mk-cell small:has-text("/ 8")')
+    assert pg.locator(".mk input").count() == 2 and pg.is_visible(".mk-cell >> text=شفهي"), "the administration's own parts replace the program's"
+    DB["grades"][:], DB["students"][:], DB["school_settings"][:] = snap_g, snap_k, snap_s; pg.clock.resume()
     pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()
