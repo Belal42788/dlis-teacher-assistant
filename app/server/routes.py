@@ -201,6 +201,8 @@ ROUTES: list[Route] = [
     Route("POST", r"/api/cover", ADMIN, lambda s, m, b, q: s.cover_save(b)),
     Route("GET", r"/api/cover/timetable", ADMIN, lambda s, m, b, q: s.cover_timetable(q)),
     Route("GET", r"/api/class-timetables", ADMIN, lambda s, m, b, q: s.class_timetables_overview()),
+    Route("GET", r"/api/class-timetables/generator", ADMIN, lambda s, m, b, q: s.class_timetables_generator_info()),
+    Route("POST", r"/api/class-timetables/generate", ADMIN, lambda s, m, b, q: s.class_timetables_generate(b)),
     Route("POST", r"/api/class-timetables/import", ADMIN, lambda s, m, b, q: s.class_timetables_import(b)),
     Route("POST", r"/api/class-timetables/fix-times", ADMIN, lambda s, m, b, q: s.class_timetables_fix_times()),
     Route("GET", r"/api/class-timetables/([a-z0-9_-]{1,64})", ADMIN, lambda s, m, b, q: s.class_timetable_get(m.group(1))),

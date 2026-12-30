@@ -46,7 +46,7 @@ Feature files (each is a mixin of `Service`):
 | `AdminPanelMixin` | `app/server/admin_panel_service.py` | 351 |
 | `GradeSettingsMixin` | `app/server/grade_settings_service.py` | 213 |
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
-| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 358 |
+| `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 402 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
 | `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
 | `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
@@ -335,6 +335,8 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/cover` | admin | `cover_save` |
 | GET | `/api/cover/timetable` | admin | `cover_timetable` |
 | GET | `/api/class-timetables` | admin | `class_timetables_overview` |
+| GET | `/api/class-timetables/generator` | admin | `class_timetables_generator_info` |
+| POST | `/api/class-timetables/generate` | admin | `class_timetables_generate` |
 | POST | `/api/class-timetables/import` | admin | `class_timetables_import` |
 | POST | `/api/class-timetables/fix-times` | admin | `class_timetables_fix_times` |
 | GET | `/api/class-timetables/([a-z0-9_-]{1,64})` | admin | `class_timetable_get` |

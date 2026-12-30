@@ -13,6 +13,7 @@ from ..core.ordering import class_key
 from ..core.presets import COMMON_SUBJECTS, GRADE_PRESET_BY_ID
 from ..core.structure_service import build_from_selection
 from .teacher_accounts_service import name_key, unique_names
+from .timetable_generator import generate, names_of
 
 _ROOM = re.compile(r"(kg[12]|g\d{1,2})-([a-h])")
 _PERIOD = re.compile(r"[1-9]\d?")
@@ -33,9 +34,7 @@ def _text(v, n=60) -> str:
 
 
 
-def _teachers(cell) -> list[str]:
-    """The teachers written in one timetable cell. The school server splits a cell on the same separators when it matches a teacher by name (my_timetable_classes)."""
-    return [p for p in re.split(r"\s*[,/&;+]\s*", str(cell or "")) if p.strip()]
+_teachers = names_of        # the teachers written in one cell; the school server splits a cell on the same separators when it matches a teacher by name (my_timetable_classes)
 
 
 def _mins(v):
@@ -285,6 +284,51 @@ class ClassTimetableMixin:
             lessons += len(rows)
         return {"classes": len(clean), "lessons": lessons, "clashes": clashes[:50], "clash_count": len(clashes), "no_teacher": no_teacher[:50], "no_teacher_count": len(no_teacher),
                 "adjusted": adjusted[:50], "adjusted_count": len(adjusted)}
+
+    # ------------------------------------------------------------ a draft made by the program (nothing is saved here: the administration looks at it, then applies it with the import)
+    def class_timetables_generator_info(self) -> dict:
+        """What the generator starts from: for every class, its subjects with the teacher and the lessons a week they have now (counted from the saved timetable; subjects the class
+        has but no lesson yet come with 0). The administration changes the numbers, the program only counts."""
+        c = self._ctt_admin()
+        overview = self.class_timetables_overview()
+        have: dict[str, dict[str, dict]] = {}
+        for r in c.select("class_timetable", "select=class_id,subject,teacher&limit=20000"):
+            if r.get("subject"):
+                row = have.setdefault(r["class_id"], {}).setdefault(r["subject"], {"subject": r["subject"], "teachers": {}, "lessons": 0})
+                row["lessons"] += 1
+                row["teachers"][r.get("teacher") or ""] = row["teachers"].get(r.get("teacher") or "", 0) + 1
+        for r in c.select("teacher_classes", "select=class_id,subject,teacher_name&limit=5000") + [{"class_id": x["class_id"], "subject": x["subject"], "teacher_name": x.get("owner_name")}
+                                                                                                 for x in c.select("class_subjects", "select=class_id,subject,owner_name&limit=5000")]:
+            if r.get("class_id") and r.get("subject"):
+                row = have.setdefault(r["class_id"], {}).setdefault(r["subject"], {"subject": r["subject"], "teachers": {}, "lessons": 0})
+                if r.get("teacher_name") and not row["teachers"]:
+                    row["teachers"][r["teacher_name"]] = 0
+        classes = []
+        for cl in overview["classes"]:
+            subjects = [{"subject": v["subject"], "teacher": max(v["teachers"], key=v["teachers"].get) if v["teachers"] else "", "lessons": v["lessons"]}
+                        for v in sorted(have.get(cl["id"], {}).values(), key=lambda v: v["subject"])]
+            classes.append({"id": cl["id"], "name": cl["name"], "slots": len(overview["periods"]) * len(overview["days"]), "subjects": subjects})
+        return {"classes": classes, "days": overview["days"], "teachers": overview["teachers"], "subjects": overview["subjects"]}
+
+    def class_timetables_generate(self, b: dict) -> dict:
+        """Makes a draft from the needs given: {"needs": [{class_id, subject, teacher, lessons}], "seed": n}. Returns the draft in the import format (`classes`), what could not be placed,
+        and how many lessons each class gets. Reads the other classes' lessons (they stay as they are and count for the teachers' clashes), writes nothing."""
+        c = self._ctt_admin()
+        needs = (b or {}).get("needs")
+        if not isinstance(needs, list) or not needs or len(needs) > 3000 or not all(isinstance(n, dict) and is_safe_id(str(n.get("class_id") or "")) for n in needs):
+            raise AppError("bad_request", "Give the lessons each class needs.", status=400)
+        try:
+            seed = int((b or {}).get("seed") or 0)
+        except (TypeError, ValueError):
+            seed = 0
+        ids = {str(n["class_id"]) for n in needs}
+        periods = {cid: self._ctt_periods(cid) for cid in ids}
+        days = list(self._need_store().load_settings().working_days)
+        fixed = [r for r in c.select("class_timetable", "select=class_id,day,period,teacher,start_time,end_time&limit=20000") if r.get("class_id") not in ids and r.get("teacher")]
+        made = generate(needs, periods, days, fixed, seed)
+        return {"classes": {cid: rows for cid, rows in made["classes"].items()}, "placed": made["placed"],
+                "unplaced": [{**u, "class_name": class_label(u["class_id"])} for u in made["unplaced"]],
+                "counts": [{"class_id": cid, "class_name": class_label(cid), "lessons": len(rows)} for cid, rows in sorted(made["classes"].items(), key=lambda kv: _order(kv[0]))]}
 
     # ------------------------------------------------------------ a teacher's own timetable, taken from the classes' timetables
     def _school_name(self, c) -> str:

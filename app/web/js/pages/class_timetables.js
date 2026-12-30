@@ -3,6 +3,7 @@ import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
 import { dayName, fmt12 } from "../labels.js";
+import { renderGenerator } from "./timetable_generator.js";
 
 // The administration writes the timetable of every class here: choose the class, write the subject (and the teacher if wanted) in each period, save.
 // Parents and students then see it in the school's family site. Only an administration account can open this page.
@@ -149,7 +150,7 @@ export async function renderClassTimetables(root) {
   const staleBar = h("div", { class: "banner warn", hidden: !ov.stale_times }, icon("warn"), h("div", { class: "grow" }, t("ctt_stale", { n: ov.stale_times || 0 })),
     h("button", { class: "btn", onClick: async () => { const r = await guarded(() => api.post("/api/class-timetables/fix-times", {})); if (r) { toast(t("ctt_stale_done", { n: r.fixed })); renderClassTimetables(root); } } }, t("ctt_stale_go")));
   root.replaceChildren(h("div", { class: "page full" },
-    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, h("button", { class: "btn", onClick: () => file.click() }, icon("upload"), t("ctt_import")), file, saveBtn)),
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_classtt")), h("p", {}, t("ctt_lead"))), h("div", { class: "row" }, status, h("button", { class: "btn", onClick: async () => { if (!dirty || await confirmBox(t("ctt_discard"), { okLabel: t("ctt_discard_ok") })) { dirty = false; renderGenerator(root, () => renderClassTimetables(root)); } } }, icon("timetable"), t("gen_open")), h("button", { class: "btn", onClick: () => file.click() }, icon("upload"), t("ctt_import")), file, saveBtn)),
     staleBar,
     h("div", { class: "panel" }, h("div", { class: "row ctt-bar" }, h("label", { class: "field" }, h("span", { class: "label" }, t("ctt_class")), pick), copyBox), area)));
   area.replaceChildren(h("p", { class: "muted" }, ov.classes.length ? t("ctt_pick_first") : t("ctt_no_classes")));
