@@ -629,6 +629,8 @@ try:
         pg = at(19, 5, _dt.date(2026, 11, 1)); assert pg.locator(".reminder:has-text('Tomorrow you have')").count() == 1, ("the evening before a school day: prepare-tomorrow alert", pg.evaluate("fetch('/api/tomorrow?date=2026-11-01').then(r => r.text())"), pg.locator(".reminder").all_inner_texts()); shot_ = pg.screenshot(path=str(SHOTS / "08c_tomorrow.png")); pg.close()
         pg = at(18, 0, _dt.date(2026, 11, 1)); assert pg.locator(".reminder:has-text('Tomorrow you have')").count() == 0, "not before the evening time"; pg.close()
         pg = at(11, 27); assert pg.locator(".reminder").count() == 0, "no reminder when coming straight from another duty"; pg.close()
+        pg = at(9, 0, _dt.date(2026, 10, 6)); pg.click(".nav a[data-page=today]"); pg.wait_for_selector(".banner.holiday")
+        assert pg.locator("text=/No school on this day/i").count() == 1, ("a holiday says it once, in the banner", pg.inner_text(".main, main")[:400]); pg.close()
         # phone width
         page.set_viewport_size({"width": 400, "height": 800}); page.click(".nav a[data-page=today]"); page.wait_for_timeout(300); shot("14_phone")
         overflow = page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")

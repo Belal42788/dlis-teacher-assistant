@@ -171,7 +171,7 @@ export async function renderToday(root) {
         h("p", { class: "muted small", style: { marginTop: ".5rem" } }, t("sessions_count", { n: d.sessions.length })));
     }
     const addCover = isToday && d.school_day ? h("div", { style: { marginBottom: ".6rem" } }, h("button", { class: "btn small", onClick: () => coverDialog(d, structure) }, icon("plus"), t("ch_cover"))) : null;
-    const reason = d.holiday ? t("no_school_today") : d.weekend ? t("weekend_today") : !d.school_day ? t("outside_term") : t("no_sessions_today");
+    const reason = d.holiday ? t("no_sessions_today") : d.weekend ? t("weekend_today") : !d.school_day ? t("outside_term") : t("no_sessions_today");
     return h("div", {}, addCover, h("div", { class: "paper empty" },
       h("h3", {}, reason),
       d.next_school_day ? h("p", { class: "muted" }, t("next_school_day", { date: fmtDate(d.next_school_day) })) : null,
