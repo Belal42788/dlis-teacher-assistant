@@ -6,6 +6,7 @@ import { shortName } from "./data.js";
 import { termWeeks } from "./calendar.js";
 import { ensureLink } from "./teacher_classes.js";
 import { T } from "./teacher.js";
+import { picked, weekBar } from "./teacher_weeks.js";
 
 const q = encodeURIComponent;
 const tf = (k, o) => Object.entries(o).reduce((s, [a, b]) => s.replace(`{${a}}`, b), t(k));
@@ -14,7 +15,6 @@ const DEFAULT_PARTS = [{ key: "behavior", en: "Behavior", ar: "السلوك", ma
   { key: "homework", en: "Homework", ar: "الواجب", max: 15 }, { key: "quiz", en: "Quiz", ar: "اختبار قصير", max: 20 }];
 const num = (v) => { const s = String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",", ".").replace("٫", ".").trim(); if (s === "") return null; const x = Number(s); return Number.isFinite(x) ? Math.round(x * 2) / 2 : NaN; };   // whole or half marks, like the teacher program
 
-let pick = null;                                              // the week he is on, kept while he moves between classes
 export async function marksSection(box, c, week) {
   clear(box, h("div", { class: "boot inline" }, h("i", {})));
   let cal, parts = DEFAULT_PARTS, kids;
@@ -25,16 +25,11 @@ export async function marksSection(box, c, week) {
     kids = await api("GET", `/rest/v1/students?select=code,display_name&class_id=eq.${q(c.class_id)}&archived_at=is.null&order=display_name&limit=300`);
   } catch (e) { return clear(box, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: () => T.repaint() }, t("retry"))); }
   if (!kids.length) return clear(box, h("div", { class: "empty" }, icon("user"), h("b", {}, t("tNoStudents"))));
-  if (!pick || !cal.list.some((w) => w.ti === pick.ti && w.n === pick.n)) pick = cal.now || cal.list[0];
   const word = (p) => (state.lang === "ar" ? p.ar : p.en) || p.en;
   const codes = kids.map((k) => k.code).join(",");
   const stage = h("div", {});
-  const idx = () => cal.list.findIndex((w) => w.ti === pick.ti && w.n === pick.n);
-  const go = (d) => { const i = idx() + d; if (i >= 0 && i < cal.list.length) { pick = cal.list[i]; draw(); } };
-  const bar = h("div", { class: "row wkbar" });
   async function draw() {
-    clear(bar, h("button", { class: "btn small", onclick: () => go(-1), disabled: idx() === 0 }, t("tMarksPrev")), h("b", { class: "grow", style: "text-align:center" }, `${t("term")} ${pick.ti + 1} · ${t("wk")} ${pick.no}`),
-      h("button", { class: "btn small", onclick: () => go(1), disabled: idx() === cal.list.length - 1 }, t("tMarksNext")));
+    const pick = picked(cal);
     clear(stage, h("div", { class: "boot inline" }, h("i", {})));
     let rows;
     try { rows = await api("GET", `/rest/v1/grades?select=student_code,subject,item,score&student_code=in.(${codes})&trimester=eq.${pick.ti}&week=eq.${pick.n}&order=updated_at.desc&limit=2000`); }
@@ -67,5 +62,5 @@ export async function marksSection(box, c, week) {
     } }, icon("check"), t("tMarksSave"));
     clear(stage, h("p", { class: "muted small" }, t("tMarksLead")), h("div", { class: "stack" }, kids.map(card)), msg, h("div", { class: "row" }, save));
   }
-  clear(box, bar, stage); draw();
+  clear(box, weekBar(cal, draw), stage); draw();
 }

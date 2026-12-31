@@ -64,7 +64,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "publications" and ROLE["v"] == "teacher":          # a teacher reads only his own rows of the class
             return self._send([r for r in TDB["pubs"] if f"eq.{r['class_id']}" == qs.get("class_id", [""])[0] and f"eq.{TEACHER}" == qs.get("teacher_id", [""])[0]])
         rows = list(DB.get(name, []))
-        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code", "trimester", "week", "key"):
+        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code", "trimester", "week", "key", "subject"):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or str(r.get(col)) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
@@ -92,6 +92,12 @@ class Fake(http.server.BaseHTTPRequestHandler):
             TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
         body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/week_plans") and ROLE["v"] == "teacher":          # merge-duplicates on (class, term, week, subject)
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            for row in body:
+                same = lambda r: all(r.get(k) == row[k] for k in ("class_id", "trimester", "week", "subject"))
+                DB["week_plans"][:] = [r for r in DB["week_plans"] if not same(r)] + [row]
+            return self._send([], 201)
         if self.path.startswith("/rest/v1/grades") and ROLE["v"] == "teacher":          # merge-duplicates on (student, term, week, subject, item)
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             for row in body:
@@ -384,6 +390,26 @@ with sync_playwright() as p:
     pg.click(".tabs >> text=أسبوعي"); pg.click(".tabs >> text=فصولي"); pg.click(".pick .row >> text=الصف 4 A"); pg.click(".seg >> text=الدرجات"); pg.wait_for_selector('.mk-cell small:has-text("/ 8")')
     assert pg.locator(".mk input").count() == 2 and pg.is_visible(".mk-cell >> text=شفهي"), "the administration's own parts replace the program's"
     DB["grades"][:], DB["students"][:], DB["school_settings"][:] = snap_g, snap_k, snap_s; pg.clock.resume()
+    # his plan of the week: homework lines, alerts with dates, links; a draft stays his, publishing shows it to the families
+    pg.clock.set_fixed_time("2026-11-30T09:00:00"); snap_w = list(DB["week_plans"]); TDB["refuse"] = False; seen.clear()
+    DB["week_plans"][:] = [{"class_id": "g4-a", "trimester": 1, "week": 1, "subject": "Math", "homework": ["Page 3"], "material": [{"title": "Old site", "url": "https://old.org"}], "quiz_alerts": [{"title": "Quiz", "text": "Quiz · 2026-12-06", "date": "2026-12-06"}], "approved": False}]
+    pg.click(".tabs >> text=أسبوعي"); pg.click(".tabs >> text=فصولي"); pg.click(".pick .row >> text=الصف 4 A"); pg.click(".seg >> text=الخطة"); pg.wait_for_selector("textarea"); assert "الأسبوع 11" in pg.inner_text(".wkbar"), "the week he was on in the marks stays"; pg.click(".wkbar >> text=الأسبوع اللي بعده"); pg.wait_for_selector("text=مسودة: الأسر مش شايفاها")
+    assert "الأسبوع 12" in pg.inner_text(".wkbar") and pg.input_value("textarea") == "Page 3" and pg.is_visible("text=مسودة: الأسر مش شايفاها"), "the draft he wrote, shown as a draft"
+    assert pg.locator(".pl-row").count() == 2, "one alert and one link"
+    shot(pg, "19-teacher-plan")
+    pg.fill("textarea", "Page 3\n  Exercise   5  \n"); pg.click("text=أضف تنبيه"); pg.locator(".pl-row").nth(1).locator("input").nth(1).fill("2026-12-10"); pg.click(".btn >> text=نشر للأسر"); pg.wait_for_selector("text=اكتب عنوان")
+    pg.locator(".pl-row").nth(1).locator("input").first.fill("Unit test")
+    pg.locator(".pl-row").nth(2).locator("button").click(); assert pg.locator(".pl-row").count() == 2, "a row can be removed"
+    pg.click("text=أضف رابط"); pg.locator(".pl-row").nth(2).locator("input").first.fill("Khan"); pg.locator(".pl-row").nth(2).locator("input").nth(1).fill("khan.org"); pg.click(".btn >> text=نشر للأسر"); pg.wait_for_selector("text=لازم يبدأ بـ https")
+    assert not any(x[0] == "POST" and x[1].startswith("/rest/v1/week_plans") for x in seen), "nothing is sent while a box is wrong"
+    pg.locator(".pl-row").nth(2).locator("input").nth(1).fill("https://khan.org/x"); pg.click(".btn >> text=نشر للأسر"); pg.wait_for_selector("text=منشورة للأسر")
+    got = DB["week_plans"]; assert len(got) == 1 and got[0]["approved"] is True and got[0]["homework"] == ["Page 3", "Exercise 5"], got
+    assert got[0]["quiz_alerts"] == [{"title": "Quiz", "text": "Quiz · 2026-12-06", "date": "2026-12-06"}, {"title": "Unit test", "text": "Unit test · 2026-12-10", "date": "2026-12-10"}], got[0]["quiz_alerts"]
+    assert got[0]["material"] == [{"title": "Khan", "url": "https://khan.org/x"}] and got[0]["subject"] == "Math" and (got[0]["trimester"], got[0]["week"]) == (1, 1), got[0]
+    pg.click(".btn >> text=حفظ كمسودة"); pg.wait_for_selector("text=مسودة: الأسر مش شايفاها"); assert DB["week_plans"][0]["approved"] is False, "saving as a draft takes it back from the families"
+    pg.click(".wkbar >> text=الأسبوع اللي قبله"); pg.wait_for_selector("text=لسه ما اتكتبتش خطة"); assert pg.input_value("textarea") == "" and pg.locator(".pl-row").count() == 0, "another week is empty"
+    TDB["refuse"] = True; pg.fill("textarea", "x"); pg.click(".btn >> text=نشر للأسر"); pg.wait_for_selector("text=السيرفر مارضيش"); TDB["refuse"] = False
+    DB["week_plans"][:] = snap_w; pg.clock.resume()
     pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()
