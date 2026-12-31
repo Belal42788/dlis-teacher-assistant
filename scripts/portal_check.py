@@ -124,7 +124,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
             return self._send({"name": "Mr Ahmed", "lessons": [
                 {"day": "Sunday", "period": "1", "class_id": "g4-a", "subject": "Math", "start": "08:15", "end": "08:55"},
                 {"day": "Monday", "period": "1", "class_id": "g5-b", "subject": "Science", "start": "08:15", "end": "08:55"},
-                {"day": "Monday", "period": "3", "class_id": "kg1-a", "subject": "Art", "start": "09:35", "end": "10:15"}],
+                {"day": "Monday", "period": "3", "class_id": "kg1-a", "subject": "Art", "start": "09:35", "end": "10:15"},
+                {"day": "Tuesday", "period": "5", "class_id": "g4-a", "subject": "Math", "start": "11:20", "end": "12:00"}],
                 "cover": [{"day": "2026-11-30", "period": "5", "class_id": "g4-a", "subject": "Geography", "absent": "Ms Mona"}]})
         if "/rpc/my_past_results" in self.path: return self._send([{"year_label": "2025-2026", "trimester": 2, "subject": "ICT", "avg_score": 80, "final_score": 10, "avg_max": 85, "final_max": 15}] if body.get("p_student") == "s1" else [])
         if "/rpc/claim_student" in self.path: return self._send("!expired" if body.get("p_code") == "OLD-00000" else "!locked" if body.get("p_code") == "LOCK-0000" else "!bad" if body.get("p_code") == "WRONG-000" else "s1")
@@ -295,16 +296,23 @@ with sync_playwright() as p:
     ROLE["v"] = "teacher"; seen.clear(); WEEK["old"] = False
     pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Mr Ahmed")
     assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي", "الرسايل", "إعلانات"], "a teacher has his own four tabs, not the family ones"
-    pg.wait_for_selector(".tt-row >> text=Science"); assert "الصف 5 B" in pg.inner_text(".card.tt-day"), "the class is written as a person reads it: " + repr(pg.inner_text(".card.tt-day"))
+    pg.wait_for_selector(".lad-card >> text=Science"); assert "الصف 5 B" in pg.inner_text(".lad"), "the class is written as a person reads it: " + repr(pg.inner_text(".lad"))
     assert pg.is_visible("text=حصص بديل ليك") and pg.is_visible("text=Geography") and pg.is_visible("text=Ms Mona"), "the cover the administration gave is shown"
-    assert pg.locator(".chips button[aria-pressed=true]").inner_text().startswith("الاثنين"), "the screen opens on today (Monday in this test)"
-    assert "Math" not in pg.inner_text(".card.tt-day"), "only the chosen day"
-    pg.click(".chips >> text=الأحد"); pg.wait_for_selector(".tt-row >> text=Math")
-    pg.click(".chips >> text=الأسبوع كله"); pg.wait_for_selector(".tt-week >> text=Science"); assert "KG1 A" in pg.inner_text(".tt-week"); shot(pg, "14-teacher-week")
+    assert pg.locator(".days button[aria-pressed=true]").inner_text().startswith("الاثنين") and pg.is_visible(".days button.today"), "the screen opens on today (Monday in this test)"
+    assert pg.locator(".days button").count() == 3, "a button for each day he teaches or covers (Sunday, Monday, Tuesday)"
+    assert "Math" not in pg.inner_text(".lad"), "only the chosen day"
+    assert pg.locator(".lad-slot").count() == 3 and pg.locator(".lad-slot.over").count() == 1 and pg.locator(".lad-slot.now").count() == 1 and pg.locator(".lad-slot.next").count() == 1, "at 10:00 one lesson is over, one is running, one is next"
+    assert "Art" in pg.inner_text(".lad-slot.now") and "باقي 15 دقيقة" in pg.inner_text(".lad-slot.now"), "the running lesson says how many minutes are left"
+    assert "Geography" in pg.inner_text(".lad-slot.next") and "Ms Mona" in pg.inner_text(".lad-slot.next") and "11:20" in pg.inner_text(".lad-slot.next"), "the cover is in the ladder, with the time of its period"
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (teacher day)"
+    assert pg.evaluate("[...document.querySelectorAll('.lad-card')].every(c => c.getBoundingClientRect().width > 220)"), "each lesson has a wide card of its own"
+    assert pg.evaluate("[...document.querySelectorAll('.days button')].every(b => b.getBoundingClientRect().height >= 44)"), "the day buttons are big enough for a finger"; shot(pg, "14-teacher-week")
+    pg.click(".days >> text=الأحد"); pg.wait_for_selector(".lad-card >> text=Math"); assert pg.locator(".lad-slot.now, .lad-slot.over").count() == 0, "a day that is not today has no running or finished lessons"
+    pg.click(".days >> text=الاثنين")
     assert not any(s[0] == "GET" and ("/rest/v1/students" in s[1] or "/rest/v1/class_timetable" in s[1]) for s in seen), "no student list and no whole timetable is asked for"
     # his classes: what he shares with the families (files, links, notes) - added, shown or hidden, deleted - straight from the phone
     TDB.update(pubs=[], links=[], refuse=False, uploads=[], removed=[]); seen.clear()
-    pg.click(".tabs >> text=فصولي"); pg.wait_for_selector(".pick .row >> text=الصف 5 B"); assert pg.locator(".pick .row").count() == 3, "one card for each class and subject of his week"
+    pg.click(".tabs >> text=فصولي"); pg.wait_for_selector(".pick .row >> text=الصف 5 B"); assert pg.locator(".pick .row").count() == 3, "one card for each class and subject of his week"; shot(pg, "15a-teacher-classes")
     pg.click(".pick .row >> text=Science"); pg.wait_for_selector("text=لسه ماشاركتش حاجة في الفصل ده")
     pg.click("summary >> text=أضف حاجة للأسر"); pg.click(".seg >> text=رسالة قصيرة")
     pg.click("text=حفظ"); pg.wait_for_selector("text=اكتب عنوان")
@@ -429,7 +437,7 @@ with sync_playwright() as p:
     TDB["refuse"] = True; pg.fill("input[aria-label=العنوان]", "Late"); pg.fill("textarea", "x"); pg.click(".btn.primary >> text=نشر الإعلان"); pg.wait_for_selector("text=السيرفر مارضيش النشر"); TDB["refuse"] = False; assert len(DB["announcements"]) == 1
     pg.once("dialog", lambda d: d.accept()); pg.click(".card:has-text('Sports day') >> text=مسح"); pg.wait_for_selector(".card:has-text('Sports day')", state="detached"); assert not DB["announcements"]
     DB["announcements"][:] = snap_a
-    pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
+    pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".days")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()
     WEEK["old"] = True                                                                      # a school server that has not been updated: a clear message, not a broken page

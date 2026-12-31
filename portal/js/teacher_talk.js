@@ -59,15 +59,15 @@ async function pickView(box, week) {
     try {
       if (!st.cls) {
         const all = await myClasses(week), classes = [...new Map(all.map((c) => [c.class_id, c])).values()];
-        return clear(body, h("h3", {}, t("tChooseClass")), classes.length ? h("div", { class: "pick" }, classes.map((c) => h("button", { class: "row", onclick: () => { st.cls = c; draw(); } }, h("span", { class: "avatar" }, classLabel(c.class_id).slice(-1)), h("div", { class: "tx" }, h("b", {}, classLabel(c.class_id)))))) : h("div", { class: "empty" }, t("tNoClasses")));
+        return clear(body, h("h3", {}, t("tChooseClass")), classes.length ? h("div", { class: "pick full" }, classes.map((c) => h("button", { class: "row", onclick: () => { st.cls = c; draw(); } }, h("span", { class: "avatar" }, classLabel(c.class_id).slice(-1)), h("div", { class: "tx" }, h("b", {}, classLabel(c.class_id)))))) : h("div", { class: "empty" }, t("tNoClasses")));
       }
       if (!st.kid) {
         await ensureLink(st.cls, week.name);
         const kids = await api("GET", `/rest/v1/students?select=code,display_name&class_id=eq.${q(st.cls.class_id)}&archived_at=is.null&order=display_name&limit=300`);
-        return clear(body, h("h3", {}, `${t("tChooseStudent")} · ${classLabel(st.cls.class_id)}`), kids.length ? h("div", { class: "pick" }, kids.map((k) => h("button", { class: "row", onclick: () => { st.kid = k; draw(); } }, h("span", { class: "avatar" }, initial(k.display_name || k.code)), h("div", { class: "tx" }, h("b", {}, k.display_name || k.code))))) : h("div", { class: "empty" }, t("tNoStudents")));
+        return clear(body, h("h3", {}, `${t("tChooseStudent")} · ${classLabel(st.cls.class_id)}`), kids.length ? h("div", { class: "pick full" }, kids.map((k) => h("button", { class: "row", onclick: () => { st.kid = k; draw(); } }, h("span", { class: "avatar" }, initial(k.display_name || k.code)), h("div", { class: "tx" }, h("b", {}, k.display_name || k.code))))) : h("div", { class: "empty" }, t("tNoStudents")));
       }
       const go = (kind) => open(kind, st.kid.code);
-      clear(body, h("h3", {}, st.kid.display_name || st.kid.code), h("div", { class: "pick" },
+      clear(body, h("h3", {}, st.kid.display_name || st.kid.code), h("div", { class: "pick full" },
         h("button", { class: "row", onclick: () => go("parent_teacher") }, icon("user"), h("div", { class: "tx" }, h("b", {}, t("tToParent")))),
         h("button", { class: "row", onclick: () => go("student_teacher") }, icon("study"), h("div", { class: "tx" }, h("b", {}, t("tToStudent"))))));
     } catch (e) { clear(body, h("div", { class: "note bad" }, errText(e))); }

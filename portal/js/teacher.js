@@ -8,6 +8,7 @@ import { classLabel } from "./data.js";
 import { classesView } from "./teacher_classes.js";
 import { talkView, talkBack } from "./teacher_talk.js";
 import { newsView } from "./teacher_news.js";
+import { ladder } from "./teacher_day.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const num = (p) => parseFloat(p) || 0;
@@ -34,37 +35,30 @@ export function teacherBody(box, data) {
   return weekView(box, data);
 }
 
+let tick = null;                                           // the minute hand: the ladder is drawn again each minute while he looks at it
 function weekView(box, data) {
-  const todayName = WEEK[new Date().getDay()], today = iso(new Date());
-  const days = WEEK.filter((d) => data.lessons.some((l) => l.day === d));
-  let sel = days.includes(todayName) ? todayName : days[0] || "";
-  const slot = (l, extra) => h("div", { class: "tt-row" + (extra ? " changed" : "") }, h("span", { class: "tt-no" }, l.period),
-    h("div", { class: "tt-body" }, h("b", {}, l.subject || "—"), h("small", {}, classLabel(l.class_id)), extra || null),
-    h("span", { class: "tt-time" }, l.start && l.end ? [h("small", { dir: "ltr" }, time12(l.start)), h("small", { dir: "ltr" }, time12(l.end))] : null));
+  if (tick) clearInterval(tick);
+  const now = new Date(), todayName = WEEK[now.getDay()], today = iso(now);
+  const dateOf = (d) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + WEEK.indexOf(d)); return x; };      // the day of this week (it starts on Sunday)
+  const times = {};                                       // a cover lesson has no clock of its own: it takes the time of that period
+  data.lessons.forEach((l) => { if (l.start && !times[l.period]) times[l.period] = { start: l.start, end: l.end }; });
+  const coverOn = (d) => data.cover.filter((c) => c.day === iso(dateOf(d))).map((c) => ({ ...c, ...(times[c.period] || {}), cover: true }));
+  const days = WEEK.filter((d) => data.lessons.some((l) => l.day === d) || coverOn(d).length);
+  let sel = days.includes(T.day) ? T.day : days.includes(todayName) ? todayName : days[0] || "";      // the day he chose stays chosen when the minute hand redraws
 
   const coverCard = () => {
     if (!data.cover.length) return null;
     const rows = [...data.cover].sort((a, b) => a.day.localeCompare(b.day) || byPeriod(a, b));
     return h("div", { class: "card" }, h("h2", {}, icon("timetable"), t("tCover")),
-      h("div", { class: "tt-day" }, rows.map((c) => slot({ ...c }, h("span", { class: "chip amber" }, `${c.day === today ? t("today") : dayWord(WEEK[new Date(c.day + "T12:00:00").getDay()])} · ${c.day}${c.absent ? ` · ${t("tFor")} ${c.absent}` : ""}`)))));
+      h("div", { class: "tt-day" }, rows.map((c) => h("div", { class: "tt-row changed" }, h("span", { class: "tt-no" }, c.period),
+        h("div", { class: "tt-body" }, h("b", {}, c.subject || "—"), h("small", {}, classLabel(c.class_id)),
+          h("span", { class: "chip amber" }, `${c.day === today ? t("today") : dayWord(WEEK[new Date(c.day + "T12:00:00").getDay()])} · ${c.day}${c.absent ? ` · ${t("tFor")} ${c.absent}` : ""}`))))));
   };
-  const dayCard = (d) => h("div", { class: "card tt-day" }, data.lessons.filter((l) => l.day === d).sort(byPeriod).map((l) => slot(l)));
-  const weekCard = () => {
-    const periods = [...new Set(data.lessons.map((l) => l.period))].sort((a, b) => num(a) - num(b));
-    return h("div", { class: "card tbl" }, h("table", { class: "tt-week" },
-      h("thead", {}, h("tr", {}, h("th", {}, t("ttPeriod")), days.map((d) => h("th", { class: d === todayName ? "today" : "" }, dayWord(d))))),
-      h("tbody", {}, periods.map((p) => h("tr", {}, h("td", {}, h("b", {}, p)), days.map((d) => {
-        const ls = data.lessons.filter((l) => l.day === d && l.period === p);
-        return h("td", { class: (d === todayName ? "today " : "") + (ls.length ? "" : "free") }, ls.map((l) => [h("b", {}, l.subject), h("small", {}, classLabel(l.class_id))]));
-      }))))));
-  };
-
   const draw = () => clear(box,
     h("div", { class: "card" }, h("h2", {}, icon("user"), data.name || t("teacher")), h("p", { class: "muted small" }, t("tLead"))),
-    coverCard(),
-    days.length ? [h("div", { class: "chips" }, days.map((d) => h("button", { "aria-pressed": String(sel === d), onclick: () => { sel = d; draw(); } }, dayWord(d), d === todayName ? ` · ${t("today")}` : "")),
-      h("button", { "aria-pressed": String(sel === "all"), onclick: () => { sel = "all"; draw(); } }, t("ttAll"))), sel === "all" ? weekCard() : dayCard(sel)]
-      : h("div", { class: "empty" }, icon("timetable"), h("b", {}, t("tNone")), h("span", {}, data.old ? t("tOld") : t("tNoneHint"))));
+    days.length ? [h("div", { class: "days" }, days.map((d) => h("button", { class: d === todayName ? "today" : "", "aria-pressed": String(sel === d), onclick: () => { sel = T.day = d; draw(); } }, h("span", {}, dayWord(d)), h("b", {}, String(dateOf(d).getDate())), h("small", {}, d === todayName ? t("today") : "\u00a0")))),
+      ladder([...data.lessons.filter((l) => l.day === sel), ...coverOn(sel)], sel === todayName ? now.getHours() * 60 + now.getMinutes() : null), coverCard()]      // the cover list under the ladder: the ladder is what he opens the screen for
+      : [h("div", { class: "empty" }, icon("timetable"), h("b", {}, t("tNone")), h("span", {}, data.old ? t("tOld") : t("tNoneHint"))), coverCard()]);
   draw();
+  tick = setInterval(() => { if (!box.isConnected) { clearInterval(tick); tick = null; } else if (!document.hidden && T.tab === "week") weekView(box, data); }, 60000);
 }
-

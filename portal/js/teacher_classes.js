@@ -35,7 +35,7 @@ export async function classesView(box, week) {
   let list; try { list = await myClasses(week); } catch (e) { return clear(box, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: () => T.repaint() }, t("retry"))); }
   if (!list.length) return clear(box, h("div", { class: "empty" }, icon("timetable"), h("b", {}, t("tNoClasses")), h("span", {}, t("tNoneHint"))));
   clear(box, h("p", { class: "muted small" }, t("tClassesLead")),
-    h("div", { class: "pick" }, list.map((c) => h("button", { class: "row", onclick: () => { T.cls = c; T.sec = "files"; T.repaint(); } },
+    h("div", { class: "pick full" }, list.map((c) => h("button", { class: "row", onclick: () => { T.cls = c; T.sec = "files"; T.repaint(); } },
       h("span", { class: "avatar" }, classLabel(c.class_id).slice(-1)), h("div", { class: "tx" }, h("b", {}, classLabel(c.class_id)), h("small", {}, c.subject))))));
 }
 
