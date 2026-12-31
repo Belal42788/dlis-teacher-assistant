@@ -318,6 +318,33 @@ class TestAiModels(AiCase):
         self.ai_client._http = orig
 
 
+    def test_auto_skips_one_model_that_does_not_answer_but_not_two(self):
+        self.svc.ai_save({"provider": "groq", "api_key": "k"})
+        tried = []
+        orig = self.ai_client._http
+        silent = {"mid-model-flash", "new-model-mini"}      # ranked: mid-model-flash, new-model-mini, old-model-flash
+        def slow(method, url, headers, body=None, timeout=0):
+            if url.endswith("/models"):
+                return {"data": [{"id": "old-model-flash"}, {"id": "mid-model-flash"}, {"id": "new-model-mini"}]}
+            tried.append(body["model"])
+            if body["model"] in silent:
+                raise AppError("ai_timeout", "slow", status=504)
+            return {"choices": [{"message": {"content": "ready"}}]}
+        self.ai_client._http = slow
+        try:
+            self.svc._models_cache.clear()
+            silent.discard("new-model-mini")           # one silent model: the next one answers
+            self.assertEqual(self.svc.ai_test({})["model"], "new-model-mini")
+            self.assertEqual(tried[0], "mid-model-flash"); self.assertGreater(len(tried), 1)
+            tried.clear(); silent.add("new-model-mini")  # two silent models: stop at the second wait (never four waits of 90 s)
+            self.svc._models_cache.clear()
+            with self.assertRaises(AppError) as cm:
+                self.svc.ai_test({})
+            self.assertEqual(cm.exception.code, "ai_timeout"); self.assertEqual(len(tried), 2)
+        finally:
+            self.ai_client._http = orig
+
+
 class TestMadeDecks(AiCase):
     def test_built_and_existing_decks_join_my_slides(self):
         from app.core.pptx_builder import build_deck

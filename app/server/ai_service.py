@@ -254,6 +254,7 @@ class AiMixin:
         if cfg.get("model"):
             return ai_client.chat(cfg, system, user, **kw), cfg["model"]
         last = None
+        slow = 0      # a model that does not answer is skipped once; a second silence means the service itself is slow, so stop (each wait is 90 s)
         tried: list[str] = []
         for attempt in range(2):  # second round: ask the service again in case the list was stale
             try:
@@ -268,7 +269,11 @@ class AiMixin:
                     return ai_client.chat({**cfg, "model": m}, system, user, **kw), m
                 except AppError as e:
                     last = e
-                    if e.code not in ("ai_bad_model", "ai_bad_request", "ai_empty", "ai_server", "ai_rate_limit"):
+                    if e.code == "ai_timeout":
+                        slow += 1
+                        if slow > 1:
+                            raise
+                    elif e.code not in ("ai_bad_model", "ai_bad_request", "ai_empty", "ai_server", "ai_rate_limit"):
                         raise
         if last:
             raise last
