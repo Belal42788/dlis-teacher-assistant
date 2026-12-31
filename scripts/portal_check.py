@@ -143,7 +143,20 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "/rest/v1/thread_reads" in self.path or "/rest/v1/message_reports" in self.path: return self._send({}, 201)
         self._send({})
 
-fake = http.server.HTTPServer(("127.0.0.1", 0), Fake); threading.Thread(target=fake.serve_forever, daemon=True).start()
+# A browser opens spare connections to a server before it needs them and leaves them idle. A server that serves one connection at a time waits on the first idle one (for the request line that never
+# comes) and every real request behind it hangs: on a slow runner (Windows) the sign-in page never drew. So every connection has its own thread, and only the work on a request (it reads and
+# changes the shared test data) is done one at a time.
+_ONE_AT_A_TIME = threading.Lock()
+def _locked(fn):
+    def run(self):
+        with _ONE_AT_A_TIME:
+            return fn(self)
+    return run
+for _name in [n for n in vars(Fake) if n.startswith("do_")]:
+    setattr(Fake, _name, _locked(getattr(Fake, _name)))
+class _FakeServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+fake = _FakeServer(("127.0.0.1", 0), Fake); threading.Thread(target=fake.serve_forever, daemon=True).start()
 site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory="portal"))
 site.RequestHandlerClass.log_message = lambda *a: None
 threading.Thread(target=site.serve_forever, daemon=True).start()

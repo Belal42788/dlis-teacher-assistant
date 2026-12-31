@@ -3,6 +3,9 @@ import datetime as _dt, os, subprocess, sys, tempfile, re, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from page_watch import SLOW      # explicit waits are longer on a slow runner; the checks are not
+
 ROOT = Path(__file__).resolve().parents[1]
 SHOTS = Path(os.environ.get("SHOTS", str(Path(tempfile.gettempdir()) / "shots"))); SHOTS.mkdir(exist_ok=True, parents=True)
 home = tempfile.mkdtemp(); data = Path(tempfile.mkdtemp()) / "My DLIS"
@@ -36,7 +39,7 @@ def why_stuck(pg):
         print("STUCK. could not list the requests:", e)
     t0 = time.time()
     try:
-        print("server answers:", urllib.request.urlopen(url.split("?")[0] + "js/main.js", timeout=8).status, f"in {time.time() - t0:.2f}s")
+        print("server answers:", urllib.request.urlopen(url.split("?")[0] + "js/main.js", timeout=8 * SLOW).status, f"in {time.time() - t0:.2f}s")
     except Exception as e:
         print("server does NOT answer within 8s:", repr(e))
     try:
@@ -196,7 +199,7 @@ try:
         P = ".panel:not(.sticky-pick):visible"
         tab("wk"); page.wait_for_selector(".wk-grid")
         for el in page.locator(".wk-grid input[type=text]").all(): el.fill("Hardware")
-        page.click("text=جهّز كل حاجة"); page.wait_for_selector("text=خلصت:", timeout=60000); shot("15a_week")
+        page.click("text=جهّز كل حاجة"); page.wait_for_selector("text=خلصت:", timeout=60000 * SLOW); shot("15a_week")
         assert page.locator(".wk-line.err").count() == 0, page.inner_text(".wk-out")
         tab("lp"); page.fill(f"{P} input[type=text] >> nth=0", "Hardware")
         page.click(f"{P} >> text=اكتب بالذكاء الاصطناعي"); page.wait_for_function("document.querySelector('textarea').value.includes('Name parts')")
@@ -299,15 +302,15 @@ try:
         _I.new("RGB", (800, 450), (240, 240, 250)).save(str(Path(tempfile.gettempdir()) / "nlm.pdf"), "PDF")
         page.click(".nav a[data-page=library]"); page.wait_for_selector(".fx-lay")
         page.click(".fx-head .btn.primary"); page.click(".fx-tile >> nth=0")   # add → file → bring a new one: the app imports it and reads its pictures by itself
-        page.set_input_files(".modal input[type=file]", str(Path(tempfile.gettempdir()) / "nlm.pdf")); page.wait_for_selector(".fx-box:has-text('nlm')", timeout=20000)
-        page.wait_for_function("!document.querySelector('.fx-box .btn.primary')", timeout=20000)
+        page.set_input_files(".modal input[type=file]", str(Path(tempfile.gettempdir()) / "nlm.pdf")); page.wait_for_selector(".fx-box:has-text('nlm')", timeout=20000 * SLOW)
+        page.wait_for_function("!document.querySelector('.fx-box .btn.primary')", timeout=20000 * SLOW)
         shot("17m_sources")
         page.click(".nav a[data-page=docs]"); wait_docs(page); pick_kind(page, "rv"); page.wait_for_selector(".src-pick select >> visible=true")
         page.select_option(".panel:has(h3:text('ملف المراجعة')) .src-pick select", value=page.eval_on_selector(".panel:has(h3:text('ملف المراجعة')) .src-pick select", "s => [...s.options].find(o => o.textContent.includes('nlm')).value")); page.click("text=املا من سلايداتي")
         page.wait_for_function("[...document.querySelectorAll('textarea')].some(t => t.value === 'Mouse: points and clicks')")
         # certificates: a file for the whole class, in Arabic
         page.click(".nav a[data-page=docs]"); wait_docs(page); pick_kind(page, "ct")
-        page.click("button:has-text('اعمل الملف')"); page.wait_for_selector(".banner.ok:visible:has-text('في الملف')", timeout=20000); shot("17o_certificates")
+        page.click("button:has-text('اعمل الملف')"); page.wait_for_selector(".banner.ok:visible:has-text('في الملف')", timeout=20000 * SLOW); shot("17o_certificates")
         # behaviour note, then a seat
         page.evaluate("location.hash='#/behavior'"); page.wait_for_selector("#main:not(.busy) .panel input[type=text]")
         # "check before you go on": the add button with an empty note warns and sends nothing; typing the note clears the warning
@@ -315,9 +318,9 @@ try:
         assert page.locator(".bh-note").count() == 0 and page.locator(".panel input[aria-invalid=true]").count() == 1
         shot("17o_check_warning")
         page.fill(".panel input[type=text]", "x"); page.wait_for_selector(".v-banner", state="detached")
-        page.fill(".panel input[type=text]", "مشاركة ممتازة"); page.keyboard.press("Enter"); page.wait_for_selector(".bh-note", timeout=10000); shot("17p_behavior")
+        page.fill(".panel input[type=text]", "مشاركة ممتازة"); page.keyboard.press("Enter"); page.wait_for_selector(".bh-note", timeout=10000 * SLOW); shot("17p_behavior")
         page.evaluate("location.hash='#/seating'"); page.wait_for_selector("#main:not(.busy) .seat")
-        page.click(".st-pool .chip >> nth=0"); page.click(".seat >> nth=0"); page.wait_for_selector(".seat.full", timeout=10000); shot("17p_seating")
+        page.click(".st-pool .chip >> nth=0"); page.click(".seat >> nth=0"); page.wait_for_selector(".seat.full", timeout=10000 * SLOW); shot("17p_seating")
         # question bank: add by pasting (an empty box warns first), topic cards, tick questions into the exam basket, it survives a reload, build the exam file
         page.evaluate("location.hash='#/bank'"); page.wait_for_selector("#main:not(.busy) .bk-addmenu")
         page.click(".bk-addmenu summary"); page.click(".bk-addmenu .menu-item >> nth=0"); page.wait_for_selector(".modal textarea")
@@ -331,7 +334,7 @@ try:
         page.reload(); page.wait_for_selector(".bk-basket:not([hidden]):has-text('2')"); shot("17r_bank")
         page.click(".bk-basket .btn.primary"); page.wait_for_selector(".modal .bk-row >> nth=1")
         page.click(".modal .bk-row >> nth=1 >> button >> nth=0"); page.wait_for_timeout(400)   # move the second one up
-        page.click(".modal footer .btn.primary"); page.wait_for_selector(".modal .banner.ok", timeout=20000); shot("17r_exam")
+        page.click(".modal footer .btn.primary"); page.wait_for_selector(".modal .banner.ok", timeout=20000 * SLOW); shot("17r_exam")
         page.keyboard.press("Escape"); page.wait_for_selector(".bk-basket", state="hidden")
         # two saves of the same thing, the first one slow: they must reach the program in the order they were made (the real api.js, not a copy of it)
         order = page.evaluate("""async () => {
@@ -344,12 +347,12 @@ try:
         page.click(".nav a[data-page=docs]"); wait_docs(page); page.click(".opt[data-tool-opt] >> nth=0"); page.wait_for_selector(".tl-form")
         page.select_option("select[aria-label='اختار الأداة']", "rubric")
         for el in page.locator(".tl-form input, .tl-form textarea").all(): el.fill("4" if el.get_attribute("type") == "number" else "Poster project")
-        page.click("button:has-text('اكتبها')"); page.wait_for_function("document.querySelector('.tl-out').value.includes('Clarity')", timeout=20000)
+        page.click("button:has-text('اكتبها')"); page.wait_for_function("document.querySelector('.tl-out').value.includes('Clarity')", timeout=20000 * SLOW)
         assert "**" not in page.input_value(".tl-out")
         page.click("button:has-text('احفظ كملف Word')"); page.wait_for_selector("text=الملف جاهز"); shot("17q_tools")
         page.select_option("select[aria-label='اختار الأداة']", "report_comment")
         for el in page.locator(".tl-form input, .tl-form textarea").all(): el.fill("4" if el.get_attribute("type") == "number" else "Works hard")
-        page.click("button:has-text('اكتبها')"); page.wait_for_function("document.querySelector('.tl-out').value.includes('[student]')", timeout=20000)
+        page.click("button:has-text('اكتبها')"); page.wait_for_function("document.querySelector('.tl-out').value.includes('[student]')", timeout=20000 * SLOW)
         page.wait_for_selector("button:has-text('حط الاسم')"); page.wait_for_selector(".tl-form ~ * .banner.ok, .main .banner.ok", state="detached"); assert page.locator(".main a:has-text('شارك')").count() == 0, page.locator("a:has-text('شارك')").all_inner_texts()
         page.click(".nav a[data-page=docs]"); wait_docs(page); page.click(".opt[data-tool-opt] >> nth=0"); page.wait_for_selector(".tl-form")
         assert "[student]" in page.input_value(".tl-out")      # what was written stays while visiting another page
@@ -358,7 +361,7 @@ try:
         assert page.locator(".quick-head").count() >= 1; shot("17r_quick")
         page.fill(".quick-input", "Rubric_1"); page.wait_for_selector(".quick-item .quick-kind:text-is('ملف')")
         page.fill(".quick-input", "سؤال نهايه"); page.wait_for_selector(".quick-item .quick-kind:text-is('أداة')"); page.keyboard.press("Enter")
-        page.wait_for_function("document.querySelector(\"select[aria-label='اختار الأداة']\") && document.querySelector(\"select[aria-label='اختار الأداة']\").value === 'exit_ticket'", timeout=10000)
+        page.wait_for_function("document.querySelector(\"select[aria-label='اختار الأداة']\") && document.querySelector(\"select[aria-label='اختار الأداة']\").value === 'exit_ticket'", timeout=10000 * SLOW)
         assert page.locator(".quick-input").count() == 0
         page.click(".quick-btn"); page.wait_for_selector(".quick-input"); page.keyboard.press("Escape"); assert page.locator(".quick-input").count() == 0
         page.click(".nav a[data-page=chat]"); page.wait_for_selector(".chat-log"); page.click(".chat-tool[data-tray=source]"); page.wait_for_selector(".chat-tray .src-pick select >> visible=true")
@@ -366,18 +369,18 @@ try:
         # marks: full mark for everyone except the absent, saved by itself, kept after a reload; no server login -> a hint instead of the upload button
         page.click(".nav a[data-page=classes]"); page.wait_for_selector(".split"); page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         page.locator(".gr-table tbody tr >> nth=1").locator("input[type=checkbox]").check()
-        page.click("button:has-text('الدرجة الكاملة للكل')"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        page.click("button:has-text('الدرجة الكاملة للكل')"); page.wait_for_selector("text=اتحفظ", timeout=10000 * SLOW)
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=0").input_value() == "10"
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input.gr-in >> nth=0").input_value() == ""
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() != ""       # the quiz part is filled too (every part, by the teacher's decision)
-        page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000); shot("17s_grades")
+        page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000 * SLOW); shot("17s_grades")
         page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4").input_value() == "18"
         q = page.locator(".gr-table tbody tr >> nth=0").locator("input.gr-in >> nth=4")
-        q.fill("25"); page.wait_for_selector("input.gr-in[aria-invalid=true]", timeout=10000)            # outside its range: marked, nothing sent
-        q.fill("١٧"); page.wait_for_selector("text=اتحفظ", timeout=10000)                              # Arabic-Indic digits from an Arabic keyboard: 17
+        q.fill("25"); page.wait_for_selector("input.gr-in[aria-invalid=true]", timeout=10000 * SLOW)            # outside its range: marked, nothing sent
+        q.fill("١٧"); page.wait_for_selector("text=اتحفظ", timeout=10000 * SLOW)                              # Arabic-Indic digits from an Arabic keyboard: 17
         assert q.input_value() == "17", q.input_value()
-        q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000 * SLOW)
         # the paper register of this class and week: names, five small boxes for each part, one wide box for the quiz, the logo; printed from a hidden copy
         page.evaluate("window.print = () => { window.__reg = document.querySelector('.reg-print').outerHTML; }; 0")
         page.click("button:has-text('طباعة سجل ورقي')"); page.wait_for_selector(".reg-print table.reg", state="attached")
@@ -394,8 +397,8 @@ try:
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.wait_for_selector(".gr-table tbody tr input[type=text]:not(.gr-in)")          # the results table (the marks table also has text boxes now)
         fin = page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]:not(.gr-in)")
-        fin.fill("20"); page.wait_for_selector("input[aria-invalid=true]", timeout=10000)            # over 15: marked, nothing sent
-        fin.fill("١٢"); page.wait_for_selector("text=اتحفظ", timeout=10000)                            # typed with Arabic digits, saved as 12
+        fin.fill("20"); page.wait_for_selector("input[aria-invalid=true]", timeout=10000 * SLOW)            # over 15: marked, nothing sent
+        fin.fill("١٢"); page.wait_for_selector("text=اتحفظ", timeout=10000 * SLOW)                            # typed with Arabic digits, saved as 12
         page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=classes]"); page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.wait_for_selector(".gr-table tbody tr input[type=text]:not(.gr-in)")
         assert page.locator(".gr-table tbody tr >> nth=0").locator("input[type=text]:not(.gr-in)").input_value() == "12"
@@ -413,7 +416,7 @@ try:
         if page.locator(".modal:has-text('فيها درجات مكتوبة')").count():
             page.click(".modal button:has-text('احذف الخانات')")
         page.wait_for_selector(".gr-table th:has-text('امتحان الشهر'):has-text('30')")
-        page.wait_for_function("""() => ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""", timeout=8000)       # the sheet is drawn again after the save
+        page.wait_for_function("""() => ![...document.querySelectorAll(".gr-table th")].some((th) => th.textContent.includes("اختبار قصير"))""", timeout=8000 * SLOW)       # the sheet is drawn again after the save
         assert page.locator(".gr-table th:has-text('اختبار قصير')").count() == 0, "a part that was taken away must leave the sheet"
         page.click("a.seg-btn[href='#/results']"); page.wait_for_selector(".gr-table tbody tr")
         page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
@@ -510,9 +513,9 @@ try:
         page.fill(".alarm-add input[type=text]", "اطبع الكويز"); assert page.locator(".alarm-add .time12 select").count() == 3  # 12-hour picker, 8:00 AM by default
         page.click(".panel:has(.alarm-add) >> text=إضافة"); page.wait_for_selector("text=اطبع الكويز"); shot("17d_alarms")
         assert "هيرن بعد" in page.locator(".toast").inner_text() or "عدّى" in page.locator(".toast").inner_text()   # says how long until it rings
-        page.wait_for_selector(".toast", state="detached", timeout=15000)
+        page.wait_for_selector(".toast", state="detached", timeout=15000 * SLOW)
         page.click("tr:has-text('اطبع الكويز') button[aria-label='تعديل']"); page.fill(".alarm-add input[type=text]", "اطبع الكويز الثاني"); page.click("text=احفظ التعديل")
-        page.wait_for_selector("text=اطبع الكويز الثاني"); page.wait_for_selector(".toast", state="detached", timeout=15000)
+        page.wait_for_selector("text=اطبع الكويز الثاني"); page.wait_for_selector(".toast", state="detached", timeout=15000 * SLOW)
         # no name: it says so instead of doing nothing
         page.fill(".alarm-add input[type=text]", ""); page.click(".panel:has(.alarm-add) >> text=إضافة")
         page.wait_for_selector(".toast.warn:has-text('اسم التنبيه')"); assert page.locator(".alarm-add input.bad").count() == 1
@@ -538,7 +541,7 @@ try:
         # reload: data persists and the app opens straight to the shell
         page.goto(url); page.wait_for_selector(".shell"); page.click(".nav a[data-page=classes]"); page.wait_for_selector(".students li")
         try:
-            page.wait_for_function("document.querySelectorAll('.students li').length === 17", timeout=30000)
+            page.wait_for_function("document.querySelectorAll('.students li').length === 17", timeout=30000 * SLOW)
         except Exception:
             # a rare slow-machine failure: say what the screen and the server hold, so the next one explains itself
             seen = page.evaluate("""async () => { const tok = document.querySelector('meta[name=dlis-token]').content;

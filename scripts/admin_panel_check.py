@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from demo_data import base, call
+from page_watch import SLOW      # explicit waits are longer on a slow runner; the checks are not
 from playwright.sync_api import sync_playwright
 
 call("POST", "/api/whats-new/seen", {})
@@ -59,12 +60,12 @@ with sync_playwright() as p:
     pg = b.new_context(viewport={"width": 1280, "height": 800}).new_page()
     pg.route(base + "/api/**", handler)
     pg.goto(base + "/#/today")
-    pg.wait_for_selector("#main:not(.busy) .panel, #main:not(.busy) .tl, #main:not(.busy) .page", timeout=20000)
+    pg.wait_for_selector("#main:not(.busy) .panel, #main:not(.busy) .tl, #main:not(.busy) .page", timeout=20000 * SLOW)
     pg.wait_for_timeout(800)
     if not pg.locator(".nav a[data-page='admin']:not([hidden])").count():
         bad.append("the administration's menu should show the panel")
     pg.evaluate("location.hash='#/admin'")
-    pg.wait_for_selector("text=mona@dlis.school", timeout=10000)
+    pg.wait_for_selector("text=mona@dlis.school", timeout=10000 * SLOW)
     if os.environ.get("SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["SHOTS"], "admin-people.png"))
     # a role change: Sara becomes IT and stops acting as a parent; the role she had is not kept unless ticked (nobody gets more than was asked)
@@ -80,7 +81,7 @@ with sync_playwright() as p:
     row = pg.locator("tr", has_text="sara@dlis.school")
     row.get_by_role("button", name="New password").click()
     pg.get_by_role("button", name="New password").last.click()                 # the confirmation box
-    pg.get_by_text("abcdef012345").wait_for(timeout=5000)
+    pg.get_by_text("abcdef012345").wait_for(timeout=5000 * SLOW)
     if POSTED != [("/api/admin/people/reset-password", {"id": "t1"})]:
         bad.append(f"the new password request reached the server wrongly: {POSTED}")
     pg.locator(".btn.primary", has_text="Close").click()
@@ -100,7 +101,7 @@ with sync_playwright() as p:
     # the other tabs
     for tab, expect in (("Classes", "g4-a"), ("Subjects", "ICT"), ("Change log", "Mona Admin (Administration) changed class: g4-a")):
         pg.get_by_role("tab", name=tab, exact=True).click()
-        pg.locator(".paper:visible").get_by_text(expect, exact=True).first.wait_for(timeout=5000)
+        pg.locator(".paper:visible").get_by_text(expect, exact=True).first.wait_for(timeout=5000 * SLOW)
         if os.environ.get("SHOTS"):
             pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"admin-{tab.split()[0].lower()}.png"))
     pg.get_by_role("tab", name="Change log", exact=True).click()
@@ -138,7 +139,7 @@ with sync_playwright() as p:
     POSTED.clear()
     # the school's marks: the parts, the term and final maximum; one change is saved in the shape the server expects
     pg.get_by_role("tab", name="Grade settings", exact=True).click()
-    pg.get_by_text("Marks of the weekly sheet").wait_for(timeout=5000)
+    pg.get_by_text("Marks of the weekly sheet").wait_for(timeout=5000 * SLOW)
     if pg.locator(".marks-box table tbody tr").count() != 2:
         bad.append("the marks editor should list the school's parts")
     POSTED.clear()
@@ -150,8 +151,8 @@ with sync_playwright() as p:
         bad.append(f"saving the marks reached the server wrongly: {POSTED}")
     # IT is the administration but cannot hand out the administrator role
     STATE["it"] = True
-    pg.reload(); pg.wait_for_selector("#main:not(.busy) .page", timeout=20000)
-    pg.evaluate("location.hash='#/admin'"); pg.wait_for_selector("text=sara@dlis.school", timeout=10000)
+    pg.reload(); pg.wait_for_selector("#main:not(.busy) .page", timeout=20000 * SLOW)
+    pg.evaluate("location.hash='#/admin'"); pg.wait_for_selector("text=sara@dlis.school", timeout=10000 * SLOW)
     if pg.locator("tr", has_text="sara@dlis.school").locator("select option", has_text="Administration").count():
         bad.append("IT must not be offered the administrator role for someone else")
     if not pg.locator("tr", has_text="mona@dlis.school").locator("select option", has_text="Administration").count():
@@ -166,7 +167,7 @@ with sync_playwright() as p:
         bad.append("IT must not see the Messages menu")
     # a teacher is told it is for the administration only
     STATE.update(role="teacher", it=False)
-    pg.reload(); pg.wait_for_selector("#main:not(.busy) .page, #main:not(.busy) .panel", timeout=20000)
+    pg.reload(); pg.wait_for_selector("#main:not(.busy) .page, #main:not(.busy) .panel", timeout=20000 * SLOW)
     pg.evaluate("location.hash='#/admin'"); pg.wait_for_timeout(1200)
     if pg.locator("tr", has_text="sara@dlis.school").count():
         bad.append("a teacher must not see the people list")
