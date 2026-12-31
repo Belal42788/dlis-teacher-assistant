@@ -34,6 +34,7 @@
 --   30. department heads
 --   31. my week: a teacher's own lessons and cover, for the phone
 --   32. files a teacher adds from the phone
+--   33. announcements a teacher writes from the phone
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1463,3 +1464,14 @@ do $$ begin
     update storage.buckets set file_size_limit = 15 * 1024 * 1024 where id = 'files';
   end if;
 end $$;
+
+-- ============================================================ announcements a teacher writes from the phone
+-- Until now only the administration wrote announcements. A teacher may now write his own: for the families, or for everyone in the school. He sees, changes and deletes ONLY his own;
+-- he cannot put one on the public website, cannot add a picture, and cannot write one for the staff only. The administration still does everything (and can delete any of them).
+drop policy if exists p_ann_teacher on announcements;
+create policy p_ann_teacher on announcements for all
+  using ((select my_role()) = 'teacher' and created_by = (select auth.uid()))
+  with check ((select my_role()) = 'teacher' and created_by = (select auth.uid())
+    and audience in ('parents', 'all') and on_website is false and image_path = '' and image_path_en = ''
+    and char_length(title) between 1 and 120 and char_length(body) <= 2000 and char_length(title_en) <= 120 and char_length(body_en) <= 2000
+    and (ends_on is null or ends_on >= starts_on));

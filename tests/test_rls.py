@@ -1462,5 +1462,41 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("delete from storage.objects where name like 'phone/%';")
 
 
+    def test_45_a_teacher_writes_his_own_announcements_but_not_for_the_website_or_the_staff(self):
+        """Announcements from the phone: for the families or for everyone, his own only, no picture, never the public website."""
+        self.run_sql("delete from announcements where title like 't45%';")
+        ins = lambda who, cols, vals: f"insert into announcements (title, {cols}) values ('t45 {who}', {vals});"
+        self.ok(T1, ins("parents", "audience, body", "'parents', 'hello'"))
+        self.ok(T1, ins("all", "audience, body, starts_on, ends_on", "'all', 'hello', current_date, current_date + 3"))
+        self.no(T1, ins("staff", "audience", "'staff'"))                                                  # not for the staff only
+        self.no(T1, ins("web", "audience, on_website", "'all', true"))                                    # never the public website
+        self.no(T1, ins("pic", "audience, image_path", "'all', 'x.png'"))                                  # no picture
+        self.no(T1, ins("picen", "audience, image_path_en", "'all', 'x.png'"))
+        self.no(T1, ins("other", "audience, created_by", f"'all', '{T2}'"))                                # not in another teacher's name
+        self.no(T1, ins("order", "audience, starts_on, ends_on", "'all', current_date, current_date - 1"))
+        self.no(T1, f"insert into announcements (title, audience) values ('t45 {'x' * 121}', 'all');")     # a title of 120 at most
+        self.no(T1, "insert into announcements (title, audience) values ('', 'all');")
+        self.no(T1, f"insert into announcements (title, audience, body) values ('t45 long', 'all', '{'x' * 2001}');")
+        self.no(P1, ins("parent", "audience", "'all'"))                                                   # a family writes none
+        self.ok(ADMIN, ins("admin", "audience, on_website", "'all', true"))                               # the administration is free
+        self.assertEqual(self.count(T1, "announcements", "title in ('t45 parents', 't45 all')"), 2)        # he reads his own, even the one for parents only
+        self.assertEqual(self.count(T2, "announcements", "title = 't45 parents'"), 0)                      # another teacher does not (it is for the families)
+        self.assertEqual(self.count(T2, "announcements", "title = 't45 all'"), 1)                          # one for everyone is read by the staff too, as before
+        self.assertEqual(self.count(P1, "announcements", "title in ('t45 parents', 't45 all')"), 2)       # the families read them
+        self.ok(T1, "update announcements set body = 'changed' where title = 't45 parents';")
+        self.assertEqual(self.count(ADMIN, "announcements", "title = 't45 parents' and body = 'changed'"), 1)
+        self.no(T1, "update announcements set on_website = true where title = 't45 all';")                # cannot put it on the site afterwards
+        self.no(T1, "update announcements set audience = 'staff' where title = 't45 all';")
+        self.no(T1, f"update announcements set created_by = '{T2}' where title = 't45 all';")             # cannot hand it over
+        self.ok(T2, "update announcements set body = 'hijack' where title = 't45 all';")                   # no error (no row to change) ...
+        self.assertEqual(self.count(ADMIN, "announcements", "title = 't45 all' and body = 'hello'"), 1)    # ... and nothing changed
+        self.ok(T2, "delete from announcements where title = 't45 all';")
+        self.assertEqual(self.count(ADMIN, "announcements", "title = 't45 all'"), 1)                       # another teacher cannot delete it
+        self.ok(T1, "delete from announcements where title = 't45 all';")
+        self.assertEqual(self.count(ADMIN, "announcements", "title = 't45 all'"), 0)                       # he can delete his own
+        self.ok(ADMIN, "delete from announcements where title = 't45 parents';")
+        self.run_sql("delete from announcements where title like 't45%';")
+
+
 if __name__ == "__main__":
     unittest.main()

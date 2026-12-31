@@ -64,7 +64,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if name == "publications" and ROLE["v"] == "teacher":          # a teacher reads only his own rows of the class
             return self._send([r for r in TDB["pubs"] if f"eq.{r['class_id']}" == qs.get("class_id", [""])[0] and f"eq.{TEACHER}" == qs.get("teacher_id", [""])[0]])
         rows = list(DB.get(name, []))
-        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code", "trimester", "week", "key", "subject"):
+        for col in ("thread_id", "student_code", "id", "class_id", "kind", "teacher_id", "code", "trimester", "week", "key", "subject", "created_by"):
             if col in qs and qs[col][0].startswith("eq."): rows = [r for r in rows if col not in r or str(r.get(col)) == qs[col][0][3:]]
             elif col in qs and qs[col][0].startswith("in."): rows = [r for r in rows if col not in r or r.get(col) in qs[col][0][4:-1].split(",")]
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
@@ -79,6 +79,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
         self._send([])
     def do_DELETE(self):
         seen.append(("DELETE", self.path)); url = urllib.parse.urlparse(self.path)
+        if url.path == "/rest/v1/announcements":          # a teacher deletes his own announcement
+            DB["announcements"][:] = [r for r in DB["announcements"] if r.get("id") != urllib.parse.parse_qs(url.query)["id"][0][3:]]; return self._send([])
         if url.path == "/rest/v1/grades":          # a teacher clears a box: the row of that student, week, subject and item goes
             f = {k: v[0][3:] for k, v in urllib.parse.parse_qs(url.query).items()}
             DB["grades"][:] = [r for r in DB["grades"] if not all(str(r.get(k)) == v for k, v in f.items())]; return self._send([])
@@ -92,6 +94,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
             TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
         body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/announcements") and ROLE["v"] == "teacher":
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            if any(r.get("id") == body["id"] for r in DB["announcements"]): return self._send({"message": "duplicate key"}, 409)
+            DB["announcements"].append({**body, "created_by": TEACHER, "created_at": "2026-11-30T10:00:00Z", "starts_on": "2026-11-30"}); return self._send([], 201)
         if self.path.startswith("/rest/v1/week_plans") and ROLE["v"] == "teacher":          # merge-duplicates on (class, term, week, subject)
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             for row in body:
@@ -288,7 +294,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ a teacher signs in to the site (or the Android app): his own week and his cover, read only, no family tabs
     ROLE["v"] = "teacher"; seen.clear(); WEEK["old"] = False
     pg, errs = fresh(b, 390); pg.fill("#em", "t@x.com"); pg.fill("#pw", "password1"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Mr Ahmed")
-    assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي", "الرسايل"], "a teacher has his own three tabs, not the family ones"
+    assert pg.locator(".tabs button").all_inner_texts() == ["أسبوعي", "فصولي", "الرسايل", "إعلانات"], "a teacher has his own four tabs, not the family ones"
     pg.wait_for_selector(".tt-row >> text=Science"); assert "الصف 5 B" in pg.inner_text(".card.tt-day"), "the class is written as a person reads it: " + repr(pg.inner_text(".card.tt-day"))
     assert pg.is_visible("text=حصص بديل ليك") and pg.is_visible("text=Geography") and pg.is_visible("text=Ms Mona"), "the cover the administration gave is shown"
     assert pg.locator(".chips button[aria-pressed=true]").inner_text().startswith("الاثنين"), "the screen opens on today (Monday in this test)"
@@ -410,6 +416,19 @@ with sync_playwright() as p:
     pg.click(".wkbar >> text=الأسبوع اللي قبله"); pg.wait_for_selector("text=لسه ما اتكتبتش خطة"); assert pg.input_value("textarea") == "" and pg.locator(".pl-row").count() == 0, "another week is empty"
     TDB["refuse"] = True; pg.fill("textarea", "x"); pg.click(".btn >> text=نشر للأسر"); pg.wait_for_selector("text=السيرفر مارضيش"); TDB["refuse"] = False
     DB["week_plans"][:] = snap_w; pg.clock.resume()
+    # his announcements: for the families or the whole school, his name at the end, nothing for the website, his own to delete
+    snap_a = list(DB["announcements"]); DB["announcements"][:] = []; TDB["refuse"] = False; seen.clear()
+    pg.click(".tabs >> text=إعلانات"); pg.wait_for_selector("text=لسه ما نشرتش إعلانات"); shot(pg, "20-teacher-news")
+    pg.click(".btn.primary >> text=نشر الإعلان"); pg.wait_for_selector("text=اكتب عنوان ونص"); assert not DB["announcements"], "nothing is sent without a title and a text"
+    pg.fill("input[aria-label=العنوان]", "Sports day"); pg.fill("textarea", "Bring a bottle"); pg.select_option("select", "all"); pg.fill("input[type=date]", "2027-01-20")
+    pg.click(".btn.primary >> text=نشر الإعلان"); pg.wait_for_selector(".card:has-text('Sports day')")
+    a = DB["announcements"]; assert len(a) == 1 and len(a[0]["id"]) == 36 and a[0]["audience"] == "all" and a[0]["ends_on"] == "2027-01-20" and a[0]["body"] == "Bring a bottle\n\n— Mr Ahmed", a
+    assert not {"on_website", "image_path", "image_path_en"} & set(a[0]), "nothing for the website or a picture is ever sent"
+    assert pg.is_visible(".card:has-text('Sports day') >> text=المدرسة كلها") and pg.is_visible(".card:has-text('Sports day') >> text=لحد"), "its audience and its end"
+    assert pg.input_value("input[aria-label=العنوان]") == "", "the form is empty again for the next one"
+    TDB["refuse"] = True; pg.fill("input[aria-label=العنوان]", "Late"); pg.fill("textarea", "x"); pg.click(".btn.primary >> text=نشر الإعلان"); pg.wait_for_selector("text=السيرفر مارضيش النشر"); TDB["refuse"] = False; assert len(DB["announcements"]) == 1
+    pg.once("dialog", lambda d: d.accept()); pg.click(".card:has-text('Sports day') >> text=مسح"); pg.wait_for_selector(".card:has-text('Sports day')", state="detached"); assert not DB["announcements"]
+    DB["announcements"][:] = snap_a
     pg.click(".tabs >> text=أسبوعي"); pg.wait_for_selector(".chips")
     pg.click("#lang"); pg.wait_for_selector("text=Cover lessons for you"); pg.click("#signout"); pg.wait_for_selector(".lp_root")        # on the site: back to the school page (the Android app goes to the sign-in)
     assert not errs, errs; pg.context.close()
