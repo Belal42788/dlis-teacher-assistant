@@ -1264,7 +1264,7 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count("anon", "school_settings"), 0)
         self.assertGreater(self.count(P2, "school_settings"), 0)
 
-    def test_46_a_teachers_one_day_change_is_seen_by_the_families_of_that_class_and_by_nobody_else(self):
+    def test_46_a_teachers_one_day_change_is_seen_by_the_families_of_that_class_but_a_cover_never(self):
         ins = "insert into lesson_changes (day, class_id, period, kind) values (current_date, '%s', '%s', '%s');"
         self.ok(T1, ins % ("c1", "1", "cancelled"))                                           # his own class
         self.no(T1, ins % ("c2", "1", "cancelled"))                                           # a class he does not teach: he cannot cancel or move it ...
@@ -1275,11 +1275,13 @@ class TestServerRules(unittest.TestCase):
         self.no(T1, "insert into lesson_changes (day, class_id, period, kind) values (current_date, 'c1', '4', 'deleted');")
         self.no(T1, "insert into lesson_changes (day, class_id, period, kind, note) values (current_date, 'c1', '5', 'cover', '" + "x" * 81 + "');")
         self.no(P1, ins % ("c1", "6", "cover"))                                               # a family writes nothing
-        self.assertEqual(self.count(P1, "lesson_changes", "class_id = 'c1'"), 1)              # the family of c1 sees c1 ...
+        self.ok(T1, ins % ("c1", "8", "cover"))                                               # a cover of his own in c1: the family must not see it
+        self.assertEqual(self.count(P1, "lesson_changes", "class_id = 'c1'"), 1)              # the family of c1 sees c1 (the cancelled lesson, not the cover) ...
+        self.assertEqual(self.count(P1, "lesson_changes", "kind = 'cover'"), 0)
         self.assertEqual(self.count(P1, "lesson_changes", "class_id = 'c2'"), 0)              # ... and no other class
         self.assertEqual(self.count(T2, "lesson_changes"), 0)                                 # another teacher sees only his own rows
-        self.assertEqual(self.count(T1, "lesson_changes"), 2)
-        self.assertGreaterEqual(self.count(ADMIN, "lesson_changes"), 2)
+        self.assertEqual(self.count(T1, "lesson_changes"), 3)
+        self.assertGreaterEqual(self.count(ADMIN, "lesson_changes"), 3)
         self.no("anon", "select 1 from lesson_changes;")
         self.untouched(T2, "delete from lesson_changes where true;")                         # nobody removes another teacher's rows
         self.untouched(P1, "delete from lesson_changes where true;")
@@ -1309,7 +1311,7 @@ class TestServerRules(unittest.TestCase):
         self.run_sql(block)
         self.assertEqual(self.run_sql("select position::text || label_en from followup_columns where key = 'weekly_plan';"), "7Plan (changed by the administration)")
 
-    def test_48_the_administration_gives_cover_and_only_the_substitute_and_the_class_see_it(self):
+    def test_48_the_administration_gives_cover_and_only_the_substitute_sees_it_never_the_families(self):
         ins = "insert into substitutions (day, class_id, period, sub_id) values (current_date, '%s', '%s', '%s');"
         before = int(self.run_sql("select count(*) from school_changes where kind = 'cover';"))
         self.ok(ADMIN, ins % ("c1", "1", T2))                                                 # T2 takes a lesson of class c1, a class he does not teach
@@ -1320,9 +1322,9 @@ class TestServerRules(unittest.TestCase):
         self.no(ADMIN, ins % ("c1", "1", T1))                                                 # one row per class, day and period
         self.assertEqual(self.count(T2, "substitutions"), 1)                                  # the substitute reads his own ...
         self.assertEqual(self.count(T1, "substitutions"), 0)                                  # ... another teacher reads none
-        self.assertEqual(self.count(P1, "substitutions"), 1)                                  # the family of c1 reads it (the timetable shows it) ...
+        self.assertEqual(self.count(P1, "substitutions"), 0)                                  # the family of c1 reads nothing of it (the lesson looks normal) ...
         self.ok(ADMIN, ins % ("c2", "1", T2))
-        self.assertEqual(self.count(P1, "substitutions"), 1)                                  # ... and only of its own class, not of c2
+        self.assertEqual(self.count(P1, "substitutions"), 0)                                  # ... of no class
         self.assertEqual(self.count(T2, "substitutions"), 2)
         self.assertEqual(self.count(ADMIN, "substitutions"), 2)
         self.no("anon", "select 1 from substitutions;")

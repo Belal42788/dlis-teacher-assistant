@@ -31,7 +31,7 @@ DB = {
     "lesson_changes": [{"day": "2026-11-29", "period": "1", "kind": "cancelled", "from_period": "", "subject": "", "teacher_name": "", "note": ""},
                        {"day": "2026-11-29", "period": "2", "kind": "moved", "from_period": "1", "subject": "Math", "teacher_name": "Mr Ahmed", "note": ""},
                        {"day": "2026-11-29", "period": "3", "kind": "cover", "from_period": "", "subject": "ICT", "teacher_name": "Mr Ahmed", "note": "for Ms Mona"}],
-    "substitutions": [{"day": "2026-11-29", "period": "3", "subject": "Physics", "sub_name": "Ms Mona"}],      # the administration's cover wins over the teacher's own cover of the same lesson
+    "substitutions": [{"day": "2026-11-29", "period": "3", "subject": "Physics", "sub_name": "Ms Mona"}],      # a family never reads it (and a teacher's own cover row is filtered out too): a cover lesson looks like any other
     "threads": [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}],
     "messages": [{"id": "m1", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": "Ali did well today", "created_at": "2026-11-20T10:00:00Z"}],
     "thread_reads": [],
@@ -198,12 +198,14 @@ with sync_playwright() as p:
     sub(pg, "جدول الحصص"); pg.wait_for_selector(".tt-row.now >> text=Science"); assert pg.locator(".tt-row").count() == 4, "the day shows every period of the class, free ones too"
     assert pg.is_visible(".tt-row.free >> text=فاضية") and pg.is_visible(".tt-row >> text=Ms Mona"), "free periods and the teacher must show"; shot(pg, "05a-timetable")
     pg.click(".chips button >> text=الأسبوع كله"); pg.wait_for_selector("table.tt-week td >> text=Science"); assert pg.is_visible("table.tt-week th.today"), "today's column is marked"; shot(pg, "05a-timetable-week")
-    assert pg.is_visible("table.tt-week td.off .tt-tag >> text=اتلغت") and pg.is_visible("table.tt-week td .tt-tag >> text=اتنقلت من الحصة 1") and pg.is_visible("table.tt-week td .tt-tag >> text=حصة تغطية"), "the week table shows what the teachers changed"
+    assert pg.is_visible("table.tt-week td.off .tt-tag >> text=اتلغت") and pg.is_visible("table.tt-week td .tt-tag >> text=اتنقلت من الحصة 1"), "the week table shows what the teachers changed"
+    assert "تغطية" not in pg.inner_text("table.tt-week") and "Physics" not in pg.inner_text("table.tt-week") and "ICT" not in pg.inner_text("table.tt-week").split("الاثنين")[0], "a cover shows nowhere in the week table"
     pg.click(".chips button >> text=الأحد")
     pg.wait_for_selector(".tt-row.off .chip.red >> text=اتنقلت للحصة 2"); assert pg.evaluate("getComputedStyle(document.querySelector('.tt-row.off .tt-body b')).textDecorationLine") == "line-through", "a cancelled lesson is crossed out"
-    assert pg.is_visible(".tt-row.changed >> text=اتنقلت من الحصة 1") and pg.is_visible(".tt-row.changed >> text=حصة تغطية"), "a moved lesson and a cover lesson are marked"; shot(pg, "05a-timetable-changes")
-    assert pg.locator(".tt-row.changed").count() == 2 and not pg.is_visible(".tt-row.changed >> text=English"), "the moved lesson takes the place of the normal one"
-    assert pg.is_visible(".tt-row.changed >> text=Physics") and not pg.is_visible(".tt-row.changed >> text=ICT"), "the cover the administration gave replaces the teacher's own cover of that lesson"
+    assert pg.is_visible(".tt-row.changed >> text=اتنقلت من الحصة 1"), "a moved lesson is marked"; shot(pg, "05a-timetable-changes")
+    assert pg.locator(".tt-row.changed").count() == 1 and not pg.is_visible(".tt-row.changed >> text=English"), "the moved lesson takes the place of the normal one"
+    day = pg.inner_text(".tt-day"); assert "Physics" not in day and "ICT" not in day and "Ms Mona" not in day and "تغطية" not in day and "غايب" not in day, "a cover lesson leaves no sign for the family: " + repr(day)
+    assert not any("/rest/v1/substitutions" in x[1] for x in seen), "a family never even asks for the administration's cover"
     sub(pg, "التقويم"); pg.wait_for_selector(".cal-card >> text=الفصل الدراسي 2 · الأسبوع 12"); pg.wait_for_selector(".mo-wk >> text=12"); pg.wait_for_selector(".mo-side >> text=إجازة"); pg.wait_for_selector(".day-panel >> text=KG – G5")
     pg.click(".mo-d:not(.mute):has(.mo-n:text-is('29'))"); pg.wait_for_selector(".day-panel .chip >> text=بداية الدراسة"); assert not pg.is_visible(".day-panel .chip >> text=امتحانات ومراجعة"), "the first day of a term is not an exam day"
     assert not pg.is_visible("text=(G6 – G8)") and not pg.is_visible("text=Staff"), "events of other grades and staff days must not show"; shot(pg, "05b-calendar")

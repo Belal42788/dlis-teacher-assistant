@@ -33,8 +33,8 @@ export async function viewTimetable(box) {
     const shown = ch.find((c) => c.period === p && c.kind !== "cancelled"), base = at(d, p);
     return { base, shown, off: !shown && base && ch.some((c) => c.period === p && c.kind === "cancelled"), to: (ch.find((c) => c.kind === "moved" && c.from_period === p) || {}).period };
   };
-  const tag = (c) => (c.shown ? (c.shown.kind === "moved" ? `${t("ttMovedFrom")} ${c.shown.from_period}` : t("ttCover")) : c.off ? `${t("ttCancelled")}${c.to ? ` · ${t("ttMovedTo")} ${c.to}` : ""}` : "");
-  const what = (c) => (c.shown ? c.shown.subject || (c.base && c.base.subject) || t("ttCover") : c.base ? c.base.subject : "");
+  const tag = (c) => (c.shown ? `${t("ttMovedFrom")} ${c.shown.from_period}` : c.off ? `${t("ttCancelled")}${c.to ? ` · ${t("ttMovedTo")} ${c.to}` : ""}` : "");
+  const what = (c) => (c.shown ? c.shown.subject || (c.base && c.base.subject) || "—" : c.base ? c.base.subject : "");
   let sel = days.includes(todayName) ? todayName : days[0];
 
   const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };

@@ -80,17 +80,12 @@ export const classTimetable = (k) => cached("tt" + k.code, async () => {
   try { return await api("GET", `/rest/v1/class_timetable?select=day,period,subject,teacher,start_time,end_time&class_id=eq.${cls(k)}&limit=500`); }
   catch (e) { if (e.status === 404) return []; throw e; }
 }, 120000);
-// what teachers changed for one day (cancelled, moved, covered) and the cover the administration gave for an absent teacher, for the days of this week; a school that has not set up
-// a table yet simply has none of it. The administration's cover wins over a teacher's own change of the same lesson.
+// what teachers changed for one day (cancelled or moved) for the days of this week; a school that has not set up a table yet simply has none of it.
+// A cover (a colleague's lesson taken over, by a teacher or by the administration) is never shown to a family: the lesson looks like any other. The server does not send it either; the filter is a second lock.
 export const lessonChanges = (k) => cached("lc" + k.code, async () => {
   const from = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  const read = async (path) => { try { return await api("GET", path); } catch (e) { if (e.status === 404) return []; throw e; } };
-  const [own, cover] = await Promise.all([
-    read(`/rest/v1/lesson_changes?select=day,period,kind,from_period,subject,teacher_name,note&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`),
-    read(`/rest/v1/substitutions?select=day,period,subject,sub_name&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`).catch(() => []),
-  ]);
-  const given = cover.map((c) => ({ day: c.day, period: c.period, kind: "cover", from_period: "", subject: c.subject || "", teacher_name: c.sub_name || "", note: "" }));
-  return [...own.filter((c) => !given.some((g) => g.day === c.day && g.period === c.period)), ...given];
+  try { return (await api("GET", `/rest/v1/lesson_changes?select=day,period,kind,from_period,subject,teacher_name,note&class_id=eq.${cls(k)}&day=gte.${from}&limit=200`)).filter((c) => c.kind !== "cover"); }
+  catch (e) { if (e.status === 404) return []; throw e; }
 }, 60000);
 const NEWS_Q = "&order=starts_on.desc,created_at.desc&limit=40";
 export const news = () => cached("news", async () => {
