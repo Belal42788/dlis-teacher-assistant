@@ -594,4 +594,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gen_subject: "Subject", gen_lessons: "Lessons a week", gen_add: "Add a subject", gen_total: "{n} lessons of {slots} places", gen_include: "Include {cls}", gen_make: "Make a draft", gen_nothing: "Write the lessons of at least one class first.",
   gen_draft: "The draft", gen_all_placed: "All {n} lessons have a place.", gen_unplaced: "{n} lessons could not be placed", gen_unplaced_one: "{cls}: {subject} ({teacher}) is short by {n}",
   gen_again: "Try another arrangement", gen_apply: "Apply to the timetables", gen_apply_confirm: "The timetables of {n} classes will be replaced by this draft. The classes you left out stay as they are.", gen_clashes: "{n} teacher clashes with classes that were not changed. Check them in the class timetables.",
+  gr_paper: "Print a paper register", rg_title: "Weekly register", rg_subject: "Subject", rg_teacher: "Teacher", rg_name: "Name",
 };

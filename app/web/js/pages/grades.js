@@ -6,6 +6,7 @@ import { asciiDigits, markBox } from "../numerals.js";
 import { hubTabs } from "../components/hubtabs.js";
 import { roomLabel, triName, fmtShort } from "../labels.js";
 import { partLabel, partName, openPartsEditor } from "../components/grade_parts_editor.js";
+import { printRegister } from "../components/paper_register.js";
 
 // Whether the "cells still empty" counter also counts the empty boxes of absent students. Their marks are optional, so the default counts only the cells that need filling; set true to count every box.
 const COUNT_ABSENT_EMPTY = false;
@@ -159,6 +160,10 @@ export async function renderGrades(root) {
               const left = data.parts.filter((p) => !wantFull(p)).map(partName);
               toast(left.length ? t("gr_filled_left", { parts: left.join("، ") }) : t("gr_filled")); } }, icon("check"), t("gr_full")),
             h("button", { class: "btn", onClick: async () => { if (!(await confirmBox(t("gr_clear_confirm"), { okLabel: t("gr_clear") }))) return; inputs.forEach((r) => { Object.values(r.parts).forEach((el) => { el.value = ""; }); if (r.lms) r.lms.value = ""; }); later(); recompute(); } }, icon("trash"), t("gr_clear")),
+            h("button", { class: "btn", onClick: async () => {      // the paper register of this class and week, to fill by hand
+              const settings = await guarded(() => api.get("/api/settings")); if (!settings) return;
+              printRegister({ data, room: roomLabel(rooms.find((r) => r.id === memo.room), structure), settings, term: triName(triObj().name), week: triObj().weeks.find((w) => w.number === memo.week) });
+            } }, icon("file"), t("gr_paper")),
             h("label", { class: "btn" }, icon("download"), t("gr_import"), h("input", { type: "file", accept: ".xlsx,.csv,.txt", hidden: true, onChange: async (e) => {
               const f = e.target.files[0]; if (!f) return; e.target.value = "";
               if (!(await save())) { toast(t("gr_fix_first"), "error"); return; }       // the import redraws the sheet: what was typed must be saved first

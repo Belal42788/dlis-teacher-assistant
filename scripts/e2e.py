@@ -378,6 +378,16 @@ try:
         q.fill("١٧"); page.wait_for_selector("text=اتحفظ", timeout=10000)                              # Arabic-Indic digits from an Arabic keyboard: 17
         assert q.input_value() == "17", q.input_value()
         q.fill("18"); page.wait_for_selector("text=اتحفظ", timeout=10000)
+        # the paper register of this class and week: names, five small boxes for each part, one wide box for the quiz, the logo; printed from a hidden copy
+        page.evaluate("window.print = () => { window.__reg = document.querySelector('.reg-print').outerHTML; }; 0")
+        page.click("button:has-text('طباعة سجل ورقي')"); page.wait_for_selector(".reg-print table.reg", state="attached")
+        assert page.locator(".reg-print .reg tbody tr").count() == page.locator(".gr-table tbody tr").count(), "one row for every student"
+        assert page.locator(".reg-print .reg thead tr >> nth=0 >> th.pt").count() == 5 and page.locator(".reg-print .reg thead th.dy").count() == 20, "five parts, four of them with five day boxes"
+        assert page.locator(".reg-print .reg tbody tr >> nth=0 >> td.bx").count() == 21 and page.locator(".reg-print .reg tbody tr >> nth=0 >> td.bx.wide").count() == 1, "20 small boxes and one wide one"
+        assert page.locator(".reg-print img").get_attribute("src") == "/resources/logo.png" and page.locator(".reg-print .reg-title").text_content().strip() != ""
+        head = page.locator(".reg-print .reg thead").text_content(); assert head.index("الحضور") < head.index("السلوك") < head.index("أعمال الصف") < head.index("الواجب") < head.index("اختبار قصير"), head      # the school's paper order
+        page.emulate_media(media="print"); assert not page.is_visible(".nav"), "only the register is printed"; shot("17r_register_print"); page.emulate_media(media="screen")
+        page.evaluate("window.dispatchEvent(new Event('afterprint'))"); page.wait_for_selector(".reg-print", state="detached")
         assert page.locator("input.gr-in[aria-invalid=true]").count() == 0
         assert page.locator(".gr-table tbody tr >> nth=1").locator("input[type=checkbox]").is_checked()
         # the final result: the weekly marks averaged (out of 85) + the 15 marks typed by hand

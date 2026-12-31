@@ -587,4 +587,5 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   gen_subject: "المادة", gen_lessons: "حصص في الأسبوع", gen_add: "ضيف مادة", gen_total: "{n} حصة من {slots} مكان", gen_include: "ضمّ {cls}", gen_make: "اعمل مسودة", gen_nothing: "اكتب حصص فصل واحد على الأقل الأول.",
   gen_draft: "المسودة", gen_all_placed: "كل الـ {n} حصة لقت مكانها.", gen_unplaced: "{n} حصة ماتحطتش في مكان", gen_unplaced_one: "{cls}: {subject} ({teacher}) ناقصها {n}",
   gen_again: "جرّب ترتيب تاني", gen_apply: "طبّق على الجداول", gen_apply_confirm: "جداول {n} فصل هتتبدّل بالمسودة دي. الفصول اللي سبتها برّه بتفضل زي ما هي.", gen_clashes: "{n} تعارض لمدرسين مع فصول ماتغيّرتش. راجعها في جداول الفصول.",
+  gr_paper: "طباعة سجل ورقي", rg_title: "سجل الأسبوع", rg_subject: "المادة", rg_teacher: "المدرس", rg_name: "الاسم",
 };

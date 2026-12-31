@@ -1473,3 +1473,30 @@ details > summary { min-height: 34px; }
 input:disabled, textarea:disabled { background: #f3f6f9; color: var(--muted); cursor: not-allowed; border-style: dashed; }      /* a locked box (the school owns it) must not look like one you can type in */
 .skip { position: absolute; inset-inline-start: .6rem; top: -3rem; z-index: 200; background: var(--blue-dark); color: #fff; border: 0; border-radius: 8px; padding: .5rem 1rem; font: inherit; font-weight: 700; }
 .skip:focus { top: .5rem; }
+
+/* ---------- the paper register (printed from the weekly marks) ---------- */
+.reg-print { display: none; }
+@media print {
+  body.printing-register > *:not(.reg-print) { display: none !important; }
+  html:has(body.printing-register), body.printing-register { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff; }
+  body.printing-register .reg-print, body.printing-register .reg-print * { visibility: visible; }      /* the seating chart's print rule hides everything else */
+  body.printing-register .reg-print { display: block; color: #000; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .reg-head { display: flex; align-items: center; gap: 12pt; margin-bottom: 8pt; }
+  .reg-head img { height: 46pt; width: auto; }
+  .reg-title { display: flex; flex-direction: column; gap: 2pt; font-size: 13pt; }
+  .reg-title span { font-size: 11pt; color: #1d1d57; }
+  .reg-meta { margin-inline-start: auto; display: grid; grid-template-columns: repeat(3, auto); gap: 2pt 14pt; }
+  .reg-meta div { display: flex; gap: 4pt; align-items: baseline; }
+  .reg-meta span { color: #555; font-size: 8.5pt; }
+  .reg { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .reg thead { display: table-header-group; }
+  .reg tr { break-inside: avoid; }
+  .reg th, .reg td { border: 0.6pt solid #333; padding: 0; text-align: center; }
+  .reg th { background: #e4edf6; color: #1d1d57; font-weight: 700; font-size: 8.5pt; padding: 2pt 1pt; }
+  .reg th.dy { font-size: 6.5pt; font-weight: 600; line-height: 1.1; }
+  .reg .no { width: 7mm; }
+  .reg .nm { width: 52mm; text-align: start; padding: 0 3pt; }
+  .reg td { height: 8mm; }
+  .reg td.nm { font-size: 9.5pt; overflow: hidden; white-space: nowrap; }
+  .reg th.wide, .reg td.wide { width: 24mm; }
+}
