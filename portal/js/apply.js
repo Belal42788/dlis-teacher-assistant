@@ -24,7 +24,7 @@ export function applyForm(kind, { onClose }) {
     student ? f("ap_guardian", t("applGuardian"), guardian) : null,
     f("ap_want", student ? t("applGrade") : t("applSubject"), student ? grade : subject),
     f("ap_phone", t("applPhone"), phone), f("ap_email", t("applEmail"), email), f("ap_notes", student ? t("applNotesS") : t("applNotesT"), notes),
-    trap, h("p", { class: "lp_apsmall" }, t("applConsent")), note,
+    trap, note,
     h("div", { class: "lp_apacts" }, send, h("button", { type: "button", class: "lp_btn", onClick: onClose }, t("applClose"))));
   const thanks = () => form.replaceChildren(h("h3", {}, t("applThanks")), h("p", {}, t("applThanksText")), h("div", { class: "lp_apacts" }, h("button", { type: "button", class: "lp_btn lp_pri", onClick: onClose }, t("applClose"))));
   form.addEventListener("input", () => { note.textContent = ""; note.classList.remove("bad"); });        // the old complaint goes as soon as he types

@@ -289,7 +289,6 @@ html.lp_page{font-size:16px}
 .lp_fld input,.lp_fld select,.lp_fld textarea{font:400 1rem var(--lp-font);color:var(--lp-ink);min-height:44px;padding:.55rem .75rem;border:1px solid var(--lp-rule2);border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
 .lp_fld textarea{resize:vertical}
 .lp_trap{position:absolute!important;inset-inline-start:-9999px;width:1px!important;height:1px!important;opacity:0}
-.lp_apsmall{margin:0;font-size:.88rem;color:var(--lp-muted)}
 .lp_apnote{min-height:1.4em;color:var(--lp-teal-dk);font-weight:700}.lp_apnote.bad{color:#a32b2b}
 .lp_apacts{display:flex;gap:.7rem;flex-wrap:wrap}
 @media (max-width:700px){.lp_apcards{grid-template-columns:1fr}}

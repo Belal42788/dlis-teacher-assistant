@@ -70,7 +70,7 @@ const PAGES = [
   { id: "department", icon: "tasks", group: "school", need: "head", load: () => import("./pages/followup.js").then((m) => m.renderDepartment) },
   { id: "followup", icon: "tasks", group: "admin", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
-  { id: "help", icon: "info", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
+  { id: "help", icon: "help", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
 ];
 
 let mode = "";          // "wizard" | "app"
