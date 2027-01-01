@@ -161,7 +161,7 @@ class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTi
 
     # ------------------------------------------------------------ how the app is used (stays on this computer: page counts and the teacher's own notes, no names)
     PAGE_IDS = ("today", "timetable", "calendar", "tasks", "reminders", "scheme", "docs", "tools", "library", "chat", "classes", "log", "progress", "grades", "results", "resultsadmin",
-                "behavior", "seating", "insights", "announcements", "messages", "bank", "department", "followup", "admin", "classtt", "cover", "applications", "map", "settings", "help")   # a test keeps this equal to the pages in main.js
+                "behavior", "seating", "insights", "announcements", "messages", "bank", "department", "followup", "admin", "classtt", "cover", "applications", "settings", "help")   # a test keeps this equal to the pages in main.js
 
     def record_usage(self, page: str) -> dict:
         if page in self.PAGE_IDS:

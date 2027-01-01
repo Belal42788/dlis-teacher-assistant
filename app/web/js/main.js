@@ -51,7 +51,7 @@ const PAGES = [
   { id: "library", icon: "folder", group: "prepare", load: () => import("./pages/library.js").then((m) => m.renderLibrary) },
   { id: "bank", nav: "library", load: () => import("./pages/bank.js").then((m) => m.renderBank) },
   { id: "chat", icon: "spark", group: "prepare", load: () => import("./pages/chat.js").then((m) => m.renderChat) },
-  { id: "classes", icon: "classes", group: "school", load: () => import("./pages/classes.js").then((m) => m.renderClasses) },
+  { id: "classes", icon: "classes", group: "classes", load: () => import("./pages/classes.js").then((m) => m.renderClasses) },
   { id: "log", nav: "classes", load: () => import("./pages/log.js").then((m) => m.renderLog) },
   { id: "progress", nav: "classes", load: () => import("./pages/progress.js").then((m) => m.renderProgress) },
   { id: "grades", nav: "classes", load: () => import("./pages/grades.js").then((m) => m.renderGrades) },
@@ -60,14 +60,13 @@ const PAGES = [
   { id: "behavior", nav: "classes", load: () => import("./pages/behavior.js").then((m) => m.renderBehavior) },
   { id: "seating", nav: "classes", load: () => import("./pages/seating.js").then((m) => m.renderSeating) },
   { id: "insights", nav: "classes", load: () => import("./pages/insights.js").then((m) => m.renderInsights) },
-  { id: "messages", icon: "mail", group: "school", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
-  { id: "announcements", icon: "megaphone", group: "school", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
+  { id: "messages", icon: "mail", group: "comm", load: () => import("./pages/messages.js").then((m) => m.renderMessages) },
+  { id: "announcements", icon: "megaphone", group: "comm", load: () => import("./pages/announcements.js").then((m) => m.renderAnnouncements) },
   { id: "admin", icon: "user", group: "admin", need: "admin", load: () => import("./pages/admin.js").then((m) => m.renderAdmin) },
   { id: "classtt", icon: "timetable", group: "admin", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "cover", icon: "user", group: "admin", need: "admin", load: () => import("./pages/cover.js").then((m) => m.renderCover) },
   { id: "applications", icon: "mail", group: "admin", need: "admin", load: () => import("./pages/applications.js").then((m) => m.renderApplications) },
-  { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
-  { id: "department", icon: "tasks", group: "school", need: "head", load: () => import("./pages/followup.js").then((m) => m.renderDepartment) },
+  { id: "department", icon: "tasks", group: "dept", need: "head", load: () => import("./pages/followup.js").then((m) => m.renderDepartment) },
   { id: "followup", icon: "tasks", group: "admin", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
   { id: "settings", icon: "settings", group: "end", load: () => import("./pages/settings.js").then((m) => m.renderSettings) },
   { id: "help", icon: "help", group: "end", load: () => import("./pages/help.js").then((m) => m.renderHelp) },
@@ -197,7 +196,8 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === "KeyK" || String(e.key).toLowerCase() === "k") && mode === "app") { e.preventDefault(); openQuick(PAGES); }
 });
 
-const GROUPS = ["day", "prepare", "school", "admin"];      // «admin» is a tab of its own, shown to the administration only
+const GROUPS = ["day", "prepare", "classes", "comm", "dept", "admin"];      // «dept» is shown to a head of department only and «admin» to the administration only; «classes» and «comm» (messages and announcements) are for everybody
+const GROUP_NEED = { dept: "head", admin: "admin" };
 let openGroup = "day";
 // The bar on top has the three groups; the pages of the open group are listed under it, so every page is visible without scrolling anything.
 function setGroup(g) {
@@ -206,7 +206,7 @@ function setGroup(g) {
   document.querySelectorAll(".sub a").forEach((a) => a.classList.toggle("off", a.dataset.group !== g));
 }
 // The little number on «الرسائل»: unread MESSAGES (not conversations). The page itself reports changes straight away; the background check below keeps it up to date.
-const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
+const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot, .tab[data-group="comm"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ms-unread", (e) => setUnread(e.detail));
 // The little numbers of the administration: on «لوحة الإدارة» the sensitive steps by the OTHER administrators that this person has not looked at (a family linked, a new password, a role,
 // codes printed ...); on «البديل» the leave requests that still wait for an answer; on the «الإدارة» tab the two together.
@@ -278,7 +278,7 @@ function drawShell() {
     h("button", { class: "skip", type: "button", onClick: () => document.getElementById("main")?.focus() }, t("skip_main")),
     h("header", { class: "top" },
       h("div", { class: "brand" }, h("span", { class: "mark" }, h("img", { src: "/resources/logo-mark.png", alt: "" })), h("div", {}, h("b", {}, t("app_name")), h("small", {}, s.school_name))),
-      h("div", { class: "tabs", role: "tablist", "aria-label": t("main_menu") }, GROUPS.map((g) => h("button", { class: "tab", role: "tab", type: "button", "data-group": g, "data-need": g === "admin" ? "admin" : null, hidden: g === "admin" ? true : null, "aria-selected": "false", onClick: () => setGroup(g) }, t(`grp_${g}`), g === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null))),
+      h("div", { class: "tabs", role: "tablist", "aria-label": t("main_menu") }, GROUPS.map((g) => h("button", { class: "tab", role: "tab", type: "button", "data-group": g, "data-need": GROUP_NEED[g] || null, hidden: GROUP_NEED[g] ? true : null, "aria-selected": "false", onClick: () => setGroup(g) }, t(`grp_${g}`), g === "admin" || g === "comm" ? h("b", { class: "nav-dot", hidden: true }) : null))),
       h("div", { class: "tools" },
         h("button", { class: "quick-btn", type: "button", "aria-label": t("qk_btn"), onClick: () => openQuick(PAGES) }, icon("search"), h("span", {}, t("qk_btn")), h("kbd", {}, "Ctrl K")),
         h("a", { class: "net-chip", href: "#/settings", id: "net-chip", hidden: true }),

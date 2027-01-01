@@ -61,8 +61,8 @@ export default {
   date_day: "Day", date_month: "Month", date_year: "Year",
   src_yt: "YouTube video: if it has no captions, paste its transcript here", src_yt_ph: "Paste the transcript (YouTube: ... then Show transcript). Then write the video address above and press Add.",
   src_url: "Web address", src_url_ph: "https://... (a web page, a PDF, or a YouTube video)", src_add_url: "Add from the web",
-  mp_drag_hint: "Drag to turn the building a little, use + and − (or Ctrl + scroll) to zoom", mp_view_reset: "Reset view", mp_view_front: "Low angle", mp_view_top: "High angle", mp_students_n: "{n} {n|student|students}", mp_act_students: "Students", mp_act_log: "Lesson log", mp_act_docs: "Files",
-  mp_lobby: "Lobby", mp_add_to: "Add a room to:", mp_move_prev: "Earlier", mp_move_next: "Later", mp_wing: "Part of the building", mp_wing_left: "Left wing", mp_wing_center: "Middle (administration)", mp_wing_right: "Right wing",
+  
+  
   rem_events: "Remind me the day before school events", rem_events_at: "Remind me at", rem_events_tomorrow: "Tomorrow: {names}",
   d_quiz_n: "Quiz number", d_with_answers: "Add the answer key at the end", d_create_quiz: "Create quiz", d_questions_found: "{n} {n|question|questions} found",
   rv_title: "Revision sheet", rv_lead: "A one-page revision file in the school look: key words, things to remember, and short questions. Write the topic(s) and let the AI fill it, then edit.", rv_topic_ph: "Topic(s) to revise", rv_words: "Key words (one per line: word: meaning)", rv_points: "Things to remember (one per line)", rv_qs: "Questions (one per line: question | answer)", rv_whole: "For the whole trimester (not one week)", rv_create: "Create revision sheet",
@@ -221,11 +221,11 @@ export default {
   chat_p_custom: "Using your version", chat_p_default: "Using the default",
   folder_missing_title: "Your data folder is not available", folder_missing_lead: "If the folder is on an external drive or a synced folder, make sure it is connected, then try again. Your files are not lost.", folder_missing_retry: "Try again", folder_missing_other: "Choose another folder",
   problem_restored: "A damaged file was repaired from a backup copy.", problem_lost: "A damaged file could not be repaired. It was kept aside and the app started that part fresh.",
-nav_map: "School map", mp_lead: "Floors and rooms of the school. Tap a room to see its details.", mp_search: "Find a room or a person", mp_edit: "Edit map", mp_pick: "Tap a room on the map to see its details.",
-  mp_floor_n: "Floor {n}", mp_add_floor: "Add floor", mp_floor_name: "Floor name", mp_new_room: "New room",
-  mp_del_floor: "Delete floor", mp_del_floor_confirm: "Delete this floor and all its rooms?", mp_need_floor: "Add a floor first.", mp_name: "Room name", mp_kind: "Type", mp_class_link: "Linked class", mp_person: "Person in charge", mp_phone: "Phone",
-  mp_notes: "Notes", mp_del_room: "Delete room", mp_edit_hint: "Tap a room in the building to edit it. Add rooms with the buttons above; use Earlier / Later to change the order inside its part.",
-  mp_k_class: "Classroom", mp_k_lab: "Lab", mp_k_office: "Office", mp_k_admin: "Administration", mp_k_facility: "Facility", mp_k_other: "Other",
+
+  
+  
+  
+  
   nav_sources: "Teaching sources", src_lead: "Slides made outside the app (for example in NotebookLM) can be added here as a source too. Slides made in the app join this list by themselves.", src_add_title: "Add a book, a file or a link", src_add_lead: "Choose a PDF, PowerPoint, Word or text file, or add a link (a video, a playlist, a site). It joins this list: put it in its week and tick «For students». To let the AI write from it, press «Make it an AI source». Slides that are pictures are read by an AI that can see images, like Gemini (free). Your students' names are never sent.",
   src_choose: "Choose a file", src_importing: "Opening the file...", src_reading: "Reading the pictures... {done} of {total}", src_digesting: "Sorting what was found...", src_ready: "Your slides are ready to use.",
   src_empty: "Nothing here yet. Add your first book, PDF, slides file or web page.", src_need_ai: "To read pictures and sort the content, choose an AI service first.", src_read_pics: "Read {n} {n|picture|pictures}", src_analyze: "Sort the content", src_delete_confirm: "Remove these slides from the app?",
@@ -235,7 +235,7 @@ nav_map: "School map", mp_lead: "Floors and rooms of the school. Tap a room to s
   pm_title: "Message to a parent", pm_lead: "The AI never sees the child's name. It writes [student], and the app puts the name in on your computer when you copy the message.", pm_why: "What is it about?", pm_lang: "Language", pm_note: "Details (optional)", pm_note_ph: "For example: missed 3 homework tasks this month",
   pm_praise: "Praise good work", pm_concern: "A concern about progress", pm_absence: "Absence", pm_homework: "Missing homework", pm_behaviour: "Behaviour in class", pm_meeting: "Invite to a meeting", pm_write: "Write the message", pm_pick_student: "Choose the student first.", pm_name_copy: "Put the name in and copy", pm_copied: "Copied with the student's name.",
   wk_tab: "Whole week", wk_title: "Prepare my week", wk_lead: "Pick the week above, check the topic for each class (it comes from your trimester plan), and the app makes the lesson plan, quiz, revision sheet and grading sheets in one go.", wk_topic_ph: "Topic for this week", wk_need_topic: "write the topic first", wk_go: "Prepare everything", wk_done: "Done: {n} {n|file is|files are} ready.", wk_no_students: "no students yet", wk_none: "Add your classes to the timetable first.",
-  grp_day: "My day", grp_prepare: "Prepare", grp_school: "Classes & school", hub_make_slides: "Make slides", hub_tasks: "Tasks", hub_reminders: "Reminders",
+  grp_day: "My day", grp_prepare: "Prepare", grp_classes: "My classes", grp_comm: "Communication", grp_dept: "Department follow-up", hub_make_slides: "Make slides", hub_tasks: "Tasks", hub_reminders: "Reminders",
 hub_weekly: "Week follow-up", wc_grade: "Grade", wc_hint: "Click a box to change it: not yet → done → not done.", wc_summary: "{done} of {total} done",
   wc_s_wait: "Not yet", wc_s_done: "Done", wc_s_no: "Not done",
       ok: "OK", nav_slides: "Slides", sl_lead: "Pick the lesson, get a ready prompt for NotebookLM (pictures and drawings), or build the slides here.", sl_step1: "1. What is the lesson?",
@@ -455,7 +455,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   ap_remove: "Remove",
   ap_grades_note: "For each grade you set the lesson length, the textbook, the stage name in the LMS and the age group. A teacher connected to the school takes them from here and does not type them. If the textbook differs by subject, add one line per subject; the «All subjects» line covers any subject that has no line of its own. An empty box changes nothing.",
   sn_k_grades: "the grade settings (lesson length and textbook)",
-  mp_not_pushed: "The map was saved here only; it did not reach the school server. Check the connection and edit again.",
+  
   ap_disable: "Disable account",
   ap_enable: "Enable account",
   ap_is_disabled: "Account disabled",
@@ -585,7 +585,7 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   cv_none: "{name} has no lessons on that day.", cv_period: "Period", cv_class: "Class", cv_sub: "Cover teacher", cv_nobody: "— no cover —", cv_note: "The list has only the teachers who are free at the lesson's time. Anyone with another lesson or cover at that time is not shown.",
   cv_saved: "Cover saved ({n} {n|lesson|lessons}).", cv_teacher_tt: "Teacher", cv_lessons: "Lessons", cv_tt_none: "{name} is not written in any class timetable.", cv_instead_of: "instead of {name}",
   sn_k_cover: "a new cover lesson for you (it is on Today)", err_teacher_busy: "This teacher has another lesson at the same time.",
-  nav_department: "My department", dp_lead: "The week of the teachers of the {department} department: who finished this week's papers. Numbers only, and you can only look.",
+  nav_department: "Department follow-up", dp_lead: "The week of the teachers of the {department} department: who finished this week's papers. Numbers only, and you can only look.",
   dp_note: "The administration chooses who heads a department (Administration → People). The page appears after you sign in again.", dp_not_head: "This page is for heads of department. Sign in with your school account (Settings → School server).",
   ap_head_of: "Head of department", ap_head_none: "None", err_department_unknown: "This department is not written on any subject. Write it on the subjects first.", err_not_department_head: "Only a head of department can see this.",
   dp_results_title: "Term results", dp_results_none: "No term results yet for the subjects of this department.", dp_c_subject: "Subject", dp_c_trimester: "Trimester", dp_c_students: "Students", dp_c_avg: "Weekly parts (average)", dp_c_final: "Final exam (average)",

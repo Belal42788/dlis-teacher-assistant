@@ -425,16 +425,9 @@ try:
         page.wait_for_selector("text=سجّل دخول سيرفر المدرسة")
         page.click("a.seg-btn[href='#/insights']"); page.wait_for_selector(".bar-col"); assert "%" in page.inner_text(".kpi-v >> nth=0"); shot("17t_insights")
         assert page.locator("text=غايب 1 أسابيع").count() == 0 and page.locator(".bar-col").count() >= 1
-        # school map: add floor + room, name it with a phone, drag, then view it
-        page.click(".nav a[data-page=map]"); page.wait_for_selector(".bld3 .bld3-room"); page.locator(".bld3-wrap").screenshot(path=str(SHOTS / "17k_building.png"))
-        page.click(".bld3-room:has-text(\"مكتب المدير\")"); page.click("text=تعديل الخريطة")
-        page.click(".map-side .btn:has-text('الجناح الشمال')"); page.wait_for_selector(".bld3-room.sel")
-        page.fill(".map-side input[type=text] >> nth=1", "Test office"); page.select_option(".map-side select >> nth=0", "admin"); page.fill(".map-side input[dir=ltr]", "0100 555 1234")
-        page.click(".map-side >> text=قبل"); page.wait_for_timeout(700); page.click("text=تعديل الخريطة"); page.click(".bld3-room:has-text('Test office')"); page.wait_for_selector("a[href='tel:01005551234']"); shot("17l_map")
-        page.reload(); page.wait_for_selector(".nav"); page.click(".nav a[data-page=map]"); page.wait_for_selector(".bld3-room:has-text('Test office')")
         # layout: sidebar fills the window height, and every page scrolls inside itself
         page.set_viewport_size({"width": 1280, "height": 500})
-        for name in ("today", "classes", "docs", "scheme", "library", "chat", "map", "tasks", "settings"):
+        for name in ("today", "classes", "docs", "scheme", "library", "chat", "tasks", "settings"):
             page.click(f".nav a[data-page={name}]"); page.wait_for_timeout(500)
             m = page.evaluate("(() => { const m = document.querySelector('.main'), s = document.querySelector('.shell'); m.scrollTop = 0; return {side: s.getBoundingClientRect().height, win: innerHeight, sh: m.scrollHeight, ch: m.clientHeight, doc: document.documentElement.scrollHeight} })()")
             assert abs(m["side"] - m["win"]) < 2, (name, m)
@@ -471,7 +464,6 @@ try:
             go("chat"); snap("chat")
             page.click(".chat-tool >> nth=0"); snap("chat_ready_requests")
             go("classes"); snap("classes")
-            go("map"); snap("map_building")
             go("settings")
             for tab_ in ("me", "data", "ai", "rem"):
                 page.click(f".seg-btn[data-tab={tab_}]"); snap(f"settings_{tab_}")
@@ -613,7 +605,7 @@ try:
               const outside = (r.right > pr.right + 2 || r.left < pr.left - 2) && pcs.overflowX === 'visible' && cs.position !== 'absolute' && cs.position !== 'fixed' && pr.width > 0;
               if (clipped || outside) out.push((el.tagName + '.' + el.className).slice(0, 50) + ' | ' + el.textContent.trim().slice(0, 40) + ' | ' + Math.round(r.width) + ' vs ' + Math.round(pr.width) + ' in ' + p.tagName + '.' + p.className + ' ws=' + pcs.whiteSpace + ' disp=' + pcs.display + ' kids=' + [...p.children].map(k => Math.round(k.getBoundingClientRect().width) + '@' + Math.round(k.getBoundingClientRect().left)).join(',') + ' td@' + Math.round(pr.left) + ' pad=' + pcs.paddingLeft + '/' + pcs.paddingRight + ' minw=' + pcs.minWidth); }
               return out.slice(0, 12); }"""
-            for route in ("today", "timetable", "calendar", "tasks", "docs", "scheme", "tools", "library", "chat", "classes", "log", "progress", "map", "settings", "help"):
+            for route in ("today", "timetable", "calendar", "tasks", "docs", "scheme", "tools", "library", "chat", "classes", "log", "progress", "settings", "help"):
                 page.evaluate(f"location.hash = '#/{route}'"); page.wait_for_timeout(700)
                 for r in page.evaluate(JS): print("SWEEP", route, "->", r)
                 shot(f"14_{route}_en")

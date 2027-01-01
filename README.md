@@ -105,7 +105,6 @@ Windows and Mac. Everything is stored in a folder you choose, on your own comput
 | **Weekly marks**: mark the week, fill full marks with one button (absent students stay empty) and upload to the LMS file. | ![Grades](docs/images/en/10-grades.png) |
 | **Behaviour notes**: note a good moment or a concern in seconds, and get a ready message for the parent. | ![Behaviour](docs/images/en/11-behavior.png) |
 | **Seating chart**: drag students to seats, shuffle, or order by name, then print. | ![Seating](docs/images/en/12-seating.png) |
-| **School map**: the building with its floors and rooms. Click a room to see what it is. | ![Map](docs/images/en/13-map.png) |
 | **Settings**: language, text size, the lesson reminders, the AI connection and the school server. | ![Settings](docs/images/en/14-settings.png) |
 
 ## Good to know

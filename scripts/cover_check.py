@@ -133,6 +133,16 @@ with sync_playwright() as p:
     check(len(fake.t["leave_requests"]) == 1, "taking it back removed it from the server")
     pg.click(".modal header .btn.icon"); pg.wait_for_timeout(300)
     check(pg.locator(".today-head .btn:has-text('طلب إجازة') .nav-dot:visible").count() == 0, "the number is gone once the answer was read")
+    # the tabs on top: a teacher has day, prepare, classes and communication; the department tab is for a head only and the administration tab for the administration only
+    shown = lambda: pg.evaluate("[...document.querySelectorAll('.tabs .tab')].filter(e => !e.hidden).map(e => e.dataset.group)")
+    check(shown() == ["day", "prepare", "classes", "comm"], f"a teacher's tabs: {shown()}")
+    check(pg.locator(".tab[data-group=comm]").inner_text().strip() == "التواصل" and pg.locator(".sub a[data-group=comm]:visible").count() == 0, "the communication tab holds the messages and the announcements")
+    pg.click(".tab[data-group=comm]"); check(sorted(pg.evaluate("[...document.querySelectorAll('.sub a')].filter(a => !a.classList.contains('off')).map(a => a.dataset.page)")) == ["announcements", "messages"], "messages and announcements are under communication")
+    pg.click(".tab[data-group=classes]"); check(pg.evaluate("[...document.querySelectorAll('.sub a')].filter(a => !a.classList.contains('off')).map(a => a.dataset.page)") == ["classes"], "classes are under «فصولي»")
+    check(pg.locator(".nav a[data-page=map]").count() == 0, "the school map is not in the program")
+    s.service._cloud_cfg = lambda: {**orig(), "role": "teacher", "url": "https://x.supabase.co", "key": "k", "refresh": "r", "uid": "u-sara", "mode": "online", "head_of": "Science"}
+    pg.reload(); pg.wait_for_selector(".tab[data-group=dept]:visible")
+    check(shown() == ["day", "prepare", "classes", "comm", "dept"] and "متابعة القسم" in pg.locator(".tab[data-group=dept]").inner_text(), f"a head of department also has his own tab: {shown()}")
     pg.close(); b.close()
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")

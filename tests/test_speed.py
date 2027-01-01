@@ -42,7 +42,7 @@ class SpeedTests(unittest.TestCase):
         self.assertIn("pages/today.js", first)
         every = {p.relative_to(ROOT / "app/web/js").as_posix() for p in (ROOT / "app/web/js").rglob("*.js")}
         self.assertLess(len(first), len(every) * 0.7, "the first screen should need clearly fewer scripts than the whole program")
-        for lazy in ("pages/bank.js", "pages/map.js", "pages/library.js"):
+        for lazy in ("pages/bank.js", "pages/library.js"):
             self.assertNotIn(lazy, first)
         html, _ = self.get("/")
         hrefs = set(re.findall(r'rel="modulepreload" href="/js/([^"]+)"', html.decode()))

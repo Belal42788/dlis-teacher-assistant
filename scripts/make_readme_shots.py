@@ -23,7 +23,6 @@ SHOTS = [  # (file, hash, wait selector, extra action)
     ("grades", "grades", "table, .panel", None),
     ("behavior", "behavior", ".panel", None),
     ("seating", "seating", ".panel", None),
-    ("map", "map", ".panel, svg", None),
     ("settings", "settings", ".panel", None),
 ]
 with sync_playwright() as p:

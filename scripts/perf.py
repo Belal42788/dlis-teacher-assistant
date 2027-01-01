@@ -11,7 +11,7 @@ from demo_data import base, call, s
 from playwright.sync_api import sync_playwright
 
 SLOW = "--slow" in sys.argv
-PAGES = ["today", "timetable", "calendar", "tasks", "docs", "library", "bank", "classes", "grades", "behavior", "seating", "map", "settings", "chat"]
+PAGES = ["today", "timetable", "calendar", "tasks", "docs", "library", "bank", "classes", "grades", "behavior", "seating", "settings", "chat"]
 call("POST", "/api/whats-new/seen", {})
 call("PUT", "/api/prefs", {"language": "ar"})
 
@@ -52,7 +52,7 @@ import urllib.request
 
 rooms = [r["id"] for r in call("GET", "/api/structure")["rooms"]]
 calls = ["/api/bootstrap", "/api/overview", "/api/structure", "/api/today", "/api/timetable", "/api/tasks", "/api/tools", "/api/library", "/api/bank?grade_id=g4", "/api/bank/topics",
-         "/api/school-calendar", "/api/week-prep", "/api/reminders", f"/api/rooms/{rooms[0]}/students", "/api/map", "/api/ai"]
+         "/api/school-calendar", "/api/week-prep", "/api/reminders", f"/api/rooms/{rooms[0]}/students", "/api/ai"]
 rows = []
 for path in calls:
     ts = []
