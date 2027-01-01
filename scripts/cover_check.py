@@ -13,7 +13,7 @@ os.environ["DLIS_APP_HOME"] = tempfile.mkdtemp(); os.environ["DLIS_NO_KEYCHAIN"]
 os.environ["DLIS_SCHOOL_DATA"] = os.path.join(root, "tests", "fixtures", "school_data")
 sys.path.insert(0, root); sys.path.insert(0, os.path.join(root, "tests"))
 from playwright.sync_api import sync_playwright
-from test_cover import FakeServer
+from test_leave import LeaveServer as FakeServer      # the cover server, with the leave requests table too
 
 from app.server.http import AppServer
 from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
@@ -67,6 +67,21 @@ with sync_playwright() as p:
         pg.click(".bk-tabs .chip >> nth=1"); pg.select_option(".ctt-bar select", "Mona"); pg.wait_for_selector("table.cv .cv-l")
         check("Science" in pg.inner_text("table.cv"), "the teacher's week shows her lessons")
         check(width > 700 or pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") or pg.evaluate("!!document.querySelector('.tt-wrap')"), "the table scrolls inside its box on a phone")
+        # leave requests: the tab counts the ones that wait, the administration answers, the teacher's row gets the answer, and "arrange cover" opens the cover tab on those days
+        fake.t["leave_requests"][:] = [{"id": "11111111-1111-4111-8111-111111111111", "teacher_name": "Mona", "from_day": wednesday, "to_day": wednesday, "reason": "family matter", "status": "pending",
+                                        "answer": "", "at": "2026-10-27T08:00:00+00:00", "decided_at": None}]
+        pg.reload(); pg.wait_for_selector(".bk-tabs .chip >> nth=2")
+        check("(1)" in pg.inner_text(".bk-tabs .chip >> nth=2"), "the tab counts the requests that wait")
+        pg.click(".bk-tabs .chip >> nth=2"); pg.wait_for_selector(".card >> text=family matter")
+        check("Mona" in pg.inner_text(".card") and "مستني الرد" in pg.inner_text(".card"), "the request shows who asks and that it waits")
+        pg.fill(".card input[type=text]", "Enjoy"); pg.click(".card >> text=موافقة"); pg.wait_for_selector("text=الرد اتسجل")
+        row = fake.t["leave_requests"][0]
+        check((row["status"], row["answer"]) == ("approved", "Enjoy"), f"the answer reaches the server: {row}")
+        check("(1)" not in pg.inner_text(".bk-tabs .chip >> nth=2") and "موافقة" in pg.inner_text(".card .tag"), "the count goes down and the card shows the answer")
+        pg.screenshot(path=str(Path(tempfile.gettempdir()) / f"leave_{width}.png"))
+        pg.click(".card >> text=رتّب بديل"); pg.wait_for_selector("table.cv")
+        check(pg.input_value(".ctt-bar input[type=date]") == wednesday, "the cover tab opens on the days asked for")
+        check(pg.input_value(".ctt-bar select") == "Mona", "... and on that teacher")
         pg.close()
     # the substitute's side: the cover is a lesson on Today, for a class he does not teach, without the buttons that only make sense for his own classes
     s.service._covers_on = lambda iso: [{"day": iso, "class_id": "g4-a", "period": "1", "subject": "Math", "absent_name": "Mr Ali", "label_en": "Grade 4 A", "label_ar": "الصف الرابع A"}] if iso == "2026-10-28" else []
@@ -80,6 +95,31 @@ with sync_playwright() as p:
     check("بدل Mr Ali" in box.inner_text() and "الصف الرابع A" in box.inner_text(), "the cover lesson shows its class and who it is instead of")
     check(not box.locator("button, a.btn").count(), "a class he does not teach has no log, docs, move or cancel buttons")
     check(pg.locator(".lesson").count() == 2, "his own lesson is still there")
+    pg.close()
+    # a teacher on the same page: the leave button (with the number of answers he has not read), the window, sending a request, taking one back
+    from test_cover import Fixed
+    from app.server import leave_service
+    leave_service.date = Fixed                                                  # the server also thinks it is the 28th of October
+    s.service._cloud_cfg = lambda: {**orig(), "role": "teacher", "url": "https://x.supabase.co", "key": "k", "refresh": "r", "uid": "u-sara", "mode": "online"}
+    fake.t["leave_requests"][:] = [
+        {"id": "11111111-1111-4111-8111-111111111111", "teacher_name": "Sara", "from_day": "2026-11-01", "to_day": "2026-11-02", "reason": "trip", "status": "approved", "answer": "Have a good trip", "at": "2026-10-27T08:00:00+00:00", "decided_at": "2026-10-27T09:00:00+00:00"}]
+    pg = b.new_page(viewport={"width": 1100, "height": 800}, bypass_csp=True); watch(pg, errors, "teacher")
+    pg.clock.install(time=datetime.datetime(2026, 10, 28, 7, 0, 0))
+    open_app(pg, base, "/#/today")
+    pg.wait_for_selector(".today-head .btn:has-text('طلب إجازة'):visible")
+    check(pg.inner_text(".today-head .btn:has-text('طلب إجازة') .nav-dot") == "1", "one answer he has not read yet")
+    pg.click(".today-head .btn:has-text('طلب إجازة')"); pg.wait_for_selector(".modal >> text=Have a good trip")
+    check("موافقة" in pg.inner_text(".modal .card .tag") and "trip" in pg.inner_text(".modal"), "he reads his request and the administration's answer")
+    pg.fill(".modal textarea", "  my   child is ill "); pg.click(".modal footer .btn.primary")
+    pg.wait_for_selector(".modal .card:has-text('my child is ill')")
+    sent = fake.sent[-1]
+    check(sent["from_day"] == "2026-10-28" and sent["to_day"] == "2026-10-28" and sent["reason"] == "my child is ill", f"what was sent: {sent}")
+    check("مستني رد الإدارة" in pg.inner_text(".modal .card:has-text('my child is ill')"), "the new request waits")
+    pg.screenshot(path=str(Path(tempfile.gettempdir()) / "leave_teacher.png"))
+    pg.click(".modal .card:has-text('my child is ill') >> text=سحب الطلب"); pg.wait_for_selector(".modal:not(:has-text('my child is ill'))")
+    check(len(fake.t["leave_requests"]) == 1, "taking it back removed it from the server")
+    pg.click(".modal header .btn.icon"); pg.wait_for_timeout(300)
+    check(pg.locator(".today-head .btn:has-text('طلب إجازة') .nav-dot:visible").count() == 0, "the number is gone once the answer was read")
     pg.close(); b.close()
 real = [e for e in errors if "Failed to load resource" not in e]
 check(not real, f"browser errors: {real[:3]}")

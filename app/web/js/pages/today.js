@@ -1,5 +1,6 @@
 import { h, icon, toast } from "../dom.js";
 import { motionOn } from "../motion.js";
+import { leaveButton } from "../components/leave_dialog.js";
 import { api, guarded } from "../api.js";
 import { logDialog, lastLine } from "../components/log_dialog.js";
 import { forgetDay } from "../reminders.js";
@@ -44,6 +45,7 @@ export async function renderToday(root) {
           h("div", { class: "muted today-sub" }, isToday ? [fmtDate(day, { weekday: "long", day: "numeric", month: "long" }), d.school_day ? ` · ${t("td_day_sum", { a: d.sessions.length, b: (d.duties || []).length })}` : ""] : [t("today_other_day"), " ", fmtDate(day)])),
         weekBadge(pos), h("span", { class: "grow" }),
         h("div", { class: "row" },
+          isToday ? leaveButton() : null,
           h("button", { class: "btn small", "aria-label": t("previous_day"), onClick: () => { day = addDays(day, -1); load(true); } }, icon("back"), t("previous_day")),
           isToday ? null : h("button", { class: "btn small", onClick: () => { day = todayIso(); load(true); } }, t("back_to_today")),
           h("button", { class: "btn small", "aria-label": t("next_day"), onClick: () => { day = addDays(day, 1); load(true); } }, t("next_day"), icon("chevron")))),

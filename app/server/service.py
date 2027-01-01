@@ -53,6 +53,7 @@ from .scheme_service import SchemeMixin
 from .tools_service import ToolsMixin
 from .class_timetable_service import ClassTimetableMixin
 from .cover_service import CoverMixin
+from .leave_service import LeaveMixin
 from .admin_panel_service import AdminPanelMixin
 from .grade_settings_service import GradeSettingsMixin
 from .teacher_accounts_service import TeacherAccountsMixin
@@ -80,7 +81,7 @@ def _validate(model, data):
         raise AppError("invalid_data", f"{where}: {first.get('msg', 'invalid')}", field=where) from e
 
 
-class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, CoverMixin, SchoolSyncMixin, LessonChangesMixin, AnnouncementsMixin, PublicationsMixin, CodesMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
+class Service(AdminPanelMixin, GradeSettingsMixin, TeacherAccountsMixin, ClassTimetableMixin, CoverMixin, LeaveMixin, SchoolSyncMixin, LessonChangesMixin, AnnouncementsMixin, PublicationsMixin, CodesMixin, BellMixin, SoundsMixin, BankMixin, HealthMixin, SeatingMixin, BehaviorMixin, UpdateMixin, InsightsMixin, GradesMixin, ResultsMixin, ResultsAdminMixin, LinksMixin, ToolsMixin, SchemeMixin, LibraryMixin, ParentWeekMixin, CoverageMixin, CloudMixin, MessagesMixin, YearEndMixin, SchoolClassesMixin, SchoolStudentsMixin, DocsMixin, AiMixin, AiChatMixin, ChatsMixin, AlarmsMixin, ChangesMixin, LogMixin, SlidesMixin, RevisionMixin, MapMixin, SourceMixin, WeekMixin, WeeklyMixin):
     def __init__(self):
         self.store: Optional[DataStore] = None
         folder = paths.read_prefs().get("data_folder")

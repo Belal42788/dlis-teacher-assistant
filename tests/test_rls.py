@@ -1500,5 +1500,55 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("delete from announcements where title like 't45%';")
 
 
+    def test_49_a_teacher_asks_for_leave_and_only_the_administration_answers(self):
+        """Leave requests: a teacher writes his own (name copied by the server), reads and takes back his own waiting ones; the administration reads all and answers through decide_leave()."""
+        self.run_sql("delete from leave_requests;")
+        ins = "insert into leave_requests (from_day, to_day, reason) values (current_date + %s, current_date + %s, '%s');"
+        self.ok(T1, ins % (3, 4, "family matter"))
+        self.assertEqual(self.run_sql("select teacher_name from leave_requests;"), self.run_sql(f"select full_name from profiles where id = '{T1}';"))      # the name comes from the profile
+        self.ok(T1, "insert into leave_requests (teacher_name, from_day, to_day) values ('Somebody Else', current_date, current_date);")
+        self.assertEqual(self.count(ADMIN, "leave_requests", "teacher_name = 'Somebody Else'"), 0)                                   # ... never from what he sends
+        self.no(T1, f"insert into leave_requests (teacher_id, from_day, to_day) values ('{T2}', current_date, current_date);")        # only in his own name
+        self.no(T1, "insert into leave_requests (from_day, to_day, status) values (current_date, current_date, 'approved');")        # he cannot approve himself
+        self.no(T1, "insert into leave_requests (from_day, to_day, answer) values (current_date, current_date, 'ok');")
+        self.no(T1, "insert into leave_requests (from_day, to_day) values (current_date + 5, current_date + 4);")                    # the end is not before the start
+        self.no(T1, "insert into leave_requests (from_day, to_day) values (current_date, current_date + 61);")                       # not more than 60 days
+        self.no(T1, "insert into leave_requests (from_day, to_day) values (current_date - 5, current_date - 4);")                    # not in the past
+        self.no(T1, ins % (1, 1, "x" * 301))
+        self.no(P1, ins % (1, 1, "family"))                                                                                          # a family writes none
+        self.no(ADMIN, ins % (1, 1, "admin"))                                                                                        # (the administration decides, it does not ask)
+        self.no("anon", ins % (1, 1, "anon"))
+        self.assertEqual(self.count(T1, "leave_requests"), 2)                                                                        # he reads his own ...
+        self.assertEqual(self.count(T2, "leave_requests"), 0)                                                                        # ... another teacher none
+        self.assertEqual(self.count(P1, "leave_requests"), 0)
+        self.assertEqual(self.count(ADMIN, "leave_requests"), 2)                                                                     # the administration reads all
+        self.no("anon", "select 1 from leave_requests;")
+        self.no(T1, "update leave_requests set status = 'approved';")                                                                # nobody updates a row directly
+        self.no(ADMIN, "update leave_requests set status = 'approved';")
+        rid = self.run_sql("select id from leave_requests where reason = 'family matter';")
+        self.no(T1, f"select decide_leave('{rid}', 'approved', 'ok');")                                                              # a teacher does not answer, not even his own
+        self.no(P1, f"select decide_leave('{rid}', 'approved', 'ok');")
+        self.no("anon", f"select decide_leave('{rid}', 'approved', 'ok');")
+        self.no(ADMIN, f"select decide_leave('{rid}', 'pending', 'ok');")                                                            # only approved or rejected
+        self.no(ADMIN, f"select decide_leave('{rid}', 'approved', '{'x' * 201}');")
+        self.no(ADMIN, "select decide_leave('00000000-0000-0000-0000-000000000000', 'approved', '');")                               # a request that is not there
+        self.ok(ADMIN, f"select decide_leave('{rid}', 'approved', 'Enjoy, ask for cover on Sunday');")
+        self.assertEqual(self.run_sql(f"select status || '|' || answer || '|' || (decided_at is not null)::text from leave_requests where id = '{rid}';"), "approved|Enjoy, ask for cover on Sunday|true")
+        self.assertEqual(self.count(T1, "leave_requests", "status = 'approved' and answer <> ''"), 1)                                # he reads the answer
+        self.untouched(T2, "delete from leave_requests where true;")                                                                 # another teacher removes none
+        self.untouched(P1, "delete from leave_requests where true;")
+        self.ok(T1, "delete from leave_requests where true;")                                                                        # he takes back only what still waits
+        self.assertEqual(self.count(ADMIN, "leave_requests"), 1)
+        self.assertEqual(self.count(ADMIN, "leave_requests", "status = 'approved'"), 1)
+        self.run_sql(f"update profiles set disabled_at = now() where id = '{T1}';")
+        try:
+            self.no(T1, ins % (1, 1, "disabled"))                                                                                    # a disabled account writes nothing ...
+            self.assertEqual(self.count(T1, "leave_requests"), 0)                                                                    # ... and reads nothing
+        finally:
+            self.run_sql(f"update profiles set disabled_at = null where id = '{T1}';")
+        self.ok(ADMIN, "delete from leave_requests where true;")
+        self.assertEqual(self.count(ADMIN, "leave_requests"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

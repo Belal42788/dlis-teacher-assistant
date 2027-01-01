@@ -35,6 +35,7 @@
 --   31. my week: a teacher's own lessons and cover, for the phone
 --   32. files a teacher adds from the phone
 --   33. announcements a teacher writes from the phone
+--   34. leave requests
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1475,3 +1476,47 @@ create policy p_ann_teacher on announcements for all
     and audience in ('parents', 'all') and on_website is false and image_path = '' and image_path_en = ''
     and char_length(title) between 1 and 120 and char_length(body) <= 2000 and char_length(title_en) <= 120 and char_length(body_en) <= 2000
     and (ends_on is null or ends_on >= starts_on));
+
+-- ============================================================ leave requests
+-- A teacher asks the administration for leave (from the program or from the phone): the days and a short reason. He reads his own requests and takes back one that is still waiting.
+-- The administration reads all of them and answers each: approved or rejected, with a short note the teacher reads. Nobody changes a row any other way: the answer goes through decide_leave().
+-- The name is copied from the teacher's profile by the server (a teacher cannot write another name).
+create table if not exists leave_requests (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null default auth.uid() references auth.users on delete cascade,
+  teacher_name text not null default '' check (length(teacher_name) <= 80),
+  from_day date not null, to_day date not null,
+  reason text not null default '' check (length(reason) <= 300),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  answer text not null default '' check (length(answer) <= 200),
+  at timestamptz not null default now(),
+  decided_at timestamptz,
+  check (to_day >= from_day and to_day - from_day <= 60)
+);
+create index if not exists i_leave_teacher on leave_requests (teacher_id, from_day desc);
+create index if not exists i_leave_status on leave_requests (status, at);
+create or replace function leave_set_name() returns trigger language plpgsql security definer set search_path = public as
+$$ begin new.teacher_name := left(coalesce((select full_name from profiles where id = new.teacher_id), ''), 80); return new; end $$;
+revoke all on function leave_set_name() from public, anon, authenticated;
+drop trigger if exists tg_leave_name on leave_requests;
+create trigger tg_leave_name before insert on leave_requests for each row execute function leave_set_name();
+alter table leave_requests enable row level security;
+drop policy if exists p_leave_read on leave_requests;
+create policy p_leave_read on leave_requests for select using ((select my_role()) = 'admin' or (teacher_id = (select auth.uid()) and account_active()));
+drop policy if exists p_leave_ins on leave_requests;
+create policy p_leave_ins on leave_requests for insert with check (
+  (select my_role()) = 'teacher' and teacher_id = (select auth.uid()) and account_active()
+  and status = 'pending' and answer = '' and decided_at is null and from_day >= current_date - 1);
+drop policy if exists p_leave_del on leave_requests;
+create policy p_leave_del on leave_requests for delete using ((select my_role()) = 'admin' or (teacher_id = (select auth.uid()) and status = 'pending' and account_active()));
+revoke all on leave_requests from public, anon, authenticated;
+grant select, insert, delete on leave_requests to authenticated;
+create or replace function decide_leave(p_id uuid, p_status text, p_answer text) returns void language plpgsql security definer set search_path = public as
+$$ begin
+  if (select my_role()) is distinct from 'admin' or not account_active() then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if p_status not in ('approved', 'rejected') or char_length(coalesce(p_answer, '')) > 200 then raise exception 'bad answer' using errcode = '22023'; end if;
+  update leave_requests set status = p_status, answer = coalesce(p_answer, ''), decided_at = now() where id = p_id;
+  if not found then raise exception 'no such request' using errcode = 'P0002'; end if;
+end $$;
+revoke all on function decide_leave(uuid, text, text) from public, anon;
+grant execute on function decide_leave(uuid, text, text) to authenticated;

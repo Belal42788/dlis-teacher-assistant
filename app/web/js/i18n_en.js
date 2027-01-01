@@ -595,4 +595,10 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   gen_draft: "The draft", gen_all_placed: "All {n} lessons have a place.", gen_unplaced: "{n} lessons could not be placed", gen_unplaced_one: "{cls}: {subject} ({teacher}) is short by {n}",
   gen_again: "Try another arrangement", gen_apply: "Apply to the timetables", gen_apply_confirm: "The timetables of {n} classes will be replaced by this draft. The classes you left out stay as they are.", gen_clashes: "{n} teacher clashes with classes that were not changed. Check them in the class timetables.",
   gr_paper: "Print a paper register", rg_title: "Weekly register", rg_subject: "Subject", rg_teacher: "Teacher", rg_name: "Name",
+  lv_btn: "Ask for leave", lv_title: "Ask for leave", lv_lead: "Write the days and the reason. The administration approves or rejects, and you read the answer here.", lv_from: "From day", lv_to: "Until day (if more than one)", lv_reason: "Reason (optional)",
+  lv_send: "Send the request", lv_sent: "The request went to the administration.", lv_mine: "Your requests", lv_none_mine: "You have not asked for leave yet.", lv_take_back: "Take it back", lv_taken: "The request was taken back.",
+  lv_not_connected: "Sign in with your school account, with the internet on, to ask for leave.", lv_reply: "Administration's answer:", lv_wait_admin: "Waiting for the administration",
+  lv_s_pending: "Waiting", lv_s_approved: "Approved", lv_s_rejected: "Rejected", lv_days_n: "{n} days", lv_range: "{a} to {b}", lv_pick_day: "Choose the first day.",
+  cv_tab_leave: "Leave requests", lv_none: "No leave requests.", lv_answer_ph: "Your answer to the teacher (optional)", lv_approve: "Approve", lv_reject: "Reject", lv_arrange: "Arrange cover", lv_saved: "The answer is saved; the teacher will see it.",
+  err_leave_teachers_only: "Leave is asked for by a teacher; the administration answers it.",
 };

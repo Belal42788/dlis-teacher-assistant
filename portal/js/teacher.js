@@ -9,6 +9,7 @@ import { classesView } from "./teacher_classes.js";
 import { talkView, talkBack } from "./teacher_talk.js";
 import { newsView } from "./teacher_news.js";
 import { ladder } from "./teacher_day.js";
+import { leaveBox } from "./teacher_leave.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const num = (p) => parseFloat(p) || 0;
@@ -36,6 +37,7 @@ export function teacherBody(box, data) {
 }
 
 let tick = null;                                           // the minute hand: the ladder is drawn again each minute while he looks at it
+let lv = null;
 function weekView(box, data) {
   if (tick) clearInterval(tick);
   const now = new Date(), todayName = WEEK[now.getDay()], today = iso(now);
@@ -54,8 +56,10 @@ function weekView(box, data) {
         h("div", { class: "tt-body" }, h("b", {}, c.subject || "—"), h("small", {}, classLabel(c.class_id)),
           h("span", { class: "chip amber" }, `${c.day === today ? t("today") : dayWord(WEEK[new Date(c.day + "T12:00:00").getDay()])} · ${c.day}${c.absent ? ` · ${t("tFor")} ${c.absent}` : ""}`))))));
   };
+  lv = lv || leaveBox();      // made once: the minute redraw must not close a form he is writing in
   const draw = () => clear(box,
     h("div", { class: "card" }, h("h2", {}, icon("user"), data.name || t("teacher")), h("p", { class: "muted small" }, t("tLead"))),
+    lv,
     days.length ? [h("div", { class: "days" }, days.map((d) => h("button", { class: d === todayName ? "today" : "", "aria-pressed": String(sel === d), onclick: () => { sel = T.day = d; draw(); } }, h("span", {}, dayWord(d)), h("b", {}, String(dateOf(d).getDate())), h("small", {}, d === todayName ? t("today") : "\u00a0")))),
       ladder([...data.lessons.filter((l) => l.day === sel), ...coverOn(sel)], sel === todayName ? now.getHours() * 60 + now.getMinutes() : null), coverCard()]      // the cover list under the ladder: the ladder is what he opens the screen for
       : [h("div", { class: "empty" }, icon("timetable"), h("b", {}, t("tNone")), h("span", {}, data.old ? t("tOld") : t("tNoneHint"))), coverCard()]);

@@ -48,6 +48,7 @@ Feature files (each is a mixin of `Service`):
 | `TeacherAccountsMixin` | `app/server/teacher_accounts_service.py` | 123 |
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 402 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
+| `LeaveMixin` | `app/server/leave_service.py` | 106 |
 | `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
 | `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
 | `AnnouncementsMixin` | `app/server/announcements_service.py` | 214 |
@@ -334,6 +335,12 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/cover` | admin | `cover_overview` |
 | POST | `/api/cover` | admin | `cover_save` |
 | GET | `/api/cover/timetable` | admin | `cover_timetable` |
+| GET | `/api/leave/mine` | school | `leave_mine` |
+| POST | `/api/leave` | school | `leave_ask` |
+| POST | `/api/leave/cancel` | school | `leave_cancel` |
+| GET | `/api/leave/all` | admin | `leave_overview` |
+| GET | `/api/leave/pending` | admin | `leave_pending` |
+| POST | `/api/leave/decide` | admin | `leave_decide` |
 | GET | `/api/class-timetables` | admin | `class_timetables_overview` |
 | GET | `/api/class-timetables/generator` | admin | `class_timetables_generator_info` |
 | POST | `/api/class-timetables/generate` | admin | `class_timetables_generate` |

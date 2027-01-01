@@ -37,6 +37,7 @@ DB = {
     "thread_reads": [],
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
+DB.setdefault("leave_requests", [])
 LOSE = {"on": True}
 WEEK = {"old": False}
 TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
@@ -81,6 +82,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
         seen.append(("DELETE", self.path)); url = urllib.parse.urlparse(self.path)
         if url.path == "/rest/v1/announcements":          # a teacher deletes his own announcement
             DB["announcements"][:] = [r for r in DB["announcements"] if r.get("id") != urllib.parse.parse_qs(url.query)["id"][0][3:]]; return self._send([])
+        if url.path == "/rest/v1/leave_requests":          # he takes back his request that still waits
+            f = {k: v[0][3:] for k, v in urllib.parse.parse_qs(url.query).items()}
+            DB["leave_requests"][:] = [r for r in DB["leave_requests"] if not all(str(r.get(k)) == v for k, v in f.items())]; return self._send([])
         if url.path == "/rest/v1/grades":          # a teacher clears a box: the row of that student, week, subject and item goes
             f = {k: v[0][3:] for k, v in urllib.parse.parse_qs(url.query).items()}
             DB["grades"][:] = [r for r in DB["grades"] if not all(str(r.get(k)) == v for k, v in f.items())]; return self._send([])
@@ -94,6 +98,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
             TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
         body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/leave_requests") and ROLE["v"] == "teacher":          # the server makes the id, the name and the status
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            DB["leave_requests"].append({**body, "id": f"l{len(DB['leave_requests']) + 1}", "status": "pending", "answer": "", "at": "2026-11-30T10:00:00Z"}); return self._send([], 201)
         if self.path.startswith("/rest/v1/announcements") and ROLE["v"] == "teacher":
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             if any(r.get("id") == body["id"] for r in DB["announcements"]): return self._send({"message": "duplicate key"}, 409)
@@ -324,6 +331,21 @@ with sync_playwright() as p:
     assert pg.evaluate("[...document.querySelectorAll('.days button')].every(b => b.getBoundingClientRect().height >= 44)"), "the day buttons are big enough for a finger"; shot(pg, "14-teacher-week")
     pg.click(".days >> text=الأحد"); pg.wait_for_selector(".lad-card >> text=Math"); assert pg.locator(".lad-slot.now, .lad-slot.over").count() == 0, "a day that is not today has no running or finished lessons"
     pg.click(".days >> text=الاثنين")
+    # leave: the button and the answers he has not read, the form, a request that waits, taking it back
+    DB["leave_requests"][:] = [{"id": "l0", "from_day": "2026-12-01", "to_day": "2026-12-02", "reason": "trip", "status": "approved", "answer": "Have a good trip", "at": "2026-11-29T10:00:00Z"}]; seen.clear()
+    pg.reload(); pg.wait_for_selector(".btn >> text=طلب إجازة"); pg.wait_for_selector(".btn >> text=طلب إجازة >> .dot")
+    assert pg.inner_text(".btn:has-text('طلب إجازة') .dot") == "1", "one answer he has not read"; assert not pg.is_visible("text=Have a good trip"), "the form is closed until he opens it"
+    pg.click(".btn >> text=طلب إجازة"); pg.wait_for_selector("text=Have a good trip")
+    assert pg.is_hidden(".btn:has-text('طلب إجازة') .dot") and "موافقة" in pg.inner_text(".card:has-text('Have a good trip')"), "he reads the answer and the number goes"
+    pg.fill("textarea[aria-label='السبب (اختياري)']", "  my   child is ill "); pg.click(".btn.primary >> text=ابعت الطلب"); pg.wait_for_selector("text=مستني رد الإدارة")
+    post = [x for x in seen if x[0] == "POST" and "leave_requests" in x[1]][-1][2]
+    assert post == {"from_day": "2026-11-30", "to_day": "2026-11-30", "reason": "my child is ill"}, post
+    assert pg.is_visible("text=my child is ill"), "the new request is in his list"; assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (leave)"; shot(pg, "14a-teacher-leave")
+    pg.click(".btn >> text=سحب الطلب"); pg.wait_for_selector("text=الطلب اتسحب"); assert [r["id"] for r in DB["leave_requests"]] == ["l0"], "taking it back removed only the waiting one"
+    assert any(x[0] == "DELETE" and "status=eq.pending" in x[1] for x in seen), "the server is told to remove only a waiting request"
+    pg.fill("input[type=date] >> nth=1", "2026-12-05"); pg.click(".btn.primary >> text=ابعت الطلب"); pg.wait_for_selector("text=مستني رد الإدارة")
+    last = [x for x in seen if x[0] == "POST" and "leave_requests" in x[1]][-1][2]; assert (last["from_day"], last["to_day"]) == ("2026-11-30", "2026-12-05"), last
+    DB["leave_requests"][:] = []
     assert not any(s[0] == "GET" and ("/rest/v1/students" in s[1] or "/rest/v1/class_timetable" in s[1]) for s in seen), "no student list and no whole timetable is asked for"
     # his classes: what he shares with the families (files, links, notes) - added, shown or hidden, deleted - straight from the phone
     TDB.update(pubs=[], links=[], refuse=False, uploads=[], removed=[]); seen.clear()

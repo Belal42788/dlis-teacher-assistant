@@ -976,6 +976,7 @@ html[dir="ltr"] .btn { white-space: normal; }
 .bh-note.concern { border-inline-start-color: #d98a1f; }
 .bh-note.done { opacity: .65; border-inline-start-color: var(--rule); }
 .tag.warn { background: #fdecc8; color: #7a4b00; }
+.tag.ok { background: var(--green-wash); color: var(--green); }
 
 /* seating chart */
 .st-tools { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }

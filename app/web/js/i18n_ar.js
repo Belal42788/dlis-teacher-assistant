@@ -588,4 +588,10 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   gen_draft: "المسودة", gen_all_placed: "كل الـ {n} حصة لقت مكانها.", gen_unplaced: "{n} حصة ماتحطتش في مكان", gen_unplaced_one: "{cls}: {subject} ({teacher}) ناقصها {n}",
   gen_again: "جرّب ترتيب تاني", gen_apply: "طبّق على الجداول", gen_apply_confirm: "جداول {n} فصل هتتبدّل بالمسودة دي. الفصول اللي سبتها برّه بتفضل زي ما هي.", gen_clashes: "{n} تعارض لمدرسين مع فصول ماتغيّرتش. راجعها في جداول الفصول.",
   gr_paper: "طباعة سجل ورقي", rg_title: "سجل الأسبوع", rg_subject: "المادة", rg_teacher: "المدرس", rg_name: "الاسم",
+  lv_btn: "طلب إجازة", lv_title: "طلب إجازة", lv_lead: "اكتب الأيام والسبب. الإدارة هتوافق أو ترفض، وهتلاقي ردها هنا.", lv_from: "من يوم", lv_to: "لحد يوم (لو أكتر من يوم)", lv_reason: "السبب (اختياري)",
+  lv_send: "ابعت الطلب", lv_sent: "الطلب اتبعت للإدارة.", lv_mine: "طلباتك", lv_none_mine: "لسه ما طلبتش إجازة.", lv_take_back: "سحب الطلب", lv_taken: "الطلب اتسحب.",
+  lv_not_connected: "لازم تكون داخل بحساب المدرسة والنت شغال علشان تطلب إجازة.", lv_reply: "رد الإدارة:", lv_wait_admin: "مستني رد الإدارة",
+  lv_s_pending: "مستني الرد", lv_s_approved: "موافقة", lv_s_rejected: "مرفوض", lv_days_n: "{n} يوم", lv_range: "من {a} إلى {b}", lv_pick_day: "اختار اليوم الأول.",
+  cv_tab_leave: "طلبات الإجازة", lv_none: "مفيش طلبات إجازة.", lv_answer_ph: "ردك على المدرس (اختياري)", lv_approve: "موافقة", lv_reject: "رفض", lv_arrange: "رتّب بديل", lv_saved: "الرد اتسجل والمدرس هيشوفه.",
+  err_leave_teachers_only: "طلب الإجازة للمدرسين، والإدارة هي اللي بترد عليه.",
 };

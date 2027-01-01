@@ -207,13 +207,24 @@ function setGroup(g) {
 // The little number on «الرسائل»: unread MESSAGES (not conversations). The page itself reports changes straight away; the background check below keeps it up to date.
 const setUnread = (n) => { state.msgUnread = n || 0; document.querySelectorAll('.nav a[data-page="messages"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
 document.addEventListener("ms-unread", (e) => setUnread(e.detail));
-// The little number on «لوحة الإدارة»: sensitive steps by the OTHER administrators that this person has not looked at (a family linked, a new password, a role, codes printed ...).
-const setAdminUnseen = (n) => { state.adminUnseen = n || 0; document.querySelectorAll('.nav a[data-page="admin"] .nav-dot, .tab[data-group="admin"] .nav-dot').forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; }); };
+// The little numbers of the administration: on «لوحة الإدارة» the sensitive steps by the OTHER administrators that this person has not looked at (a family linked, a new password, a role,
+// codes printed ...); on «البديل» the leave requests that still wait for an answer; on the «الإدارة» tab the two together.
+const dotText = (els, n) => els.forEach((el) => { el.textContent = n > 99 ? "99+" : String(n || ""); el.hidden = !n; });
+const paintAdminDots = () => {
+  dotText(document.querySelectorAll('.nav a[data-page="admin"] .nav-dot'), state.adminUnseen || 0);
+  dotText(document.querySelectorAll('.nav a[data-page="cover"] .nav-dot'), state.leavePending || 0);
+  dotText(document.querySelectorAll('.tab[data-group="admin"] .nav-dot'), (state.adminUnseen || 0) + (state.leavePending || 0));
+};
+const setAdminUnseen = (n) => { state.adminUnseen = n || 0; paintAdminDots(); };
 document.addEventListener("ap-unseen", (e) => setAdminUnseen(e.detail));
+document.addEventListener("lv-pending", (e) => { state.leavePending = e.detail || 0; paintAdminDots(); });
 let adminTimer = null;
 function watchAdminUnseen() {
   if (adminTimer) return;
-  const check = () => api.get("/api/admin/unseen").then((d) => setAdminUnseen(d.n)).catch(() => {});
+  const check = () => {
+    api.get("/api/admin/unseen").then((d) => setAdminUnseen(d.n)).catch(() => {});
+    api.get("/api/leave/pending").then((d) => document.dispatchEvent(new CustomEvent("lv-pending", { detail: d.n }))).catch(() => {});
+  };
   check(); adminTimer = setInterval(check, 2 * 60 * 1000);
 }
 let unreadTimer = null, noticeSeq = null;
@@ -258,7 +269,7 @@ function paintNet(c) {
 }
 function drawShell() {
   const s = state.settings;
-  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" ? h("b", { class: "nav-dot", hidden: true }) : null);
+  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" || p.id === "cover" ? h("b", { class: "nav-dot", hidden: true }) : null);
   root.replaceChildren(h("div", { class: "shell" },
     h("button", { class: "skip", type: "button", onClick: () => document.getElementById("main")?.focus() }, t("skip_main")),
     h("header", { class: "top" },

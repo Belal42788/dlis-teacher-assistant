@@ -3,6 +3,7 @@ import { api, guarded } from "../api.js";
 import { t } from "../i18n.js";
 import { state } from "../state.js";
 import { dayName, fmt12, todayIso } from "../labels.js";
+import { rangeText, statusTag } from "../components/leave_dialog.js";
 
 // «البديل»: the administration says which teacher is absent on a day, sees that teacher's lessons of the day with the teachers who are FREE at each lesson's time,
 // picks one per lesson and saves. The substitute then has the lesson on his Today page, and the class's families see it in the timetable.
@@ -17,6 +18,13 @@ export async function renderCover(root) {
     return;
   }
   let tab = "cover", dirty = false;
+  // the leave requests (a server that has not had the leave part of schema.sql yet simply shows none); the number is also the little number on the menu
+  let leave = { items: [], pending: 0 };
+  async function loadLeave() {
+    try { leave = await api.get("/api/leave/all"); } catch { leave = { items: [], pending: 0 }; }
+    document.dispatchEvent(new CustomEvent("lv-pending", { detail: leave.pending }));
+  }
+  await loadLeave();
   state.isDirty = () => dirty;
   const teacherOptions = () => [h("option", { value: "" }, t("cv_choose_teacher")), ov.teachers.map((n) => h("option", { value: n }, n))];
 
@@ -83,9 +91,33 @@ export async function renderCover(root) {
 
   const body = h("div", { class: "panel" });
   const tabs = h("div", { class: "row bk-tabs", role: "tablist" });
+  // ---------- tab 3: leave requests: answer each one (the teacher reads the answer), or go straight to arranging the cover for those days
+  function leavePane() {
+    if (!leave.items.length) return h("p", { class: "muted" }, t("lv_none"));
+    return h("div", { class: "grid-gap" }, leave.items.map((r) => {
+      const answer = h("input", { type: "text", maxlength: 200, value: r.answer, placeholder: t("lv_answer_ph"), "aria-label": t("lv_answer_ph") });
+      const decide = (status) => async () => {
+        if (!(await guarded(() => api.post("/api/leave/decide", { id: r.id, status, answer: answer.value })))) return;
+        toast(t("lv_saved")); await loadLeave(); show();
+      };
+      const arrange = () => {
+        date.value = r.from_day < todayIso() ? todayIso() : r.from_day;
+        absent.value = ov.teachers.includes(r.teacher_name) ? r.teacher_name : "";
+        tab = "cover"; show(); load();
+      };
+      return h("div", { class: "card" },
+        h("div", { class: "row" }, h("b", {}, r.teacher_name), statusTag(r.status), h("span", { class: "grow" }), h("span", { class: "small muted" }, rangeText(r))),
+        r.reason ? h("p", {}, r.reason) : null,
+        h("div", { class: "row" }, answer,
+          h("button", { class: "btn primary small", type: "button", disabled: r.status === "approved" ? true : null, onClick: decide("approved") }, t("lv_approve")),
+          h("button", { class: "btn small", type: "button", disabled: r.status === "rejected" ? true : null, onClick: decide("rejected") }, t("lv_reject")),
+          r.to_day >= todayIso() ? h("button", { class: "btn small ghost", type: "button", onClick: arrange }, t("lv_arrange")) : null));
+    }));
+  }
+
   function show() {
-    tabs.replaceChildren(...[["cover", t("cv_tab_cover")], ["tt", t("cv_tab_tt")]].map(([id, label]) => h("button", { type: "button", role: "tab", class: `chip${tab === id ? " on" : ""}`, "aria-selected": String(tab === id), onClick: () => { tab = id; show(); } }, label)));
-    body.replaceChildren(tab === "cover" ? coverPane : ttPane);
+    tabs.replaceChildren(...[["cover", t("cv_tab_cover")], ["tt", t("cv_tab_tt")], ["leave", leave.pending ? `${t("cv_tab_leave")} (${leave.pending})` : t("cv_tab_leave")]].map(([id, label]) => h("button", { type: "button", role: "tab", class: `chip${tab === id ? " on" : ""}`, "aria-selected": String(tab === id), onClick: () => { tab = id; show(); } }, label)));
+    body.replaceChildren(tab === "cover" ? coverPane : tab === "tt" ? ttPane : leavePane());
   }
   show();
   root.replaceChildren(h("div", { class: "page full" }, h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav_cover")), h("p", {}, t("cv_lead")))), tabs, body));
