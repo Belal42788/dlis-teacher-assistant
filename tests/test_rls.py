@@ -1549,6 +1549,42 @@ class TestServerRules(unittest.TestCase):
         self.ok(ADMIN, "delete from leave_requests where true;")
         self.assertEqual(self.count(ADMIN, "leave_requests"), 0)
 
+    def test_50_a_visitor_of_the_school_page_applies_and_only_the_administration_reads(self):
+        """Applications: anyone (nobody signed in) can ADD one with the columns of the form and nothing else; he reads nothing; the administration reads, marks done and deletes; a flood is refused."""
+        self.run_sql("delete from applications;")
+        ins = "insert into applications (kind, name, guardian, phone, email, want, notes) values ('%s', '%s', 'Parent', '01000000000', 'a@b.c', 'KG2', 'note');"
+        self.ok("anon", ins % ("student", "Child One"))
+        self.ok(T1, ins % ("teacher", "Teacher Two"))                                                                                # a signed-in person may apply too
+        self.assertEqual(self.count(ADMIN, "applications", "status = 'new'"), 2)                                                     # the server sets status and time
+        self.no("anon", ins % ("parent", "Child"))                                                                                   # only student or teacher
+        self.no("anon", ins % ("student", "x"))                                                                                      # a real name
+        self.no("anon", ins % ("student", "x" * 81))
+        self.no("anon", "insert into applications (kind, name, phone) values ('student', 'Child Three', '123');")                   # a phone number
+        self.no("anon", "insert into applications (kind, name, phone, notes) values ('student', 'Child Three', '01000000000', '" + "x" * 601 + "');")
+        self.no("anon", "insert into applications (kind, name, phone, status) values ('student', 'Child Three', '01000000000', 'done');")     # he sets nothing else
+        self.no("anon", "insert into applications (kind, name, phone, at) values ('student', 'Child Three', '01000000000', now() - interval '9 days');")
+        self.no("anon", "insert into applications (id, kind, name, phone) values (gen_random_uuid(), 'student', 'Child Three', '01000000000');")
+        self.no("anon", "select 1 from applications;")                                                                               # he reads nothing, not even his own
+        self.no("anon", "delete from applications;")
+        self.assertEqual(self.count(T1, "applications"), 0)                                                                          # teachers and families read none
+        self.assertEqual(self.count(P1, "applications"), 0)
+        self.untouched(T1, "delete from applications where true;")
+        self.no(T1, "update applications set status = 'done';")                                                                      # nobody updates a row directly
+        self.no(ADMIN, "update applications set status = 'done';")
+        rid = self.run_sql("select id from applications where name = 'Child One';")
+        self.no("anon", f"select set_application('{rid}', 'done');")
+        self.no(T1, f"select set_application('{rid}', 'done');")
+        self.no(ADMIN, f"select set_application('{rid}', 'gone');")
+        self.no(ADMIN, "select set_application('00000000-0000-0000-0000-000000000000', 'done');")
+        self.ok(ADMIN, f"select set_application('{rid}', 'done');")
+        self.assertEqual(self.count(ADMIN, "applications", "status = 'done'"), 1)
+        self.run_sql("insert into applications (kind, name, phone, at) select 'student', 'Bot ' || g, '01000000000', now() from generate_series(1, 58) g;")        # 60 in the last hour now
+        self.no("anon", ins % ("student", "Child Late"))                                                                             # the flood is refused ...
+        self.run_sql("update applications set at = now() - interval '2 hours' where name like 'Bot %';")
+        self.ok("anon", ins % ("student", "Child Late"))                                                                             # ... and the door opens again an hour later
+        self.ok(ADMIN, "delete from applications where true;")
+        self.assertEqual(self.count(ADMIN, "applications"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

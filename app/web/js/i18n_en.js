@@ -601,4 +601,9 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   lv_s_pending: "Waiting", lv_s_approved: "Approved", lv_s_rejected: "Rejected", lv_days_n: "{n} days", lv_range: "{a} to {b}", lv_pick_day: "Choose the first day.",
   cv_tab_leave: "Leave requests", lv_none: "No leave requests.", lv_answer_ph: "Your answer to the teacher (optional)", lv_approve: "Approve", lv_reject: "Reject", lv_arrange: "Arrange cover", lv_saved: "The answer is saved; the teacher will see it.",
   err_leave_teachers_only: "Leave is asked for by a teacher; the administration answers it.",
+  nav_applications: "Applications", apy_lead: "What was sent from the school website: places for students and jobs for teachers. Call the person, then mark it done.",
+  apy_all: "All", apy_students: "Students", apy_teachers: "Teachers", apy_kind_student: "Student", apy_kind_teacher: "Teacher", apy_new: "New", apy_done: "Done",
+  apy_grade: "Grade wanted:", apy_subject: "Subject:", apy_guardian: "Parent:", apy_phone: "Phone:", apy_email: "Email:", apy_call: "Call",
+  apy_mark_done: "Mark done", apy_mark_new: "Mark new again", apy_del: "Delete", apy_del_q: "Delete the application of \u201c{name}\u201d? It cannot come back.", apy_deleted: "Deleted.",
+  apy_none: "No applications.", apy_no_table: "The school server has not received the applications part of schema.sql yet. Run it first.",
 };

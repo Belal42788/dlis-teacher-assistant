@@ -36,6 +36,7 @@
 --   32. files a teacher adds from the phone
 --   33. announcements a teacher writes from the phone
 --   34. leave requests
+--   35. applications (school website)
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1520,3 +1521,47 @@ $$ begin
 end $$;
 revoke all on function decide_leave(uuid, text, text) from public, anon;
 grant execute on function decide_leave(uuid, text, text) to authenticated;
+
+-- ============================================================ applications (school website)
+-- A family asks for a place for a child, or a teacher asks for a job, from the public school page: nobody is signed in. The visitor can only ADD a row (the columns below, nothing else); he can read nothing.
+-- The administration reads all of them, marks one done, and deletes one it no longer needs. The server refuses a flood (60 new rows in an hour), so a bot cannot fill the table.
+create table if not exists applications (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('student', 'teacher')),
+  name text not null check (char_length(name) between 2 and 80),
+  guardian text not null default '' check (char_length(guardian) <= 80),
+  phone text not null check (char_length(phone) between 6 and 30),
+  email text not null default '' check (char_length(email) <= 100),
+  want text not null default '' check (char_length(want) <= 80),
+  notes text not null default '' check (char_length(notes) <= 600),
+  status text not null default 'new' check (status in ('new', 'done')),
+  at timestamptz not null default now()
+);
+create index if not exists i_apply_status on applications (status, at desc);
+create or replace function apply_not_a_flood() returns trigger language plpgsql security definer set search_path = public as
+$$ begin
+  if (select count(*) from applications where at > now() - interval '1 hour') >= 60 then raise exception 'too many applications, try again later' using errcode = '54000'; end if;
+  return new;
+end $$;
+revoke all on function apply_not_a_flood() from public, anon, authenticated;
+drop trigger if exists tg_apply_flood on applications;
+create trigger tg_apply_flood before insert on applications for each row execute function apply_not_a_flood();
+alter table applications enable row level security;
+drop policy if exists p_apply_ins on applications;
+create policy p_apply_ins on applications for insert to anon, authenticated with check (true);
+drop policy if exists p_apply_read on applications;
+create policy p_apply_read on applications for select to authenticated using ((select my_role()) = 'admin' and account_active());
+drop policy if exists p_apply_del on applications;
+create policy p_apply_del on applications for delete to authenticated using ((select my_role()) = 'admin' and account_active());
+revoke all on applications from public, anon, authenticated;
+grant insert (kind, name, guardian, phone, email, want, notes) on applications to anon, authenticated;
+grant select, delete on applications to authenticated;
+create or replace function set_application(p_id uuid, p_status text) returns void language plpgsql security definer set search_path = public as
+$$ begin
+  if (select my_role()) is distinct from 'admin' or not account_active() then raise exception 'only the administration can do this' using errcode = '42501'; end if;
+  if p_status not in ('new', 'done') then raise exception 'bad status' using errcode = '22023'; end if;
+  update applications set status = p_status where id = p_id;
+  if not found then raise exception 'no such application' using errcode = 'P0002'; end if;
+end $$;
+revoke all on function set_application(uuid, text) from public, anon;
+grant execute on function set_application(uuid, text) to authenticated;

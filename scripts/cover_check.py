@@ -13,7 +13,7 @@ os.environ["DLIS_APP_HOME"] = tempfile.mkdtemp(); os.environ["DLIS_NO_KEYCHAIN"]
 os.environ["DLIS_SCHOOL_DATA"] = os.path.join(root, "tests", "fixtures", "school_data")
 sys.path.insert(0, root); sys.path.insert(0, os.path.join(root, "tests"))
 from playwright.sync_api import sync_playwright
-from test_leave import LeaveServer as FakeServer      # the cover server, with the leave requests table too
+from test_apply import ApplyServer as FakeServer      # the cover server, with the leave requests and the applications tables too
 
 from app.server.http import AppServer
 from page_watch import T0, open_app, watch   # (what the browser says is printed as it happens; the app is waited for, not a fixed pause)
@@ -82,6 +82,19 @@ with sync_playwright() as p:
         pg.click(".card >> text=رتّب بديل"); pg.wait_for_selector("table.cv")
         check(pg.input_value(".ctt-bar input[type=date]") == wednesday, "the cover tab opens on the days asked for")
         check(pg.input_value(".ctt-bar select") == "Mona", "... and on that teacher")
+        # applications: new ones first and counted on the menu, done / new again, delete
+        pg.goto(base + "/#/applications"); pg.wait_for_selector(".card >> text=Mona")
+        check(pg.locator(".card").count() == 2 and "Mona" in pg.locator(".card").nth(0).inner_text(), "the new application comes first")
+        check("(1)" in pg.inner_text(".bk-tabs button >> nth=0") and "(1)" in pg.inner_text(".bk-tabs button >> nth=2"), "the tabs count the new ones, in all and in teachers")
+        pg.click(".bk-tabs button >> nth=1"); pg.wait_for_selector(".card"); check(pg.locator(".card").count() == 1 and "Omar" in pg.inner_text(".card"), "the students tab shows only students")
+        pg.click(".bk-tabs button >> nth=2"); pg.wait_for_selector(".card >> text=Mona"); check("tel:0111" in pg.get_attribute(".card a.btn", "href"), "a call link")
+        pg.screenshot(path=str(Path(tempfile.gettempdir()) / f"apply_{width}.png"))
+        pg.click(".card >> text=علّمه تم"); pg.wait_for_selector(".card .tag.ok")
+        check(fake.t["applications"][1]["status"] == "done" and "(1)" not in pg.inner_text(".bk-tabs button >> nth=2"), "done reaches the server and the count goes down")
+        pg.click(".card >> text=رجّعه جديد"); pg.wait_for_selector(".card .tag.warn")
+        pg.click(".card >> text=امسح"); pg.click(".modal >> text=امسح"); pg.wait_for_selector("text=مفيش طلبات")
+        check([r["name"] for r in fake.t["applications"]] == ["Omar"], "delete reaches the server")
+        fake.t["applications"].append({"id": "22222222-2222-4222-8222-222222222222", "kind": "teacher", "name": "Mona", "guardian": "", "phone": "0111", "email": "m@x.y", "want": "Math", "notes": "5 years", "status": "new", "at": "2026-10-26T08:00:00+00:00"})
         pg.close()
     # the substitute's side: the cover is a lesson on Today, for a class he does not teach, without the buttons that only make sense for his own classes
     s.service._covers_on = lambda iso: [{"day": iso, "class_id": "g4-a", "period": "1", "subject": "Math", "absent_name": "Mr Ali", "label_en": "Grade 4 A", "label_ar": "الصف الرابع A"}] if iso == "2026-10-28" else []

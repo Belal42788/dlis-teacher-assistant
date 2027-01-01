@@ -49,6 +49,7 @@ Feature files (each is a mixin of `Service`):
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 402 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
 | `LeaveMixin` | `app/server/leave_service.py` | 106 |
+| `ApplyMixin` | `app/server/apply_service.py` | 63 |
 | `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
 | `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
 | `AnnouncementsMixin` | `app/server/announcements_service.py` | 214 |
@@ -94,7 +95,7 @@ Feature files (each is a mixin of `Service`):
 Pages:
 
 <!-- AUTO:pages -->
-Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `cover`, `map`, `department`, `followup`, `settings`, `help`.
+Menu pages: `today`, `timetable`, `calendar`, `tasks`, `scheme`, `docs`, `library`, `chat`, `classes`, `messages`, `announcements`, `admin`, `classtt`, `cover`, `applications`, `map`, `department`, `followup`, `settings`, `help`.
 
 Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), `bank` (tab of `library`), `log` (tab of `classes`), `progress` (tab of `classes`), `grades` (tab of `classes`), `resultsadmin` (tab of `classes`), `results` (tab of `classes`), `behavior` (tab of `classes`), `seating` (tab of `classes`), `insights` (tab of `classes`).
 <!-- /AUTO:pages -->
@@ -341,6 +342,10 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | GET | `/api/leave/all` | admin | `leave_overview` |
 | GET | `/api/leave/pending` | admin | `leave_pending` |
 | POST | `/api/leave/decide` | admin | `leave_decide` |
+| GET | `/api/apply/all` | admin | `apply_overview` |
+| GET | `/api/apply/pending` | admin | `apply_pending` |
+| POST | `/api/apply/mark` | admin | `apply_mark` |
+| POST | `/api/apply/delete` | admin | `apply_delete` |
 | GET | `/api/class-timetables` | admin | `class_timetables_overview` |
 | GET | `/api/class-timetables/generator` | admin | `class_timetables_generator_info` |
 | POST | `/api/class-timetables/generate` | admin | `class_timetables_generate` |

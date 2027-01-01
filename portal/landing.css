@@ -278,3 +278,18 @@ html.lp_page{font-size:16px}
 }
 
 @media (prefers-reduced-motion:reduce){.lp_frame{transition:none!important}}
+/* ---- applications: the two cards and the form under them (js/apply.js) */
+.lp_apply{background:linear-gradient(180deg,#fff,#f4fafd);border-top:1px solid var(--lp-rule)}
+.lp_apcards{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.6rem}
+.lp_apcard{background:#fff;border:1px solid var(--lp-rule);border-radius:18px;padding:1.3rem;display:flex;flex-direction:column;gap:.6rem;align-items:flex-start}
+.lp_apcard h3{margin:0;font-size:1.2rem}.lp_apcard p{margin:0 0 .4rem;color:var(--lp-ink2);flex:1}
+.lp_apbox{margin-top:1.2rem;background:#fff;border:1px solid var(--lp-rule2);border-radius:18px;padding:1.3rem;max-width:40rem}
+.lp_apform{display:grid;gap:.9rem}.lp_apform h3{margin:0;font-size:1.25rem}
+.lp_fld{display:grid;gap:.3rem;font-weight:700;color:var(--lp-ink)}
+.lp_fld input,.lp_fld select,.lp_fld textarea{font:400 1rem var(--lp-font);color:var(--lp-ink);min-height:44px;padding:.55rem .75rem;border:1px solid var(--lp-rule2);border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
+.lp_fld textarea{resize:vertical}
+.lp_trap{position:absolute!important;inset-inline-start:-9999px;width:1px!important;height:1px!important;opacity:0}
+.lp_apsmall{margin:0;font-size:.88rem;color:var(--lp-muted)}
+.lp_apnote{min-height:1.4em;color:var(--lp-teal-dk);font-weight:700}.lp_apnote.bad{color:#a32b2b}
+.lp_apacts{display:flex;gap:.7rem;flex-wrap:wrap}
+@media (max-width:700px){.lp_apcards{grid-template-columns:1fr}}

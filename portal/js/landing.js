@@ -1,12 +1,13 @@
 "use strict";
 // The school's public page: what a visitor sees before signing in. Everything on it is public school information;
-// it asks the server for nothing.
+// it asks the server for nothing (the two application forms only ADD a row: js/apply.js).
 // The markup is the reviewed design, kept whole in landing-page.js so the page and its stylesheet stay one piece;
 // this file mounts it and gives it its behaviour. main.js puts it in #app and calls node.lpDispose() when the page
 // is replaced.
 import { LANDING_HTML } from "./landing-page.js";
 import { EN } from "./landing-en.js";
 import { state } from "./core.js";
+import { applyForm } from "./apply.js";
 
 const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -58,6 +59,15 @@ export function landing({ switchLang, openFamily }) {
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && nav && nav.hasAttribute("data-open")) { setMenu(false); if (menuBtn) menuBtn.focus(); }
   }, on);
+
+  // ------------------------------------------------------- the application forms (a family, a teacher)
+  const apBox = root.querySelector("#lp_apbox");
+  const closeApply = () => { if (apBox) { apBox.replaceChildren(); apBox.hidden = true; } };
+  root.querySelectorAll("[data-apply]").forEach((b) => b.addEventListener("click", () => {
+    if (!apBox) return;
+    apBox.replaceChildren(applyForm(b.dataset.apply, { onClose: () => { closeApply(); b.focus({ preventScroll: true }); } })); apBox.hidden = false;
+    const first = apBox.querySelector("input"); if (first) first.focus({ preventScroll: false });
+  }, on));
 
   // --------------------------------------------------------- the language pill
   const pill = root.querySelector(".lp_lang");

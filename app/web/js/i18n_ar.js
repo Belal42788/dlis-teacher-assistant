@@ -594,4 +594,9 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   lv_s_pending: "مستني الرد", lv_s_approved: "موافقة", lv_s_rejected: "مرفوض", lv_days_n: "{n} يوم", lv_range: "من {a} إلى {b}", lv_pick_day: "اختار اليوم الأول.",
   cv_tab_leave: "طلبات الإجازة", lv_none: "مفيش طلبات إجازة.", lv_answer_ph: "ردك على المدرس (اختياري)", lv_approve: "موافقة", lv_reject: "رفض", lv_arrange: "رتّب بديل", lv_saved: "الرد اتسجل والمدرس هيشوفه.",
   err_leave_teachers_only: "طلب الإجازة للمدرسين، والإدارة هي اللي بترد عليه.",
+  nav_applications: "طلبات التقديم", apy_lead: "اللي اتبعت من موقع المدرسة: طلبات التحاق طلاب وطلبات مدرسين. اتصل بصاحب الطلب وبعدين علّمه «تم».",
+  apy_all: "الكل", apy_students: "طلاب", apy_teachers: "مدرسين", apy_kind_student: "طالب", apy_kind_teacher: "مدرس", apy_new: "جديد", apy_done: "تم",
+  apy_grade: "الصف المطلوب:", apy_subject: "المادة:", apy_guardian: "ولي الأمر:", apy_phone: "التليفون:", apy_email: "الإيميل:", apy_call: "اتصل",
+  apy_mark_done: "علّمه تم", apy_mark_new: "رجّعه جديد", apy_del: "امسح", apy_del_q: "تمسح طلب «{name}»؟ مش هيرجع تاني.", apy_deleted: "اتمسح.",
+  apy_none: "مفيش طلبات.", apy_no_table: "سيرفر المدرسة لسه ما استلمش جزء الطلبات من schema.sql. شغّله الأول.",
 };

@@ -38,6 +38,8 @@ DB = {
 }
 ROT = {"on": False, "valid": set(), "n": 0}      # a server that gives a new refresh token each time and refuses a spent one, like Supabase
 DB.setdefault("leave_requests", [])
+DB.setdefault("applications", [])
+BUSY = {"v": False}
 LOSE = {"on": True}
 WEEK = {"old": False}
 TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
@@ -98,6 +100,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
             TDB["uploads"].append(urllib.parse.unquote(self.path.split("/object/files/")[1])); return self._send({"Key": "files/x"})
         body = json.loads(raw_body or b"{}"); seen.append(("POST", self.path, body))
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
+        if self.path.startswith("/rest/v1/applications"):          # the school page: nobody signed in, the server only adds the row
+            if BUSY["v"]: return self._send({"code": "54000", "message": "too many applications"}, 429)
+            DB["applications"].append(body); return self._send([], 201)
         if self.path.startswith("/rest/v1/leave_requests") and ROLE["v"] == "teacher":          # the server makes the id, the name and the status
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
             DB["leave_requests"].append({**body, "id": f"l{len(DB['leave_requests']) + 1}", "status": "pending", "answer": "", "at": "2026-11-30T10:00:00Z"}); return self._send([], 201)
@@ -540,6 +545,29 @@ with sync_playwright() as p:
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "sideways scroll at 390px"
     pg.click(".lp_lang"); pg.wait_for_selector("a[href='#contact'] >> text=Contact", state="attached"); assert not pg.locator("text=News").count() and not pg.locator("text=Lab opening").count(), "no news in English either"
     assert not errs, errs; pg.context.close(); DB["public_news"] = []
+    # ------------------------------------------------ the school page: a family and a teacher apply; nobody is signed in and only a row is added
+    seen.clear(); pg, errs = fresh(b, 390, landing=True); pg.wait_for_selector(".lp_root"); pg.wait_for_timeout(500)
+    assert not [x for x in seen if "applications" in x[1]], "the form sends nothing until it is submitted"
+    pg.click(".lp_apcard [data-apply=student]"); pg.wait_for_selector("#ap_name")
+    pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=اكتب الاسم ورقم تليفون صحيح"); assert not [x for x in seen if x[0] == "POST"], "an empty form is not sent"
+    pg.fill("#ap_name", "  عمر   أحمد "); pg.fill("#ap_guardian", "أحمد علي"); pg.select_option("#ap_want", "KG2"); pg.fill("#ap_phone", "01012345678"); pg.fill("#ap_notes", "نبدأ في سبتمبر")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (application form)"; shot(pg, "15a-apply-form")
+    pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")
+    assert DB["applications"] == [{"kind": "student", "name": "عمر أحمد", "guardian": "أحمد علي", "phone": "01012345678", "email": "", "want": "KG2", "notes": "نبدأ في سبتمبر"}], DB["applications"]
+    pg.click(".lp_apform button >> text=إغلاق"); assert pg.is_hidden("#lp_apbox"), "the form closes"
+    pg.click(".lp_apcard [data-apply=teacher]"); pg.wait_for_selector("#ap_want"); assert not pg.locator("#ap_guardian").count(), "a teacher is not asked for a parent"
+    pg.fill("#ap_name", "منى سعيد"); pg.fill("#ap_want", "رياضيات"); pg.fill("#ap_phone", "+20 111 222 3333"); pg.fill("#ap_email", "m@x.com")
+    pg.evaluate("document.querySelector('.lp_trap').value = 'http://spam'"); pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")
+    assert len(DB["applications"]) == 1, "a robot (the hidden box is filled) is thanked and nothing is sent"
+    pg.click(".lp_apform button >> text=إغلاق"); pg.click(".lp_apcard [data-apply=teacher]"); pg.wait_for_selector("#ap_want")
+    pg.fill("#ap_name", "منى سعيد"); pg.fill("#ap_want", "رياضيات"); pg.fill("#ap_phone", "+20 111 222 3333"); pg.fill("#ap_email", "m@x.com")
+    BUSY["v"] = True; pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=الطلبات كتير دلوقتي"); assert pg.is_enabled(".lp_apform button[type=submit]"), "he can try again"
+    BUSY["v"] = False; pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")
+    assert DB["applications"][-1] == {"kind": "teacher", "name": "منى سعيد", "guardian": "", "phone": "+20 111 222 3333", "email": "m@x.com", "want": "رياضيات", "notes": ""}, DB["applications"][-1]
+    pg.click(".lp_lang"); pg.wait_for_selector(".lp_apcard >> text=Student Admission"); pg.click(".lp_apcard [data-apply=student]"); pg.wait_for_selector("text=Student's full name")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow in English (application form)"
+    assert not [x for x in seen if x[0] in ("GET", "PATCH", "DELETE") and "applications" in x[1]], "the school page never reads or changes an application"
+    assert not errs or all("429" in x for x in errs), errs; pg.context.close(); DB["applications"].clear()
     # ------------------------------------------------ the Android back button steps back through the screens and closes the app only from the first one
     DB["threads"] = [{"id": "th1", "kind": "parent_teacher", "teacher_id": TEACHER, "student_code": "s1", "last_at": "2026-11-20T10:00:00Z"}]
     ROLE.update(v="parent", nokids=False); pg, errs = fresh(b, 390, landing=True)

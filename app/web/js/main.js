@@ -65,6 +65,7 @@ const PAGES = [
   { id: "admin", icon: "user", group: "admin", need: "admin", load: () => import("./pages/admin.js").then((m) => m.renderAdmin) },
   { id: "classtt", icon: "timetable", group: "admin", need: "admin", load: () => import("./pages/class_timetables.js").then((m) => m.renderClassTimetables) },
   { id: "cover", icon: "user", group: "admin", need: "admin", load: () => import("./pages/cover.js").then((m) => m.renderCover) },
+  { id: "applications", icon: "mail", group: "admin", need: "admin", load: () => import("./pages/applications.js").then((m) => m.renderApplications) },
   { id: "map", icon: "map", group: "school", load: () => import("./pages/map.js").then((m) => m.renderMap) },
   { id: "department", icon: "tasks", group: "school", need: "head", load: () => import("./pages/followup.js").then((m) => m.renderDepartment) },
   { id: "followup", icon: "tasks", group: "admin", need: "admin", load: () => import("./pages/followup.js").then((m) => m.renderFollowup) },
@@ -213,17 +214,20 @@ const dotText = (els, n) => els.forEach((el) => { el.textContent = n > 99 ? "99+
 const paintAdminDots = () => {
   dotText(document.querySelectorAll('.nav a[data-page="admin"] .nav-dot'), state.adminUnseen || 0);
   dotText(document.querySelectorAll('.nav a[data-page="cover"] .nav-dot'), state.leavePending || 0);
-  dotText(document.querySelectorAll('.tab[data-group="admin"] .nav-dot'), (state.adminUnseen || 0) + (state.leavePending || 0));
+  dotText(document.querySelectorAll('.nav a[data-page="applications"] .nav-dot'), state.applyNew || 0);
+  dotText(document.querySelectorAll('.tab[data-group="admin"] .nav-dot'), (state.adminUnseen || 0) + (state.leavePending || 0) + (state.applyNew || 0));
 };
 const setAdminUnseen = (n) => { state.adminUnseen = n || 0; paintAdminDots(); };
 document.addEventListener("ap-unseen", (e) => setAdminUnseen(e.detail));
 document.addEventListener("lv-pending", (e) => { state.leavePending = e.detail || 0; paintAdminDots(); });
+document.addEventListener("apply-pending", (e) => { state.applyNew = e.detail || 0; paintAdminDots(); });
 let adminTimer = null;
 function watchAdminUnseen() {
   if (adminTimer) return;
   const check = () => {
     api.get("/api/admin/unseen").then((d) => setAdminUnseen(d.n)).catch(() => {});
     api.get("/api/leave/pending").then((d) => document.dispatchEvent(new CustomEvent("lv-pending", { detail: d.n }))).catch(() => {});
+    api.get("/api/apply/pending").then((d) => document.dispatchEvent(new CustomEvent("apply-pending", { detail: d.n }))).catch(() => {});
   };
   check(); adminTimer = setInterval(check, 2 * 60 * 1000);
 }
@@ -269,7 +273,7 @@ function paintNet(c) {
 }
 function drawShell() {
   const s = state.settings;
-  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" || p.id === "cover" ? h("b", { class: "nav-dot", hidden: true }) : null);
+  const link = (p) => h("a", { href: `#/${p.id}`, "data-page": p.id, "data-group": p.group, "data-need": p.need || null, hidden: p.need ? true : null, title: t(`nav_${p.id}`) }, icon(p.icon), h("span", {}, t(`nav_${p.id}`)), p.id === "messages" || p.id === "admin" || p.id === "cover" || p.id === "applications" ? h("b", { class: "nav-dot", hidden: true }) : null);
   root.replaceChildren(h("div", { class: "shell" },
     h("button", { class: "skip", type: "button", onClick: () => document.getElementById("main")?.focus() }, t("skip_main")),
     h("header", { class: "top" },
