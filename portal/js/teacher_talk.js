@@ -2,6 +2,8 @@
 // A teacher's messages on the phone: the conversations he has with parents and students of his classes, a new conversation (class -> student -> parent or student), and the chat itself.
 // The server decides who may talk to whom (teaches_student, thread_writable); this screen only asks and shows.
 import { h, clear, icon, t, api, me, newId, fmtWhen, fmtShort, errText, toast, linkify, NetErr } from "./core.js";
+import { fitChat } from "./fit.js";
+import { onlineLine, presenceSwitch } from "./presence.js";
 import { attachPicker, sendFile, attachmentNode, withFile } from "./attach.js";
 import { classLabel, markRead, shortName } from "./data.js";
 import { T } from "./teacher.js";
@@ -47,7 +49,7 @@ export async function talkView(box, week) {
       h("span", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, kindLabel(th.kind)), h("small", { dir: "auto" }, last ? (last.body || (last.attachment_path ? t("attachPreview") : "—")) : "—")),
       last ? h("span", { class: "when" }, fmtShort(last.created_at)) : null, un ? h("span", { class: "dot" }, un > 99 ? "99+" : String(un)) : null);
   };
-  clear(box, h("div", { class: "row" }, h("p", { class: "muted small grow" }, t("tTalkLead")), h("button", { class: "btn primary small", onclick: () => { view.picking = true; T.repaint(); } }, icon("plus"), t("tTalkNew"))),
+  clear(box, h("div", { class: "row" }, h("p", { class: "muted small grow" }, t("tTalkLead")), h("button", { class: "btn primary small", onclick: () => { view.picking = true; T.repaint(); } }, icon("plus"), t("tTalkNew"))), presenceSwitch(),
     data.threads.length ? h("div", { class: "threads card tthreads" }, [...data.threads].sort(mineFirst).map(row)) : h("div", { class: "empty" }, icon("mail"), h("b", {}, t("tNoTalks")), h("span", {}, t("tNoTalksText"))));
 }
 
@@ -133,10 +135,12 @@ function chat(box, th, data) {
   const picker = attachPicker();
   const go = () => { const b = text.value.trim(), a = picker.get(); if (!b && !a) return; text.value = ""; picker.clear(); send(b, undefined, a); text.focus(); };
   text.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); go(); } });
-  clear(box, h("div", { class: "talk open" }, h("div", { class: "chat" },
+  const pane = h("div", { class: "chat" },
     h("div", { class: "chat-head" }, h("button", { class: "btn ghost small", "aria-label": t("back"), onclick: () => talkBack() }, icon("back")), h("span", { class: "avatar" }, initial(who.name)),
-      h("div", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, who.cls ? classLabel(who.cls) : "")), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
-    log, h("div", { class: "compose-wrap" }, picker.chip, h("div", { class: "compose" }, picker.input, picker.button, text, h("button", { class: "btn primary", onclick: go }, icon("send"), t("sendBtn")))))));
+      h("div", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, who.cls ? classLabel(who.cls) : ""), onlineLine(th.id, () => pane.isConnected && view.sel === th.id)), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
+    log, h("div", { class: "compose-wrap" }, picker.chip, h("div", { class: "compose" }, picker.input, picker.button, text, h("button", { class: "btn primary", onclick: go }, icon("send"), t("sendBtn")))));
+  clear(box, h("div", { class: "talk open" }, pane));
+  const unfit = fitChat(pane, log);            // the conversation fills the page; the messages scroll inside it
   log.append(h("div", { class: "empty" }, t("loading"))); pull(true);
-  timer = setInterval(() => { if (!log.isConnected) { clearInterval(timer); return; } if (!document.hidden) pull(false); }, 3000);
+  timer = setInterval(() => { if (!log.isConnected) { clearInterval(timer); unfit(); return; } if (!document.hidden) pull(false); }, 3000);
 }

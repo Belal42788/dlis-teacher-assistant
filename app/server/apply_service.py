@@ -10,12 +10,13 @@ from .leave_service import _no_table
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _COLS = "id,kind,name,guardian,phone,email,want,notes,status,at"
+_SUPPORT = ("", "none", "inclusion", "special_class")
 
 
 def _item(r: dict) -> dict:
     return {"id": str(r.get("id") or ""), "kind": "teacher" if r.get("kind") == "teacher" else "student", "name": str(r.get("name") or ""), "guardian": str(r.get("guardian") or ""),
             "phone": str(r.get("phone") or ""), "email": str(r.get("email") or ""), "want": str(r.get("want") or ""), "notes": str(r.get("notes") or ""),
-            "status": "done" if r.get("status") == "done" else "new", "at": str(r.get("at") or "")}
+            "support": r.get("support") if r.get("support") in _SUPPORT else "", "status": "done" if r.get("status") == "done" else "new", "at": str(r.get("at") or "")}
 
 
 def _id(b: dict) -> str:
@@ -30,7 +31,11 @@ class ApplyMixin:
         """{"items": [all applications, the new ones first], "new": how many are new}. A server without the table yet gives an empty list."""
         c = self._ctt_admin()
         try:
-            rows = [_item(r) for r in c.select("applications", f"select={_COLS}&order=at.desc&limit=300")]
+            try:
+                got = c.select("applications", f"select={_COLS},support&order=at.desc&limit=300")
+            except AppError:                       # a server that has not had schema.sql part 38 yet has no such column: without it
+                got = c.select("applications", f"select={_COLS}&order=at.desc&limit=300")
+            rows = [_item(r) for r in got]
         except AppError as e:
             if _no_table(e):
                 return {"items": [], "new": 0, "no_table": True}

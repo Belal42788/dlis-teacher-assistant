@@ -38,6 +38,8 @@
 --   34. leave requests
 --   35. applications (school website)
 --   36. a picture or a PDF in a message
+--   37. «online now» in a conversation
+--   38. the special-needs question on the student application
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1602,3 +1604,39 @@ create policy p_chat_read on storage.objects for select to authenticated using (
   or ((owner = (select auth.uid()) or owner_id = (select auth.uid())::text) and not chat_file_used(name))));                       -- or a file he added that no message uses yet (he must see it to remove it)
 drop policy if exists p_chat_del on storage.objects;
 create policy p_chat_del on storage.objects for delete to authenticated using (bucket_id = 'chat' and (owner = (select auth.uid()) or owner_id = (select auth.uid())::text) and not chat_file_used(name));
+
+-- ============================================================ «online now» in a conversation
+-- Each person chooses for himself whether he shows when he is online (off until he turns it on). Someone who shows it sees the other side's too; someone who hides it sees nobody's.
+-- Only the other person in a conversation you are part of can learn it, and only as yes/no (never the time). The table itself has no policy: it is read and written only by the two functions.
+create table if not exists presence (
+  user_id uuid primary key references auth.users on delete cascade,
+  last_seen timestamptz not null default now(),
+  shown boolean not null default false
+);
+alter table presence enable row level security;
+revoke all on presence from anon, authenticated;
+create or replace function presence_ping(p_shown boolean default null) returns boolean language sql volatile security definer set search_path = public as
+$$ insert into presence (user_id, last_seen, shown) values (auth.uid(), now(), coalesce(p_shown, false))
+   on conflict (user_id) do update set last_seen = now(), shown = coalesce(p_shown, presence.shown)
+   returning shown $$;
+create or replace function other_side_online(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
+$$ select coalesce((select shown from presence where user_id = auth.uid()), false)
+   and thread_writable(p_thread)
+   and exists (select 1 from threads t join presence pr on pr.shown and pr.last_seen > now() - interval '150 seconds' and pr.user_id <> auth.uid()
+     join profiles pf on pf.id = pr.user_id and pf.disabled_at is null
+     where t.id = p_thread and exists (select 1 from students s where s.code = t.student_code and s.archived_at is null) and (
+       (t.teacher_id <> auth.uid() and pr.user_id = t.teacher_id)
+       or (t.teacher_id = auth.uid() and ((t.kind = 'parent_teacher' and pr.user_id in (select parent_id from parent_students where student_code = t.student_code))
+                                      or (t.kind = 'student_teacher' and pr.user_id in (select user_id from student_accounts where student_code = t.student_code)))))) $$;
+revoke all on function presence_ping(boolean) from public, anon;
+revoke all on function other_side_online(uuid) from public, anon;
+grant execute on function presence_ping(boolean) to authenticated;
+grant execute on function other_side_online(uuid) to authenticated;
+
+-- ============================================================ the special-needs question on the student application
+-- A student's application says whether the child has special needs and which kind of place the family asks for: '' (not asked: an application made before this, or a teacher's),
+-- 'none', 'inclusion' (in the ordinary class) or 'special_class' (a class of its own).
+alter table applications add column if not exists support text not null default '';
+alter table applications drop constraint if exists applications_support_ok;
+alter table applications add constraint applications_support_ok check (support in ('', 'none', 'inclusion', 'special_class'));
+grant insert (support) on applications to anon, authenticated;

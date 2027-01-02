@@ -361,3 +361,11 @@ table.tt-week td small.tt-tag { color: #a43a31; font-weight: 600; } table.tt-wee
 .att-file small { margin-inline-start: auto; color: var(--muted); }
 .att-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-pic { display: block; margin-top: .3rem; } .att-pic img { display: block; max-width: 100%; max-height: 16rem; border-radius: 10px; border: 1px solid var(--rule); }
+/* a conversation fills the page (js/fit.js): the messages scroll inside it */
+.chat.fitted .log { max-height: none; min-height: 0; }
+.chat.fitted { min-height: 0; flex: none; }
+@media (min-width: 721px) { .talk:has(.chat.fitted) { align-items: flex-start; } .talk:has(.chat.fitted) .chat { flex: 1; } }       /* beside the list the chat takes the width; on a phone it keeps «flex: none» (else it is as tall as its messages) */
+/* «online now» */
+.online { color: #2f7541 !important; font-weight: 600; } .online i { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--green); margin-inline-end: .35rem; }
+.sw { display: flex; gap: .7rem; align-items: flex-start; padding: .6rem .9rem; margin: .5rem 0; background: #fff; border: 1px solid var(--rule); border-radius: 12px; cursor: pointer; }
+.sw input { width: 1.3rem; height: 1.3rem; margin-top: .15rem; flex: none; } .sw small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }

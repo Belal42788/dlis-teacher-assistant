@@ -20,6 +20,12 @@ class ApplyServer(LeaveServer):
         super().__init__()
         self.t["applications"] = [dict(r) for r in ROWS]
         self.sent = []
+        self.nocol = False             # a server that has not had schema.sql part 38: no column «support»
+
+    def select(self, table, query):
+        if table == "applications" and "support" in query and self.nocol:
+            raise AppError("cloud", "column applications.support does not exist", status=400)
+        return super().select(table, query)
 
     def delete(self, table, query):
         if table != "applications":
@@ -47,6 +53,15 @@ class TestApply(unittest.TestCase):
         self.assertEqual(out["new"], 1)
         self.assertEqual(self.admin.apply_pending(), {"n": 1})
         self.assertEqual(out["items"][0]["kind"], "teacher")
+
+    def test_the_special_needs_answer_is_shown_and_an_old_server_still_lists(self):
+        self.srv.t["applications"][0]["support"] = "inclusion"
+        items = {x["id"]: x for x in self.admin.apply_overview()["items"]}
+        self.assertEqual((items[ID1]["support"], items[ID2]["support"]), ("inclusion", ""))              # an application made before the question: no answer
+        self.srv.t["applications"][0]["support"] = "made up"
+        self.assertEqual({x["id"]: x for x in self.admin.apply_overview()["items"]}[ID1]["support"], "")  # nothing but the three answers
+        self.srv.nocol = True
+        self.assertEqual([x["id"] for x in self.admin.apply_overview()["items"]], [ID2, ID1])             # without the column: the list still comes
 
     def test_done_and_new_again_and_delete(self):
         self.admin.apply_mark({"id": ID2, "status": "done"})

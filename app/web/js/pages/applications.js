@@ -41,6 +41,7 @@ export async function renderApplications(root) {
           h("span", { class: "grow" }), h("span", { class: "small muted" }, when(r.at))),
         line(student ? t("apy_grade") : t("apy_subject"), r.want),
         student ? line(t("apy_guardian"), r.guardian) : null,
+        student && r.support ? line(t("apy_support"), t("apy_support_" + r.support)) : null,
         line(t("apy_phone"), r.phone, true), line(t("apy_email"), r.email, true), r.notes ? h("p", { class: "small", dir: "auto" }, r.notes) : null,
         h("div", { class: "row" },
           h("a", { class: "btn small", href: `tel:${r.phone}` }, icon("phone"), t("apy_call")),

@@ -49,7 +49,7 @@ Feature files (each is a mixin of `Service`):
 | `ClassTimetableMixin` | `app/server/class_timetable_service.py` | 402 |
 | `CoverMixin` | `app/server/cover_service.py` | 221 |
 | `LeaveMixin` | `app/server/leave_service.py` | 106 |
-| `ApplyMixin` | `app/server/apply_service.py` | 63 |
+| `ApplyMixin` | `app/server/apply_service.py` | 68 |
 | `SchoolSyncMixin` | `app/server/school_sync_service.py` | 158 |
 | `LessonChangesMixin` | `app/server/lesson_changes_service.py` | 93 |
 | `AnnouncementsMixin` | `app/server/announcements_service.py` | 214 |

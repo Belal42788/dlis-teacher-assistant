@@ -1,6 +1,8 @@
 "use strict";
 // Messages: the conversations of the child (parents' talk and the student's talk), a chat with fast refresh, new message, and the report button.
 import { h, clear, icon, t, api, me, fmtWhen, fmtShort, errText, toast, linkify, lsGet, lsSet, NetErr, newId } from "./core.js";
+import { fitChat } from "./fit.js";
+import { onlineLine, presenceSwitch } from "./presence.js";
 import { attachPicker, sendFile, attachmentNode, withFile } from "./attach.js";
 import { S, kid, kidName, teachers, teachersCopy, threadsFor, threadsCopy, markRead, MY_KIND } from "./data.js";
 
@@ -26,7 +28,7 @@ export async function viewMessages(box, ctx) {
   ctx.onBack && ctx.onBack(() => { if (!sel && !picking) return false; sel = null; picking = false; drawSide(); drawPane(); return true; });      // Android's back closes the open conversation first
   const drawSide = () => {
     root.classList.toggle("open", !!sel || picking);
-    clear(side, h("div", { class: "head" }, h("h2", {}, icon("talk"), t("messages")), h("span", { class: "grow" }), h("button", { class: "btn primary small", onclick: () => { picking = true; sel = null; drawSide(); drawPane(); } }, icon("plus"), t("newMsg"))),
+    clear(side, h("div", { class: "head" }, h("h2", {}, icon("talk"), t("messages")), h("span", { class: "grow" }), h("button", { class: "btn primary small", onclick: () => { picking = true; sel = null; drawSide(); drawPane(); } }, icon("plus"), t("newMsg"))), presenceSwitch(),
       data.threads.length ? data.threads.map((th) => {
         const last = data.last[th.id], un = data.unread[th.id];
         return h("button", { class: "thread" + (un ? " unread" : ""), "aria-current": sel === th.id ? "true" : "false", onclick: () => { sel = th.id; picking = false; drawSide(); drawPane(); } },
@@ -127,24 +129,13 @@ export async function viewMessages(box, ctx) {
     text.addEventListener("focus", () => setTimeout(() => { try { text.scrollIntoView({ block: "end" }); } catch { /* old browser */ } log.scrollTop = log.scrollHeight; }, 320));
     clear(pane,
       h("div", { class: "chat-head" }, h("button", { class: "btn ghost small only-phone", "aria-label": t("back"), onclick: () => { sel = null; drawSide(); drawPane(); } }, icon("back")), h("span", { class: "avatar" }, initial(tn)),
-        h("div", { class: "tx" }, h("b", {}, tn), h("small", {}, teacherOf(th).subjects.join("، "))), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
+        h("div", { class: "tx" }, h("b", {}, tn), h("small", {}, teacherOf(th).subjects.join("، ")), onlineLine(th.id, () => pane.isConnected && sel === th.id)), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
       h("div", { class: "note lock-note kind-note" }, icon("info"), kindNote(th.kind)),      // explains who is in the conversation; it goes once there are messages
       log,
       mine ? h("div", { class: "compose-wrap" }, picker.chip, h("div", { class: "compose" }, picker.input, picker.button, text, h("button", { class: "btn primary", onclick: send }, icon("send"), t("sendBtn"))), h("div", { class: "compose-hint" }, h("span", { class: "keys-hint" }, t("enterHint")), count)) : h("div", { class: "note lock-note" }, icon("lock"), t("readOnly").replace("{who}", who)),
       h("div", { class: "foot-note" }, icon("info"), t("watched")));
     if (all.length) add(all.splice(0)); else log.append(data.last[th.id] ? h("div", { class: "empty" }, t("loading")) : emptyBox());   // the copy shows at once; an empty conversation has nothing to load
-    // On a phone the conversation fills the screen under the top bar, so the writing box is in view at once and the keyboard pushes it up instead of covering it.
-    const fit = () => {
-      if (!pane.isConnected) return;
-      if (!matchMedia("(max-width: 720px)").matches) { pane.style.height = ""; return; }
-      const vv = window.visualViewport, vh = vv ? vv.height : innerHeight, bar = document.querySelector(".sticky")?.offsetHeight || 0;
-      pane.style.height = Math.max(240, vh - bar - 10) + "px";
-      window.scrollTo(0, Math.max(0, pane.getBoundingClientRect().top + window.scrollY - bar - 4));
-      log.scrollTop = log.scrollHeight;
-    };
-    requestAnimationFrame(fit); setTimeout(fit, 250);
-    window.visualViewport?.addEventListener("resize", fit);
-    const unfit = () => { window.visualViewport?.removeEventListener("resize", fit); pane.style.height = ""; };
+    const unfit = fitChat(pane, log);        // the conversation fills the page; the messages scroll inside it
     let busy = false;
     const pull = async (first) => {
       if (busy) return; busy = true;

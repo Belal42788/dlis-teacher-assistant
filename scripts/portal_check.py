@@ -42,6 +42,8 @@ DB.setdefault("applications", [])
 BUSY = {"v": False}
 LOSE = {"on": True}
 WEEK = {"old": False}
+PRES = {"shown": False, "other": True}          # «online now»: my own choice, and whether the other side is online
+NOSUP = {"v": False}            # a school server that has not had part 38: no «support» column on applications
 NOCOLS = {"v": False}          # a school server that has not had the newest schema: it does not know the file columns of a message
 TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": [], "chat": {}}        # what a teacher adds from the phone
 seen = []
@@ -121,6 +123,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/rest/v1/teacher_classes"): TDB["links"].append(body); return self._send([], 201)
         if self.path.startswith("/rest/v1/applications"):          # the school page: nobody signed in, the server only adds the row
             if BUSY["v"]: return self._send({"code": "54000", "message": "too many applications"}, 429)
+            if NOSUP["v"] and "support" in body: return self._send({"code": "PGRST204", "message": "Could not find the 'support' column of 'applications'"}, 400)
             DB["applications"].append(body); return self._send([], 201)
         if self.path.startswith("/rest/v1/leave_requests") and ROLE["v"] == "teacher":          # the server makes the id, the name and the status
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
@@ -150,6 +153,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
             ROT["valid"].discard(body["refresh_token"]); ROT["n"] += 1; ROT["valid"].add(f"RT{ROT['n']}")
             return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": f"RT{ROT['n']}", "expires_in": 3600, "user": {"email": "p@x.com"}})
         if "/auth/v1/signup" in self.path or "grant_type" in self.path: return self._send({"access_token": "e30." + __import__("base64").urlsafe_b64encode(json.dumps({"sub": UID()}).encode()).decode().rstrip("=") + ".x", "refresh_token": "RT", "expires_in": 3600, "user": {"email": "p@x.com"}})
+        if "/rpc/presence_ping" in self.path:
+            if body.get("p_shown") is not None: PRES["shown"] = bool(body["p_shown"])
+            return self._send(PRES["shown"])
+        if "/rpc/other_side_online" in self.path: return self._send(PRES["shown"] and PRES["other"])
         if "/rpc/my_week" in self.path:
             if WEEK["old"]: return self._send({"message": "Could not find the function"}, 404)
             return self._send({"name": "Mr Ahmed", "lessons": [
@@ -268,6 +275,15 @@ with sync_playwright() as p:
     DB["school_years"] = []
     nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector("text=Ali did well today")
     assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
+    # the conversation fills the page (the messages scroll inside it); «online now» is the person's own choice and shows only to somebody who shows his own
+    assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight + 1"), "the writing box is on the screen on a wide window too"
+    assert pg.locator(".online:visible").count() == 0 and not pg.is_checked(".sw input"), "online now is off until the person turns it on"
+    pg.check(".sw input"); pg.wait_for_function("document.querySelector('.sw input').checked"); assert PRES["shown"], "the choice reached the server"
+    pg.click(".thread"); pg.wait_for_selector(".online:visible >> text=متصل الآن")
+    PRES["other"] = False; pg.click(".thread"); pg.wait_for_timeout(500); assert pg.locator(".online:visible").count() == 0, "the other side is not online"
+    PRES["other"] = True; pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked"); assert not PRES["shown"]
+    pg.click(".thread"); pg.wait_for_timeout(500); assert pg.locator(".online:visible").count() == 0, "who hides his own sees nobody's"
+    pg.click(".thread"); pg.wait_for_selector(".compose textarea")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
     assert pg.locator(".bubble.mine .who").count() == 0, "my own message carries no label"
     pg.fill(".compose textarea", "line\n" * 5 + "end"); pg.dispatch_event(".compose textarea", "input"); assert pg.evaluate("document.querySelector('.compose textarea').offsetHeight") > 60, "the message box must grow with the text"
@@ -463,6 +479,8 @@ with sync_playwright() as p:
     mine = [m for m in DB["messages"] if m.get("attachment_name") == "homework.pdf"]; assert len(mine) == 1 and mine[0]["body"] == "" and re.fullmatch(r"th1/[0-9a-f-]{36}\.pdf", mine[0]["attachment_path"]), "a teacher sends a file from the phone: a file alone is a message"
     DB["messages"][:] = [m for m in DB["messages"] if not m.get("attachment_name")]
     pg.click(".chat-head button"); pg.wait_for_selector(".thread"); assert pg.locator(".thread .dot").count() == 0, "what he opened is read"
+    pg.check(".sw input"); pg.wait_for_function("document.querySelector('.sw input').checked"); pg.click(".thread"); pg.wait_for_selector(".chat-head .online:visible"); assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight"), "the teacher's chat fills the screen"
+    pg.click(".chat-head button"); pg.wait_for_selector(".thread"); pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked")
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=اختار الفصل"); assert pg.locator(".pick .row").count() == 3, "the classes of his week"
     pg.click(".pick .row >> text=الصف 4 A"); pg.wait_for_selector(".pick .row >> text=سارة أحمد")
     assert TDB["links"] == [{"class_id": "g4-a", "subject": "Math", "teacher_name": "Mr Ahmed"}], "the class is linked to him before he writes to its children"
@@ -613,10 +631,16 @@ with sync_playwright() as p:
     pg.click(".lp_apcard [data-apply=student]"); pg.wait_for_selector("#ap_name")
     pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=اكتب الاسم ورقم تليفون صحيح"); assert not [x for x in seen if x[0] == "POST"], "an empty form is not sent"
     pg.fill("#ap_name", "  عمر   أحمد "); pg.fill("#ap_guardian", "أحمد علي"); pg.select_option("#ap_want", "KG2"); pg.fill("#ap_phone", "01012345678"); pg.fill("#ap_notes", "نبدأ في سبتمبر")
+    pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=جاوب على سؤال الاحتياجات الخاصة"); assert not DB["applications"], "the special-needs question must be answered"
+    pg.select_option("#ap_support", "inclusion")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (application form)"; shot(pg, "15a-apply-form")
     pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")
-    assert DB["applications"] == [{"kind": "student", "name": "عمر أحمد", "guardian": "أحمد علي", "phone": "01012345678", "email": "", "want": "KG2", "notes": "نبدأ في سبتمبر"}], DB["applications"]
+    assert DB["applications"] == [{"kind": "student", "name": "عمر أحمد", "guardian": "أحمد علي", "phone": "01012345678", "email": "", "want": "KG2", "notes": "نبدأ في سبتمبر", "support": "inclusion"}], DB["applications"]
     pg.click(".lp_apform button >> text=إغلاق"); assert pg.is_hidden("#lp_apbox"), "the form closes"
+    NOSUP["v"] = True; pg.click(".lp_apcard [data-apply=student]"); pg.wait_for_selector("#ap_name")          # a server without part 38: the answer is kept in the notes
+    pg.fill("#ap_name", "سلمى خالد"); pg.select_option("#ap_want", "KG1"); pg.select_option("#ap_support", "special_class"); pg.fill("#ap_phone", "01055555555"); pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")
+    assert "support" not in DB["applications"][-1] and "فصل خاص" in DB["applications"][-1]["notes"], DB["applications"][-1]; NOSUP["v"] = False; DB["applications"].pop()
+    pg.click(".lp_apform button >> text=إغلاق")
     pg.click(".lp_apcard [data-apply=teacher]"); pg.wait_for_selector("#ap_want"); assert not pg.locator("#ap_guardian").count(), "a teacher is not asked for a parent"
     pg.fill("#ap_name", "منى سعيد"); pg.fill("#ap_want", "رياضيات"); pg.fill("#ap_phone", "+20 111 222 3333"); pg.fill("#ap_email", "m@x.com")
     pg.evaluate("document.querySelector('.lp_trap').value = 'http://spam'"); pg.click(".lp_apform button[type=submit]"); pg.wait_for_selector("text=وصلنا طلبك")

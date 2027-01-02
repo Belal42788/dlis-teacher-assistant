@@ -1,5 +1,6 @@
 "use strict";
 // The family portal: sign in, then Home / Study / Talk. One page, no build step.
+import { startPresence, stopPresence } from "./presence.js";
 import { h, clear, icon, t, state, setLang, raw, api, auth, store, me, NetErr, ended, errText, say, toast, CFG, getSize, setSize, lastEmail, lsWipe } from "./core.js";
 import "./i18n.js";
 import { S, kid, kidName, kidShort, loadAccount, forget, refreshUnread } from "./data.js";
@@ -146,7 +147,7 @@ function newPasswordScreen(access, refresh, expires) {
 }
 
 // ---------------------------------------------------------------- the page after sign in
-function signOut() { store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; if (inApp) loginScreen(false); else landingScreen(); }
+function signOut() { stopPresence(); store.set(null); lsWipe(); forget(); S.kids = []; S.role = ""; S.cur = 0; if (inApp) loginScreen(false); else landingScreen(); }
 function go(tab, sub) {
   const here = { tab: route.tab, sub: { ...route.sub } };
   if (tab !== route.tab || (sub && sub !== route.sub[tab])) { trail.push(here); if (trail.length > 30) trail.shift(); }       // what the back button returns to
@@ -236,8 +237,9 @@ async function teacherScreen() {
 async function boot() {
   clear(app, bootScreen());
   try { await loadAccount(); } catch (e) { if (e.message === "signedout") return signedOut(); return clear(app, h("main", {}, h("div", { class: "note bad" }, errText(e)), h("button", { class: "btn", onclick: boot }, t("retry")))); }
-  if (S.role === "teacher" || S.role === "admin") return teacherScreen();
+  if (S.role === "teacher" || S.role === "admin") { await startPresence(); return teacherScreen(); }
   if (S.role !== "parent" && S.role !== "student") { store.set(null); return loginScreen(false, t("staffAccount")); }
+  await startPresence();
   route.tab = "home"; trail.length = 0;
   render();
   clearInterval(poll);

@@ -1564,6 +1564,12 @@ class TestServerRules(unittest.TestCase):
         self.no("anon", "insert into applications (kind, name, phone, status) values ('student', 'Child Three', '01000000000', 'done');")     # he sets nothing else
         self.no("anon", "insert into applications (kind, name, phone, at) values ('student', 'Child Three', '01000000000', now() - interval '9 days');")
         self.no("anon", "insert into applications (id, kind, name, phone) values (gen_random_uuid(), 'student', 'Child Three', '01000000000');")
+        sup = "insert into applications (kind, name, phone, support) values ('student', 'Support %s', '01000000000', '%s');"
+        for v in ("none", "inclusion", "special_class", ""):
+            self.ok("anon", sup % (v or "blank", v))                                                                                  # the special-needs answer: one of the three, or nothing
+        self.no("anon", sup % ("bad", "a made-up answer"))
+        self.assertEqual(self.count(ADMIN, "applications", "name like 'Support %' and support = 'inclusion'"), 1)
+        self.run_sql("delete from applications where name like 'Support %';")
         self.no("anon", "select 1 from applications;")                                                                               # he reads nothing, not even his own
         self.no("anon", "delete from applications;")
         self.assertEqual(self.count(T1, "applications"), 0)                                                                          # teachers and families read none
@@ -1629,6 +1635,41 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.run_sql("select count(*) from storage.objects where bucket_id = 'chat';"), "3")
         self.no("anon", "select chat_file_used('x');")                                                                                    # only a signed-in person asks
         self.run_sql("delete from storage.objects where bucket_id = 'chat'; delete from messages where attachment_path <> '';")
+
+    def test_52_online_now_is_shown_only_to_the_other_side_of_a_conversation_and_only_if_both_show_it(self):
+        """presence_ping / other_side_online: off until a person turns it on; who shows sees, who hides sees nobody; only yes or no; only the other side of MY conversation."""
+        ping = lambda who, v="null": self.ok(who, f"select presence_ping({v});").splitlines()[-1]
+        asks = lambda who, th: self.ok(who, f"select other_side_online('{th}');").splitlines()[-1]
+        self.run_sql("delete from presence;")
+        self.assertEqual(ping(P1), "f"); self.assertEqual(ping(T1), "f")                                                                  # nobody shows anything until he chooses
+        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("f", "f"))
+        self.assertEqual(ping(T1, "true"), "t")
+        self.assertEqual(asks(P1, THREAD_P), "f")                                                                                         # the parent hides his own: he sees nobody's
+        self.assertEqual(ping(P1, "true"), "t")
+        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("t", "t"))                                                            # both show: both see
+        self.assertEqual(ping(P1), "t")                                                                                                   # a plain ping keeps the choice
+        self.assertEqual(ping(P1, "false"), "f")
+        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("f", "f"))                                                            # he hid it: he is not seen and sees nobody
+        self.assertEqual(ping(P1, "true"), "t")
+        for who in (T2, KID, S2, ADMIN):
+            self.assertEqual(ping(who, "true"), "t")
+            self.assertEqual(asks(who, THREAD_P), "f", f"{who[-2:]} is not part of this conversation")                                   # nobody else can find out if the teacher or the parent is online
+        self.assertEqual(asks(S1, THREAD_P), "f")                                                                                         # a student is not part of a parent's talk
+        self.no("anon", "select presence_ping(true);"); self.no("anon", f"select other_side_online('{THREAD_P}');")
+        for who in (P1, T1, ADMIN):
+            self.no(who, "select * from presence;"); self.no(who, "update presence set shown = true;")                                    # the table is closed: only the two functions
+        self.run_sql("update presence set last_seen = now() - interval '5 minutes' where user_id = '%s';" % T1)
+        self.assertEqual(asks(P1, THREAD_P), "f")                                                                                         # not seen for a while: not online
+        self.run_sql("update presence set last_seen = now() where user_id = '%s';" % T1)
+        self.assertEqual(asks(P1, THREAD_P), "t")
+        self.run_sql("update profiles set disabled_at = now() where id = '%s';" % T1)
+        self.assertEqual(asks(P1, THREAD_P), "f")                                                                                         # a disabled account is never shown
+        self.run_sql("update profiles set disabled_at = null where id = '%s';" % T1)
+        self.assertEqual(asks(T1, THREAD_S), "f")                                                                                         # the student (S1) does not show it
+        self.assertEqual(ping(S1, "true"), "t")
+        self.assertEqual((asks(T1, THREAD_S), asks(S1, THREAD_S)), ("t", "t"))                                                            # a student's talk: the teacher and the student
+        self.assertEqual(asks(P1, THREAD_S), "f")                                                                                         # a parent only watches a student's talk: he is not a side of it
+        self.run_sql("delete from presence;")
 
 
 if __name__ == "__main__":

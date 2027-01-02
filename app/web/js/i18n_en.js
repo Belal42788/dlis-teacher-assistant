@@ -608,4 +608,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   ms_file: "Attachment", ms_file_note: "open it on the phone or in the family portal",
   upd_now: "Update now", upd_safe: "Your data and files are not touched. The program closes and opens again by itself.",
   dz_hint_chat: "Ask the AI and write anything with it, from your own sources",
+  apy_support: "Special needs:", apy_support_none: "No", apy_support_inclusion: "Yes, inclusion in an ordinary class", apy_support_special_class: "Yes, a special class",
 };
