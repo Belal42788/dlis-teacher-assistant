@@ -140,40 +140,6 @@ class TestAi(AiCase):
         with self.assertRaises(AppError):
             self.svc.make_revision({"grade_id": "g4", "trimester": 0, "title": "x"})
 
-    def test_school_map(self):
-        m = self.svc.get_map()
-        self.assertEqual([f["name"] for f in m["floors"]], ["Ground floor", "First floor", "Second floor"])   # the school's own building
-        self.assertIn("Principal's office", [r["name"] for f in m["floors"] for r in f["rooms"]])
-        ids = [r["id"] for f in m["floors"] for r in f["rooms"]]
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(ids, [r["id"] for f in self.svc.get_map()["floors"] for r in f["rooms"]])   # ids stay the same between loads
-        bad = {"floors": [{"name": "Ground", "rooms": [{"name": "Principal", "kind": "admin", "x": 99, "y": -4, "w": 40, "h": 0, "phone": "0100 123", "bogus": 1},
-                                                      {"name": "G4A", "kind": "weird", "id": "../x"}]}]}
-        out = self.svc.put_map(bad)
-        r = out["floors"][0]["rooms"]
-        self.assertEqual((r[0]["kind"], r[0]["phone"], r[1]["kind"]), ("admin", "0100 123", "other"))
-        self.assertTrue(0 <= r[0]["x"] and r[0]["x"] + r[0]["w"] <= 24 and r[0]["h"] >= 1 and r[0]["y"] >= 0)
-        self.assertNotIn("bogus", r[0]); self.assertNotIn("/", r[1]["id"])
-        self.assertEqual(self.svc.get_map()["floors"][0]["name"], "Ground")
-        with self.assertRaises(AppError):
-            self.svc.put_map({"floors": "x"})
-
-    def test_school_map_layout_and_migration(self):
-        m = self.svc.get_map()
-        wings = {f["name"]: {w: [r["name"] for r in f["rooms"] if r["wing"] == w] for w in ("left", "center", "right")} for f in m["floors"]}
-        self.assertEqual(wings["Ground floor"], {"left": ["KG1", "KG2"], "center": [], "right": ["Photocopy office", "HR & Student affairs", "Store", "Canteen"]})
-        self.assertEqual(wings["First floor"]["center"], ["Reception"])
-        self.assertEqual(wings["First floor"]["right"], ["IT", "Art store", "Special needs class", "Grade 1"])
-        self.assertEqual(wings["Second floor"]["left"], ["Grade 11", "Grade 9", "Grade 10", "Grade 6"])
-        self.assertEqual(wings["Second floor"]["center"], ["Principal's office"])
-        # a map saved by an older version (no "version") is replaced by the new building, keeping what was typed about each room
-        old = {"floors": [{"id": "floor2", "name": "Second floor", "rooms": [{"name": "Principal's office", "kind": "admin", "person": "Mr X", "phone": "0100", "wing": "left"}]}]}
-        self.svc._need_store().write_json(self.svc._map_path(), old)
-        new = self.svc.get_map()
-        r = [r for f in new["floors"] for r in f["rooms"] if r["name"] == "Principal's office"][0]
-        self.assertEqual((r["person"], r["phone"], r["wing"]), ("Mr X", "0100", "center"))
-        self.assertEqual(new["version"], 2)
-
     def test_sources_read_pictures_and_feed_helpers(self):
         import base64, io
         from PIL import Image

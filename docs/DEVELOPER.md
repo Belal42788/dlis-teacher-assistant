@@ -25,7 +25,7 @@ Windows installer: `build_windows.bat` (needs Python and Inno Setup) or the GitH
 | `tests`, `scripts` | Unit tests; e2e, i18n check, guide builder. |
 
 ## Data (the teacher's folder, default `My DLIS`)
-`config.json`, `structure.json` (grades, classes), `schedule.json` (timetable and one-day changes), `calendar.json`, `tasks.json`, `reminders.json`, `lesson_log.json`, `plans.json` (lesson and trimester topics, slide counts), `weekly.json`, `map.json` (a copy of `resources/school_map.json` once edited), `sources.json`, `chats.json`, `ai_prompts.json`, `rooms/<class>/students.csv`, `Documents/<grade>/…docx|xlsx|csv`, `Documents/Cover_Sheets`, `Slides/…pptx`, `Exports/…zip`, `_backup/` (older copies of changed json files).
+`config.json`, `structure.json` (grades, classes), `schedule.json` (timetable and one-day changes), `calendar.json`, `tasks.json`, `reminders.json`, `lesson_log.json`, `plans.json` (lesson and trimester topics, slide counts), `weekly.json`, `sources.json`, `chats.json`, `ai_prompts.json`, `rooms/<class>/students.csv`, `Documents/<grade>/…docx|xlsx|csv`, `Documents/Cover_Sheets`, `Slides/…pptx`, `Exports/…zip`, `_backup/` (older copies of changed json files).
 
 Per computer, outside the folder (`paths.app_support_dir`): `ai.json` (AI settings; the keys themselves live in the computer's keychain - Windows Credential Manager / macOS Keychain / Linux `secret-tool` - and ai.json only holds the marker `@keychain`; `core/secret_store.py`, falls back to the file when there is no keychain), `source_pages/` (slide pictures), `slide_images/`, `error.log`. Keys never go in the data folder, so syncing it through Drive does not share them.
 
@@ -86,7 +86,6 @@ Feature files (each is a mixin of `Service`):
 | `LogMixin` | `app/server/log_service.py` | 99 |
 | `SlidesMixin` | `app/server/slides_service.py` | 373 |
 | `RevisionMixin` | `app/server/revision_service.py` | 104 |
-| `MapMixin` | `app/server/map_service.py` | 136 |
 | `SourceMixin` | `app/server/source_service.py` | 531 |
 | `WeekMixin` | `app/server/week_service.py` | 62 |
 | `WeeklyMixin` | `app/server/weekly_service.py` | 142 |
@@ -101,7 +100,7 @@ Tabs inside a menu page: `reminders` (tab of `tasks`), `tools` (tab of `docs`), 
 <!-- /AUTO:pages -->
 
 Files in the teacher's data folder: <!-- AUTO:datafiles -->
-`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_changes_pending.json`, `lesson_log.json`, `library.json`, `map.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `school_covers.json`, `school_numbers.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
+`ai_prompts.json`, `behavior.json`, `bell_schedule.json`, `calendar.json`, `chats.json`, `cloud.json`, `cloud_students.json`, `config.json`, `data_version.json`, `exam_basket.json`, `grade_parts.json`, `grades.json`, `lesson_changes_pending.json`, `lesson_log.json`, `library.json`, `parent_week.json`, `plans.json`, `question_bank.json`, `reminders.json`, `results.json`, `schedule.json`, `school_changes_seen.json`, `school_covers.json`, `school_numbers.json`, `seating.json`, `sources.json`, `structure.json`, `tasks.json`, `weekly.json`, `yearend.json` (plus `data_version.json`, written by the store).
 <!-- /AUTO:datafiles -->
 
 ## Keeping the code healthy
@@ -284,8 +283,6 @@ The server listens on 127.0.0.1 only and every request carries the secret token 
 | POST | `/api/cloud/backup/check` | local | `cloud_backup_check` |
 | POST | `/api/cloud/test` | local | `cloud_test` |
 | POST | `/api/cloud/check` | local | `cloud_check` |
-| GET | `/api/map` | local | `get_map` |
-| PUT | `/api/map` | local | `put_map` |
 | PUT | `/api/reminders` | local | `put_reminders` |
 | GET | `/api/background` | local | `get_background` |
 | PUT | `/api/background` | local | `put_background` |

@@ -148,8 +148,6 @@ ROUTES: list[Route] = [
     Route("POST", r"/api/cloud/backup/check", LOCAL, lambda s, m, b, q: s.cloud_backup_check(b)),
     Route("POST", r"/api/cloud/test", LOCAL, lambda s, m, b, q: s.cloud_test()),
     Route("POST", r"/api/cloud/check", LOCAL, lambda s, m, b, q: s.cloud_check()),
-    Route("GET", r"/api/map", LOCAL, lambda s, m, b, q: s.get_map()),
-    Route("PUT", r"/api/map", LOCAL, lambda s, m, b, q: s.put_map(b)),
     Route("PUT", r"/api/reminders", LOCAL, lambda s, m, b, q: s.put_reminders(b)),
     Route("GET", r"/api/background", LOCAL, lambda s, m, b, q: s.get_background()),
     Route("PUT", r"/api/background", LOCAL, lambda s, m, b, q: s.put_background(b)),

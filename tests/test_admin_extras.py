@@ -1,4 +1,4 @@
-"""Grade settings written by the administration, the school map (only the administration draws it) and taking an account away."""
+"""Grade settings written by the administration and taking an account away."""
 import tempfile
 import unittest
 
@@ -126,37 +126,6 @@ class TestGradeSettings(unittest.TestCase):
 
     def test_the_notice_knows_the_new_kind(self):
         self.assertIn("grades", Service._CHANGE_KINDS)
-
-
-class TestMap(unittest.TestCase):
-    MAP = {"floors": [{"id": "f1", "name": "Ground", "rooms": [{"id": "abcdef1", "name": "Office", "kind": "admin", "x": 0, "y": 0, "w": 3, "h": 3}]}]}
-
-    def test_a_connected_teacher_sees_the_schools_map_and_cannot_change_it(self):
-        srv = Server(); srv.tables["school_map"] = [{"id": 1, "map": self.MAP}]
-        svc = _svc(CONNECTED, srv)
-        m = svc.get_map()
-        self.assertEqual((m["locked"], m["floors"][0]["name"]), (True, "Ground"))
-        with self.assertRaises(AppError) as e:
-            svc.put_map(self.MAP)
-        self.assertEqual(e.exception.code, "school_managed")
-        srv.down = True                                                         # no connection: the last copy
-        self.assertEqual(svc.get_map()["floors"][0]["name"], "Ground")
-
-    def test_the_administration_draws_it_and_it_reaches_the_server(self):
-        srv = Server(); svc = _svc(ADMIN, srv)
-        first = svc.get_map()                                                    # the school has none yet: this computer's one becomes the start
-        self.assertFalse(first["locked"])
-        self.assertEqual(len(srv.tables["school_map"]), 1)
-        out = svc.put_map(self.MAP)
-        self.assertEqual((out["pushed"], srv.tables["school_map"][0]["map"]["floors"][0]["name"]), (True, "Ground"))
-        srv.down = True
-        self.assertFalse(svc.put_map(self.MAP)["pushed"])                        # saved here, and it says it did not reach the server
-
-    def test_a_teacher_alone_has_his_own_map(self):
-        svc = _svc(None, Server())
-        self.assertFalse(svc.get_map()["locked"])
-        self.assertTrue(svc.put_map(self.MAP)["pushed"])
-        self.assertEqual(svc.get_map()["floors"][0]["name"], "Ground")
 
 
 class TestDisable(unittest.TestCase):

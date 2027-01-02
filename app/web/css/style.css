@@ -428,6 +428,8 @@ details.help ol { margin: .7rem 0 .2rem; padding-inline-start: 1.4rem; display: 
 .chat-page textarea { width: 100%; }
 
 .notice { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: .7rem; align-items: center; max-width: min(560px, 92vw); padding: .7rem 1rem; border-radius: 12px; background: #fff6dd; border: 1px solid #e6c766; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.notice.update-now { top: 52px; max-width: min(640px, 94vw); padding: 1rem 1.2rem; border-width: 2px; flex-wrap: wrap; font-size: 1.05rem; }
+.update-now .upd-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
 .notice.bad { background: #fdecec; border-color: #e39a9a; }
 .page.narrow { max-width: 640px; margin: 2rem auto; }
 

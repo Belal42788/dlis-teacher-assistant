@@ -25,7 +25,6 @@ After a change run `python3 -m unittest discover -s tests`. `school_config.check
 | School calendar, trimesters and their names | `school_calendar.json` |
 | Bell times and breaks | `bell_schedule.json` |
 | Logo, app icon | `logo.png`, `icon.*` |
-| School map | `school_map.json` |
 | Word templates | the `.docx` files |
 
 ## The school server

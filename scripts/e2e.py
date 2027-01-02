@@ -562,6 +562,25 @@ try:
         late.wait_for_selector(".students li"); late.wait_for_timeout(2500)
         assert late.locator(".students li").count() >= 1 and late.evaluate("location.hash") == "#/classes", "the page opened last was painted over"
         late.close()
+        # a newer version: a clear notice opens with the program, «Update now» downloads and installs from inside it, «Later» hides it
+        up = ctx.new_page(); calls = []
+        up.route("**/api/update", lambda r: r.fulfill(json={"available": True, "enabled": True, "version": "9.9.9", "url": "https://x.test/r", "notes": "", "install": True}))
+        up.route("**/api/update/install", lambda r: (calls.append("install"), r.fulfill(json={"ok": True}))[1])
+        up.route("**/api/update/progress", lambda r: r.fulfill(json={"state": "ready", "done": 1, "total": 1, "error": ""}))
+        up.route("**/api/update/launch", lambda r: (calls.append("launch"), r.fulfill(json={"quits": True}))[1])
+        up.route("**/api/update/dismiss", lambda r: (calls.append("dismiss"), r.fulfill(json={"ok": True}))[1])
+        up.goto(url); up.wait_for_selector(".notice.update-now")
+        assert "9.9.9" in up.text_content(".notice.update-now b") and up.locator(".update-now .btn.primary").text_content().strip() == "حدّث دلوقتي", "the notice and its button"
+        up.screenshot(path=os.path.join(os.environ.get("SHOTS", "/tmp/shots"), "19a_update_notice.png"))
+        up.click(".update-now .btn.primary"); up.wait_for_timeout(1800)
+        assert calls == ["install", "launch"], calls
+        up.unroute("**/api/update/install"); up.unroute("**/api/update/launch")
+        up.route("**/api/update/install", lambda r: r.fulfill(status=502, json={"code": "update_download_failed", "message": "x"}))
+        up.reload(); up.wait_for_selector(".notice.update-now"); up.click(".update-now .btn.primary")
+        up.wait_for_selector(".update-now button:has-text('صفحة التحميل'):visible")
+        up.click(".update-now button:has-text('بعدين')"); up.wait_for_timeout(300)
+        assert up.locator(".notice.update-now").count() == 0 and calls[-1] == "dismiss", "Later hides it"
+        up.close()
         # animations: the ring around the time left is drawn, and "Animations: Off" in Settings stops all movement (and is remembered)
         mp = ctx.new_page(); mp.goto(url); mp.wait_for_selector(".shell"); mp.wait_for_selector(".slot")
         if mp.locator(".slot[data-state=now] .cd").count():

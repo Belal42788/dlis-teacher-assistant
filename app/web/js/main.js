@@ -130,19 +130,20 @@ function skeleton() {
     h("div", { class: "skel-card" }, bar("26%"), bar("90%"), bar("70%")));
 }
 
-// "A newer version is out": one quiet notice, never blocks anything, and "Later" hides it for that version.
-// In an installed program «Download and install» fetches the installer, the program checks it, closes, and the new version opens by itself.
+// "A newer version is out": a clear notice the moment the program opens, with «Update now» inside the program itself (it never blocks anything; «Later» hides it for that version).
+// In an installed program «Update now» fetches the installer, the program checks it, closes, and the new version opens by itself.
+// Where the program cannot install by itself (running from the source, or no installer for this computer) the button opens the download page instead.
 function checkForUpdate() {
   api.get("/api/update").then((u) => {
     if (!u.available) return;
     const status = h("div", { class: "small", "aria-live": "polite" });
-    const getBtn = h("button", { class: `btn small${u.install ? "" : " primary"}`, onClick: () => guarded(() => api.post("/api/open-url", { url: u.url })) }, u.install ? t("upd_page") : t("upd_get"));
-    const laterBtn = h("button", { class: "btn small", onClick: () => { api.post("/api/update/dismiss", { version: u.version }).catch(() => {}); box.remove(); } }, t("upd_later"));
-    const installBtn = u.install ? h("button", { class: "btn small primary", onClick: () => install() }, icon("download"), t("upd_install")) : null;
+    const nowBtn = h("button", { class: "btn primary", onClick: () => (u.install ? install() : guarded(() => api.post("/api/open-url", { url: u.url }))) }, icon("download"), u.install ? t("upd_now") : t("upd_get"));
+    const laterBtn = h("button", { class: "btn", onClick: () => { api.post("/api/update/dismiss", { version: u.version }).catch(() => {}); box.remove(); } }, t("upd_later"));
+    const pageBtn = h("button", { class: "btn", hidden: true, onClick: () => guarded(() => api.post("/api/open-url", { url: u.url })) }, t("upd_page"));   // shown only when the update by itself did not work
+    const busy = (on) => { for (const b of [nowBtn, laterBtn]) b.disabled = on; };
     async function install() {
-      if (!(await confirmBox(t("upd_install_confirm"), { danger: false, okLabel: t("upd_install") }))) return;
-      for (const b of [installBtn, getBtn, laterBtn]) b && (b.disabled = true);
-      const fail = (code) => { status.textContent = t(`err_${code}`); for (const b of [installBtn, getBtn, laterBtn]) b && (b.disabled = false); };
+      busy(true);
+      const fail = (code) => { status.textContent = t(`err_${code}`); pageBtn.hidden = false; busy(false); };
       try { await api.post("/api/update/install", {}); } catch (e) { return fail(e.code || "update_download_failed"); }
       for (;;) {
         await new Promise((r) => setTimeout(r, 700));
@@ -152,12 +153,14 @@ function checkForUpdate() {
         status.textContent = t("upd_downloading", { n: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0 });
       }
       status.textContent = t("upd_installing");
-      try { const r = await api.post("/api/update/launch", {}); status.textContent = r.quits ? t("upd_installing") : t("upd_mac_next"); if (!r.quits) for (const b of [installBtn, getBtn, laterBtn]) b && (b.disabled = false); }
+      try { const r = await api.post("/api/update/launch", {}); status.textContent = r.quits ? t("upd_installing") : t("upd_mac_next"); if (!r.quits) busy(false); }
       catch (e) { fail(e.code || "update_download_failed"); }
     }
-    const box = h("div", { class: "notice", role: "status" }, icon("info"),
-      h("div", { class: "grow" }, h("b", {}, t("upd_title", { v: u.version })), u.notes ? h("div", { class: "small" }, u.notes) : null, status), installBtn, getBtn, laterBtn);
+    const box = h("div", { class: "notice update-now", role: "alertdialog", "aria-label": t("upd_title", { v: u.version }) }, icon("info"),
+      h("div", { class: "grow" }, h("b", {}, t("upd_title", { v: u.version })), u.notes ? h("div", { class: "small" }, u.notes) : null,
+        u.install ? h("div", { class: "small muted" }, t("upd_safe")) : null, status), h("div", { class: "upd-btns" }, nowBtn, pageBtn, laterBtn));
     document.body.append(box);
+    nowBtn.focus();
   }).catch(() => {});
 }
 
@@ -336,7 +339,7 @@ let shownPage = null;
 const SEED = {
   today: ["/api/tasks", "/api/log/last", "/api/log"], tasks: ["/api/tasks", "/api/weekly"],
   tools: ["/api/tools"], library: ["/api/library", "/api/publications"], chat: ["/api/chats"],
-  announcements: ["/api/announcements"], followup: ["/api/cloud"], department: ["/api/cloud"], classtt: ["/api/class-timetables"], cover: ["/api/cover"], map: ["/api/map", "/api/structure"],
+  announcements: ["/api/announcements"], followup: ["/api/cloud"], department: ["/api/cloud"], classtt: ["/api/class-timetables"], cover: ["/api/cover"],
   timetable: ["/api/timetable", "/api/structure"], calendar: ["/api/calendar", "/api/school-calendar", "/api/overview"], classes: ["/api/structure"],
 };
 const prepare = (id) => { const own = readsFor(id); warm(own.length ? own : (SEED[id] || [])); };

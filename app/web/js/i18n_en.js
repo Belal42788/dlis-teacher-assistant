@@ -136,8 +136,7 @@ export default {
   locked_newer_title: "This folder was made by a newer version of the app", locked_newer_lead: "Nothing was changed. Install the newest version of the app, then open it again. Or choose another folder.",
   locked_failed_title: "The files could not be updated to this version", locked_failed_lead: "Nothing was lost: a copy of your folder was saved first (inside the hidden _backup folder). Close the app and open it again. If this repeats, press Help, then send the problem file to the developer.",
   upgraded_note: "Your files were updated to the new version. A copy of the old ones was saved first.", err_data_locked: "This folder cannot be changed by this version of the app.",
-  upd_install: "Download and install", upd_page: "Download page", upd_downloading: "Downloading… {n}%", upd_installing: "Installing. The program will close and open again by itself.", upd_mac_next: "The disk image is open. Drag the program into Applications, then open it.",
-  upd_install_confirm: "The new version will be downloaded and checked, then the program closes and the new version opens by itself. Your data and files are not touched. Continue?",
+  upd_page: "Download page", upd_downloading: "Downloading… {n}%", upd_installing: "Installing. The program will close and open again by itself.", upd_mac_next: "The disk image is open. Drag the program into Applications, then open it.",
   upd_title: "A newer version ({v}) is ready", upd_get: "Get it", upd_later: "Later", upd_set_title: "New version notice", upd_set_hint: "The app asks once a day if a newer version is out. It sends nothing about you.", upd_on: "On", upd_off: "Off",
   es_log_text: "Write the topic and the slide where you stopped. Next time you open this class, it reminds you.", lb_none_title: "No files yet", es_src_title: "No sources added yet",
   sec_short: "s",
@@ -607,4 +606,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   apy_mark_done: "Mark done", apy_mark_new: "Mark new again", apy_del: "Delete", apy_del_q: "Delete the application of \u201c{name}\u201d? It cannot come back.", apy_deleted: "Deleted.",
   apy_none: "No applications.", apy_no_table: "The school server has not received the applications part of schema.sql yet. Run it first.",
   ms_file: "Attachment", ms_file_note: "open it on the phone or in the family portal",
+  upd_now: "Update now", upd_safe: "Your data and files are not touched. The program closes and opens again by itself.",
 };
