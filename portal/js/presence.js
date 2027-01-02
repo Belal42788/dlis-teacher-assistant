@@ -1,4 +1,4 @@
-// «Online now»: each person chooses if he shows when he is online (off until he turns it on). Who shows sees the other side's too; who hides sees nobody's.
+// «Online now»: each person chooses if he shows when he is online (on until he turns it off). Who shows sees the other side's too; who hides sees nobody's.
 // The server says only yes or no, and only for the other side of a conversation the person is part of (schema.sql part 37).
 // A server without that part answers with an error: then there is no switch and nothing is shown.
 import { h, t, api, me } from "./core.js";

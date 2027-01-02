@@ -1637,16 +1637,16 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("delete from storage.objects where bucket_id = 'chat'; delete from messages where attachment_path <> '';")
 
     def test_52_online_now_is_shown_only_to_the_other_side_of_a_conversation_and_only_if_both_show_it(self):
-        """presence_ping / other_side_online: off until a person turns it on; who shows sees, who hides sees nobody; only yes or no; only the other side of MY conversation."""
+        """presence_ping / other_side_online: on until a person turns it off; who shows sees, who hides sees nobody; only yes or no; only the other side of MY conversation."""
         ping = lambda who, v="null": self.ok(who, f"select presence_ping({v});").splitlines()[-1]
         asks = lambda who, th: self.ok(who, f"select other_side_online('{th}');").splitlines()[-1]
         self.run_sql("delete from presence;")
-        self.assertEqual(ping(P1), "f"); self.assertEqual(ping(T1), "f")                                                                  # nobody shows anything until he chooses
-        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("f", "f"))
-        self.assertEqual(ping(T1, "true"), "t")
-        self.assertEqual(asks(P1, THREAD_P), "f")                                                                                         # the parent hides his own: he sees nobody's
-        self.assertEqual(ping(P1, "true"), "t")
+        self.assertEqual(ping(P1), "t"); self.assertEqual(ping(T1), "t")                                                                  # shown until he chooses otherwise
         self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("t", "t"))                                                            # both show: both see
+        self.assertEqual(ping(P1, "false"), "f")
+        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("f", "f"))                                                            # the parent hides his own: he sees nobody's, nobody sees him
+        self.assertEqual(ping(P1, "true"), "t")
+        self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("t", "t"))
         self.assertEqual(ping(P1), "t")                                                                                                   # a plain ping keeps the choice
         self.assertEqual(ping(P1, "false"), "f")
         self.assertEqual((asks(P1, THREAD_P), asks(T1, THREAD_P)), ("f", "f"))                                                            # he hid it: he is not seen and sees nobody
@@ -1665,7 +1665,8 @@ class TestServerRules(unittest.TestCase):
         self.run_sql("update profiles set disabled_at = now() where id = '%s';" % T1)
         self.assertEqual(asks(P1, THREAD_P), "f")                                                                                         # a disabled account is never shown
         self.run_sql("update profiles set disabled_at = null where id = '%s';" % T1)
-        self.assertEqual(asks(T1, THREAD_S), "f")                                                                                         # the student (S1) does not show it
+        self.assertEqual(ping(S1, "false"), "f")
+        self.assertEqual(asks(T1, THREAD_S), "f")                                                                                         # the student (S1) hides his
         self.assertEqual(ping(S1, "true"), "t")
         self.assertEqual((asks(T1, THREAD_S), asks(S1, THREAD_S)), ("t", "t"))                                                            # a student's talk: the teacher and the student
         self.assertEqual(asks(P1, THREAD_S), "f")                                                                                         # a parent only watches a student's talk: he is not a side of it

@@ -42,7 +42,7 @@ DB.setdefault("applications", [])
 BUSY = {"v": False}
 LOSE = {"on": True}
 WEEK = {"old": False}
-PRES = {"shown": False, "other": True}          # «online now»: my own choice, and whether the other side is online
+PRES = {"shown": True, "other": True}          # «online now»: my own choice, and whether the other side is online
 NOSUP = {"v": False}            # a school server that has not had part 38: no «support» column on applications
 NOCOLS = {"v": False}          # a school server that has not had the newest schema: it does not know the file columns of a message
 TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": [], "chat": {}}        # what a teacher adds from the phone
@@ -277,12 +277,12 @@ with sync_playwright() as p:
     assert pg.locator(".bubble .who").count() == 0, "no label on messages from the teacher or from me: the top of the chat already says who"; shot(pg, "06-chat")
     # the conversation fills the page (the messages scroll inside it); «online now» is the person's own choice and shows only to somebody who shows his own
     assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight + 1"), "the writing box is on the screen on a wide window too"
-    assert pg.locator(".online:visible").count() == 0 and not pg.is_checked(".sw input"), "online now is off until the person turns it on"
-    pg.check(".sw input"); pg.wait_for_function("document.querySelector('.sw input').checked"); assert PRES["shown"], "the choice reached the server"
-    pg.click(".thread"); pg.wait_for_selector(".online:visible >> text=متصل الآن")
+    assert pg.is_checked(".sw input"), "online now is on until the person turns it off"
+    pg.wait_for_selector(".online:visible >> text=متصل الآن")
     PRES["other"] = False; pg.click(".thread"); pg.wait_for_timeout(500); assert pg.locator(".online:visible").count() == 0, "the other side is not online"
-    PRES["other"] = True; pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked"); assert not PRES["shown"]
+    PRES["other"] = True; pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked"); assert not PRES["shown"], "the choice reached the server"
     pg.click(".thread"); pg.wait_for_timeout(500); assert pg.locator(".online:visible").count() == 0, "who hides his own sees nobody's"
+    pg.check(".sw input"); pg.wait_for_function("document.querySelector('.sw input').checked"); assert PRES["shown"]; pg.click(".thread"); pg.wait_for_selector(".online:visible")
     pg.click(".thread"); pg.wait_for_selector(".compose textarea")
     pg.fill(".compose textarea", "Thank you, teacher"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=Thank you, teacher")
     assert pg.locator(".bubble.mine .who").count() == 0, "my own message carries no label"
@@ -479,8 +479,8 @@ with sync_playwright() as p:
     mine = [m for m in DB["messages"] if m.get("attachment_name") == "homework.pdf"]; assert len(mine) == 1 and mine[0]["body"] == "" and re.fullmatch(r"th1/[0-9a-f-]{36}\.pdf", mine[0]["attachment_path"]), "a teacher sends a file from the phone: a file alone is a message"
     DB["messages"][:] = [m for m in DB["messages"] if not m.get("attachment_name")]
     pg.click(".chat-head button"); pg.wait_for_selector(".thread"); assert pg.locator(".thread .dot").count() == 0, "what he opened is read"
-    pg.check(".sw input"); pg.wait_for_function("document.querySelector('.sw input').checked"); pg.click(".thread"); pg.wait_for_selector(".chat-head .online:visible"); assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight"), "the teacher's chat fills the screen"
-    pg.click(".chat-head button"); pg.wait_for_selector(".thread"); pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked")
+    assert pg.is_checked(".sw input"); pg.click(".thread"); pg.wait_for_selector(".chat-head .online:visible"); assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight"), "the teacher's chat fills the screen"
+    pg.click(".chat-head button"); pg.wait_for_selector(".thread"); pg.uncheck(".sw input"); pg.wait_for_function("!document.querySelector('.sw input').checked"); PRES["shown"] = True
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=اختار الفصل"); assert pg.locator(".pick .row").count() == 3, "the classes of his week"
     pg.click(".pick .row >> text=الصف 4 A"); pg.wait_for_selector(".pick .row >> text=سارة أحمد")
     assert TDB["links"] == [{"class_id": "g4-a", "subject": "Math", "teacher_name": "Mr Ahmed"}], "the class is linked to him before he writes to its children"

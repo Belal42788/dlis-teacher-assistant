@@ -1606,17 +1606,17 @@ drop policy if exists p_chat_del on storage.objects;
 create policy p_chat_del on storage.objects for delete to authenticated using (bucket_id = 'chat' and (owner = (select auth.uid()) or owner_id = (select auth.uid())::text) and not chat_file_used(name));
 
 -- ============================================================ «online now» in a conversation
--- Each person chooses for himself whether he shows when he is online (off until he turns it on). Someone who shows it sees the other side's too; someone who hides it sees nobody's.
+-- Each person chooses for himself whether he shows when he is online (on until he turns it off). Someone who shows it sees the other side's too; someone who hides it sees nobody's.
 -- Only the other person in a conversation you are part of can learn it, and only as yes/no (never the time). The table itself has no policy: it is read and written only by the two functions.
 create table if not exists presence (
   user_id uuid primary key references auth.users on delete cascade,
   last_seen timestamptz not null default now(),
-  shown boolean not null default false
+  shown boolean not null default true
 );
 alter table presence enable row level security;
 revoke all on presence from anon, authenticated;
 create or replace function presence_ping(p_shown boolean default null) returns boolean language sql volatile security definer set search_path = public as
-$$ insert into presence (user_id, last_seen, shown) values (auth.uid(), now(), coalesce(p_shown, false))
+$$ insert into presence (user_id, last_seen, shown) values (auth.uid(), now(), coalesce(p_shown, true))
    on conflict (user_id) do update set last_seen = now(), shown = coalesce(p_shown, presence.shown)
    returning shown $$;
 create or replace function other_side_online(p_thread uuid) returns boolean language sql stable security definer set search_path = public as
