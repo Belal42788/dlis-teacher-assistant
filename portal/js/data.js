@@ -1,6 +1,7 @@
 "use strict";
 // What the portal reads from the school server, with a short cache so switching tabs does not ask again.
 import { api, apiAll, me, NetErr, state, lsGet, lsSet, t } from "./core.js";
+import { withFile } from "./attach.js";
 
 export const S = { role: "", kids: [], cur: 0, unread: 0, flash: "" };
 export const kid = () => S.kids[S.cur];
@@ -123,7 +124,7 @@ export async function threadsFor(k) {
   const ids = threads.map((x) => x.id).join(",");
   const [reads, msgs] = await Promise.all([
     api("GET", `/rest/v1/thread_reads?select=thread_id,read_at&thread_id=in.(${ids})`),
-    api("GET", `/rest/v1/messages?select=id,thread_id,sender_id,sender_role,sender_name,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=120`)]);
+    withFile(`/rest/v1/messages?select=id,thread_id,sender_id,sender_role,sender_name,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=120`)]);
   out.readAt = Object.fromEntries(reads.map((r) => [r.thread_id, r.read_at]));
   const uid = me().uid;
   msgs.forEach((m) => {

@@ -1586,5 +1586,50 @@ class TestServerRules(unittest.TestCase):
         self.assertEqual(self.count(ADMIN, "applications"), 0)
 
 
+    def test_51_a_picture_or_a_pdf_in_a_message_is_seen_only_by_those_who_see_the_message(self):
+        """The private bucket «chat»: who may add a file, who may open it, a hidden message's file, and what nobody can do."""
+        U1, U2, U3 = ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa%d" % i for i in (1, 2, 3))
+        a, b, c = f"{THREAD_P}/{U1}.png", f"{THREAD_P}/{U2}.pdf", f"{THREAD_S}/{U3}.jpg"
+        add = "insert into storage.objects (bucket_id, name, owner) values ('chat', '%s', auth.uid());"
+        self.run_sql("delete from storage.objects where bucket_id = 'chat'; delete from messages where attachment_path <> '';")
+        self.ok(P1, add % a); self.ok(T1, add % b); self.ok(S1, add % c)
+        self.no(T2, add % f"{THREAD_P}/{U3}.png"); self.no(KID, add % f"{THREAD_P}/{U3}.png"); self.no(S1, add % f"{THREAD_P}/{U3}.png")      # only somebody who may write in the conversation
+        self.no(P1, add % f"{THREAD_S}/{U3}.png"); self.no("anon", add % f"{THREAD_P}/{U3}.png")
+        for bad in (f"{THREAD_P}/{U3}.exe", f"{THREAD_P}/{U3}.html", f"{THREAD_P}/{U3}.png.exe", f"{THREAD_P}/x.png", f"{THREAD_P}/{U3}", f"x/{U3}.png", f"{U3}.png", f"{THREAD_P}/../{U3}.png"):
+            self.no(P1, add % bad)                                                                                                        # only a picture or a PDF with a made-up name
+        send = "insert into messages (thread_id, body, attachment_path, attachment_name) values ('%s', '%s', '%s', '%s') returning *;"
+        self.no(P1, send % (THREAD_P, "", "", ""))                                                                                        # still no empty message
+        self.no(P1, send % (THREAD_P, "", a, ""))                                                                                         # the file needs a name
+        self.no(P1, send % (THREAD_P, "", a, "x" * 101))
+        self.no(P1, send % (THREAD_P, "", c, "photo.jpg"))                                                                                # a file of another conversation
+        self.no(P1, send % (THREAD_P, "x" * 1001, a, "photo.png"))
+        self.no(P1, send % (THREAD_P, "", f"{THREAD_P}/{U3}.exe", "photo.exe"))
+        self.ok(P1, send % (THREAD_P, "", a, "photo.png"))                                                                                # a picture with no words
+        self.ok(T1, send % (THREAD_P, "Please read", b, "plan.pdf"))                                                                      # a teacher's PDF with words
+        self.ok(S1, send % (THREAD_S, "", c, "work.jpg"))
+        reads = lambda who, name: self.count(who, "storage.objects", f"bucket_id = 'chat' and name = '{name}'")
+        for who, want in ((P1, 1), (T1, 1), (ADMIN, 1), (KID, 0), (S2, 0), (T2, 0), (S1, 0)):
+            self.assertEqual(reads(who, a), want, f"{who[-2:]} opens the parent talk's picture")
+        for who, want in ((S1, 1), (T1, 1), (ADMIN, 1), (P1, 1), (KID, 0), (T2, 0)):           # the student's own parent watches the student's talks (read only), like the messages
+            self.assertEqual(reads(who, c), want, f"{who[-2:]} opens the student talk's picture")
+        self.no("anon", "select count(*) from storage.objects where bucket_id = 'chat';")                                                        # nobody who is not signed in opens anything
+        mid = self.run_sql(f"select id from messages where attachment_path = '{a}';")
+        self.ok(ADMIN, f"update messages set hidden = true where id = '{mid}';")                                                          # the administration hides the message: its file goes with it
+        for who, want in ((P1, 0), (T1, 0), (ADMIN, 1)):
+            self.assertEqual(reads(who, a), want, f"{who[-2:]} after hiding")
+        self.ok(ADMIN, f"update messages set hidden = false where id = '{mid}';")
+        self.assertEqual(reads(P1, a), 1)
+        self.untouched(P1, f"delete from storage.objects where name = '{a}';")                                                            # a file a message uses is not removed
+        self.untouched(P1, f"update storage.objects set name = '{THREAD_P}/{U3}.png' where name = '{a}';")                               # nor replaced
+        self.ok(P1, add % f"{THREAD_P}/{U3}.png")
+        self.assertEqual(reads(T1, f"{THREAD_P}/{U3}.png"), 0); self.assertEqual(reads(ADMIN, f"{THREAD_P}/{U3}.png"), 0)              # a file with no message yet is nobody's to read but its sender's ...
+        self.untouched(T1, f"delete from storage.objects where name = '{THREAD_P}/{U3}.png';")                                            # ... and only its sender may remove it
+        self.assertEqual(self.run_sql("select count(*) from storage.objects where bucket_id = 'chat';"), "4")
+        self.ok(P1, f"delete from storage.objects where name = '{THREAD_P}/{U3}.png';")
+        self.assertEqual(self.run_sql("select count(*) from storage.objects where bucket_id = 'chat';"), "3")
+        self.no("anon", "select chat_file_used('x');")                                                                                    # only a signed-in person asks
+        self.run_sql("delete from storage.objects where bucket_id = 'chat'; delete from messages where attachment_path <> '';")
+
+
 if __name__ == "__main__":
     unittest.main()

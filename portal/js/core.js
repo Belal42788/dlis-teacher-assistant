@@ -43,6 +43,7 @@ const ICONS = {
   timetable: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5v11M15 9.5v11M3 14.5h18"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  clip: '<path d="M20 11.5l-7.6 7.6a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.2-7.2"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 export function icon(name) {
@@ -159,6 +160,15 @@ export async function uploadFile(bucket, path, file) {
   try { res = await fetch(CFG.url + objectPath(bucket, path), { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + tok, "Content-Type": file.type || "application/octet-stream", "x-upsert": "false" }, body: file }); }
   catch { throw new NetErr(); }
   if (!res.ok) { let d = null; try { d = await res.json(); } catch { /* not json */ } const e = new Error((d && (d.message || d.error)) || "error"); e.status = res.status; throw e; }
+}
+// A private file of a conversation, as a blob (the page cannot open a private address itself: the server wants the sign-in with it).
+export async function fetchObject(bucket, path) {
+  if (!CFG.url || !CFG.key) throw new Error("notSet");
+  const tok = await token(); let res;
+  try { res = await fetch(CFG.url + objectPath(bucket, path).replace("/object/", "/object/authenticated/"), { headers: { apikey: CFG.key, Authorization: "Bearer " + tok } }); }
+  catch { throw new NetErr(); }
+  if (!res.ok) { const e = new Error("error"); e.status = res.status; throw e; }
+  return res.blob();
 }
 export async function removeFile(bucket, path) { try { await raw("DELETE", objectPath(bucket, path), undefined, await token()); } catch { /* a file that is already gone, or a moment without a network: the list row is what matters */ } }
 export const me = () => store.get() || {};

@@ -115,7 +115,7 @@ export async function renderMessages(root) {
     const bubble = (m) => h("div", { class: "ms-bubble" + (m.mine ? " mine" : "") + (m.hidden ? " hidden-msg" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") },
       // A label only where it tells something new: never on your own messages; a teacher sees one only on messages from the administration; the administration sees who wrote what
       !m.mine && (m.sender_role === "admin" || data.role === "admin") || m.hidden ? h("div", { class: "ms-who" }, !m.mine ? h("span", { class: "ms-role " + m.sender_role }, roleName(m.sender_role)) : null, !m.mine ? (m.sender_name || "") : "", m.hidden ? h("em", {}, t("ms_hidden")) : null) : null,
-      h("p", {}, ...linkify(m.body)), h("div", { class: "ms-meta" }, m.failed ? h("button", { class: "linkish", onClick: () => retry(m) }, t("ms_failed")) : h("span", {}, m.pending ? t("ms_sending") : clock(m.created_at)),
+      m.body ? h("p", {}, ...linkify(m.body)) : null, m.attachment_name || !m.body ? h("p", { class: "ms-file muted" }, `📎 ${m.attachment_name || t("ms_file")} — ${t("ms_file_note")}`) : null, h("div", { class: "ms-meta" }, m.failed ? h("button", { class: "linkish", onClick: () => retry(m) }, t("ms_failed")) : h("span", {}, m.pending ? t("ms_sending") : clock(m.created_at)),
         data.role === "admin" ? h("button", { class: "linkish", onClick: () => guarded(async () => { await api.post(`/api/messages/${m.id}/hide`, { hidden: !m.hidden }); m.hidden = !m.hidden; seen.set(m.id, bubble(m)); renderLog(); }) }, m.hidden ? t("ms_show") : t("ms_hide")) : null));
     const rows = new Map();
     let newFrom = null;       // the first message that was not read when the conversation was opened: a line is drawn above it

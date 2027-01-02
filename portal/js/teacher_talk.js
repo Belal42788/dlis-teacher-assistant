@@ -2,6 +2,7 @@
 // A teacher's messages on the phone: the conversations he has with parents and students of his classes, a new conversation (class -> student -> parent or student), and the chat itself.
 // The server decides who may talk to whom (teaches_student, thread_writable); this screen only asks and shows.
 import { h, clear, icon, t, api, me, newId, fmtWhen, fmtShort, errText, toast, linkify, NetErr } from "./core.js";
+import { attachPicker, sendFile, attachmentNode, withFile } from "./attach.js";
 import { classLabel, markRead, shortName } from "./data.js";
 import { T } from "./teacher.js";
 import { myClasses, ensureLink } from "./teacher_classes.js";
@@ -20,7 +21,7 @@ async function loadThreads() {
   const [kids, reads, msgs] = await Promise.all([
     api("GET", `/rest/v1/students?select=code,display_name,class_id&code=in.(${codes})`),
     api("GET", `/rest/v1/thread_reads?select=thread_id,read_at&thread_id=in.(${ids})`),
-    api("GET", `/rest/v1/messages?select=id,thread_id,sender_id,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=150`)]);
+    withFile(`/rest/v1/messages?select=id,thread_id,sender_id,body,created_at&thread_id=in.(${ids})&order=created_at.desc&limit=150`)]);
   kids.forEach((k) => { out.names[k.code] = { name: k.display_name || k.code, cls: k.class_id }; });
   const readAt = Object.fromEntries(reads.map((r) => [r.thread_id, r.read_at]));
   msgs.forEach((m) => {
@@ -43,7 +44,7 @@ export async function talkView(box, week) {
     const who = data.names[th.student_code] || { name: th.student_code, cls: "" }, last = data.last[th.id], un = data.unreadN[th.id];
     return h("button", { class: "thread" + (un ? " unread" : ""), onclick: () => { view.sel = th.id; T.repaint(); } },
       h("span", { class: "avatar" }, initial(who.name)),
-      h("span", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, kindLabel(th.kind)), h("small", { dir: "auto" }, last ? last.body : "—")),
+      h("span", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, kindLabel(th.kind)), h("small", { dir: "auto" }, last ? (last.body || (last.attachment_path ? t("attachPreview") : "—")) : "—")),
       last ? h("span", { class: "when" }, fmtShort(last.created_at)) : null, un ? h("span", { class: "dot" }, un > 99 ? "99+" : String(un)) : null);
   };
   clear(box, h("div", { class: "row" }, h("p", { class: "muted small grow" }, t("tTalkLead")), h("button", { class: "btn primary small", onclick: () => { view.picking = true; T.repaint(); } }, icon("plus"), t("tTalkNew"))),
@@ -91,8 +92,8 @@ function chat(box, th, data) {
   const text = h("textarea", { rows: "1", maxlength: "1000", placeholder: t("writeHere"), "aria-label": t("writeHere") });
   const bubble = (m) => {
     const own = m.sender_id === me().uid;
-    return h("div", { class: "bubble" + (own ? " mine" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") }, h("p", {}, ...linkify(m.body)),
-      h("div", { class: "meta" }, m.failed ? h("button", { onclick: () => { node.get(m.id)?.remove(); node.delete(m.id); send(m.body, m.cid); } }, t("sendFailRetry")) : h("span", {}, m.pending ? t("sending") : fmtWhen(m.created_at))));
+    return h("div", { class: "bubble" + (own ? " mine" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") }, m.body ? h("p", {}, ...linkify(m.body)) : null, attachmentNode(m),
+      h("div", { class: "meta" }, m.failed ? h("button", { onclick: () => { node.get(m.id)?.remove(); node.delete(m.id); send(m.body, m.cid, m.att, m.path); } }, t("sendFailRetry")) : h("span", {}, m.pending ? t("sending") : fmtWhen(m.created_at))));
   };
   const node = new Map();
   const add = (rows) => {
@@ -102,36 +103,40 @@ function chat(box, th, data) {
     log.scrollTop = log.scrollHeight; return fresh.some((m) => m.sender_id !== me().uid);
   };
   const show = (tmp) => { const n = bubble(tmp), old = node.get(tmp.id); old ? old.replaceWith(n) : log.append(n); node.set(tmp.id, n); log.scrollTop = log.scrollHeight; };
-  async function send(body, cid) {                // the message has its own id from the first try: a try whose answer was lost does not send it twice
-    const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), sender_id: me().uid, body, created_at: new Date().toISOString(), pending: true };
+  async function send(body, cid, att, path) {     // the message has its own id from the first try: a try whose answer was lost does not send it twice
+    const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), sender_id: me().uid, body, created_at: new Date().toISOString(), pending: true, att, path, attachment_path: att ? "pending" : "", attachment_name: att ? att.name : "" };
     if (!seen.size && !node.size) log.replaceChildren(); show(tmp);
     try {
       let r;
-      try { r = await api("POST", "/rest/v1/messages", { id: tmp.cid, thread_id: th.id, body }, { Prefer: "return=representation" }); }
+      if (att && !tmp.path) tmp.path = await sendFile(th.id, att);                // the file goes first; a second try of the same message does not send it again
+      const row = { id: tmp.cid, thread_id: th.id, body };
+      if (tmp.path) { row.attachment_path = tmp.path; row.attachment_name = att.name; }
+      try { r = await api("POST", "/rest/v1/messages", row, { Prefer: "return=representation" }); }
       catch (e) {
         if (e.status !== 409) throw e;
-        r = await api("GET", `/rest/v1/messages?select=id,sender_id,body,created_at&id=eq.${tmp.cid}&thread_id=eq.${th.id}&limit=1`);
+        r = await withFile(`/rest/v1/messages?select=id,sender_id,body,created_at&id=eq.${tmp.cid}&thread_id=eq.${th.id}&limit=1`);
         if (!r || !r.length || r[0].sender_id !== me().uid) throw e;
       }
       node.get(tmp.id)?.remove(); node.delete(tmp.id); add(r);
-    } catch (e) { tmp.pending = false; tmp.failed = true; show(tmp); toast(e instanceof NetErr ? t("sendFail") : e.status === 403 ? t("tTalkRefused") : errText(e), true); }
+    } catch (e) { tmp.pending = false; tmp.failed = true; show(tmp); toast(e instanceof NetErr ? t("sendFail") : e.status === 413 ? t("attachBig") : e.status === 403 ? t("tTalkRefused") : errText(e), true); }
   }
   const pull = async (first) => {
     if (busy) return; busy = true;
     try {
-      const rows = await api("GET", `/rest/v1/messages?select=id,sender_id,body,created_at&thread_id=eq.${th.id}${!first && last ? "&created_at=gt." + q(last) : ""}&order=created_at.${first ? "desc" : "asc"}&limit=${first ? 300 : 100}`);
+      const rows = await withFile(`/rest/v1/messages?select=id,sender_id,body,created_at&thread_id=eq.${th.id}${!first && last ? "&created_at=gt." + q(last) : ""}&order=created_at.${first ? "desc" : "asc"}&limit=${first ? 300 : 100}`);
       const got = add(first ? rows.reverse() : rows);
       if (first && !rows.length) log.replaceChildren(h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noMsgs"))));
       if (first || got) markRead(th.id).catch(() => { /* the read mark is a convenience: a lost one only keeps a number on the list a little longer */ });
     } catch (e) { if (first && !seen.size) log.replaceChildren(e instanceof NetErr ? h("div", { class: "note lock-note" }, icon("info"), t("offlineCopy")) : h("div", { class: "note bad" }, errText(e))); }
     busy = false;
   };
-  const go = () => { const b = text.value.trim(); if (!b) return; text.value = ""; send(b); text.focus(); };
+  const picker = attachPicker();
+  const go = () => { const b = text.value.trim(), a = picker.get(); if (!b && !a) return; text.value = ""; picker.clear(); send(b, undefined, a); text.focus(); };
   text.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); go(); } });
   clear(box, h("div", { class: "talk open" }, h("div", { class: "chat" },
     h("div", { class: "chat-head" }, h("button", { class: "btn ghost small", "aria-label": t("back"), onclick: () => talkBack() }, icon("back")), h("span", { class: "avatar" }, initial(who.name)),
       h("div", { class: "tx" }, h("b", {}, shortName(who.name)), h("small", {}, who.cls ? classLabel(who.cls) : "")), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
-    log, h("div", { class: "compose-wrap" }, h("div", { class: "compose" }, text, h("button", { class: "btn primary", onclick: go }, icon("send"), t("sendBtn")))))));
+    log, h("div", { class: "compose-wrap" }, picker.chip, h("div", { class: "compose" }, picker.input, picker.button, text, h("button", { class: "btn primary", onclick: go }, icon("send"), t("sendBtn")))))));
   log.append(h("div", { class: "empty" }, t("loading"))); pull(true);
   timer = setInterval(() => { if (!log.isConnected) { clearInterval(timer); return; } if (!document.hidden) pull(false); }, 3000);
 }

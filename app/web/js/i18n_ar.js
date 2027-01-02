@@ -599,4 +599,5 @@ err_ai_no_vision: "خدمة الـ AI دي مابتقراش الصور. استخ
   apy_grade: "الصف المطلوب:", apy_subject: "المادة:", apy_guardian: "ولي الأمر:", apy_phone: "التليفون:", apy_email: "الإيميل:", apy_call: "اتصل",
   apy_mark_done: "علّمه تم", apy_mark_new: "رجّعه جديد", apy_del: "امسح", apy_del_q: "تمسح طلب «{name}»؟ مش هيرجع تاني.", apy_deleted: "اتمسح.",
   apy_none: "مفيش طلبات.", apy_no_table: "سيرفر المدرسة لسه ما استلمش جزء الطلبات من schema.sql. شغّله الأول.",
+  ms_file: "مرفق", ms_file_note: "بيتفتح من التليفون أو من بوابة الأسرة",
 };

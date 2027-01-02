@@ -30,6 +30,7 @@ def make_db():
 class Fake(BaseHTTPRequestHandler):
     db: dict = {}
     seen: list = []
+    nocol = False                  # a school server that has not had the file part of schema.sql: it does not know the column
 
     def log_message(self, *a): pass
 
@@ -48,6 +49,7 @@ class Fake(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); qs = urllib.parse.parse_qs(u.query); self.seen.append(("GET", self.path))
         if u.path == "/rest/v1/profiles": return self._send([{"role": ROLE["v"], "full_name": ""}])
+        if self.nocol and "attachment_name" in u.query: return self._send({"code": "42703", "message": "column messages.attachment_name does not exist"}, 400)
         rows = self._rows(u.path.split("/rest/v1/")[1], qs)
         if "order" in qs and qs["order"][0].startswith("created_at"):
             rows.sort(key=lambda r: r["created_at"], reverse=qs["order"][0].endswith("desc"))
@@ -123,6 +125,15 @@ class TestMessages(unittest.TestCase):
         self.assertEqual((again["id"], again["body"], again["mine"]), (mid, "Once", True))
         self.assertEqual([m["body"] for m in Fake.db["messages"]].count("Once"), 1)
         self.assertEqual([m["id"] for m in self.svc.msg_thread(TH1)["messages"]].count(mid), 1)       # and the local copy shows it once
+
+    def test_a_message_with_a_file_shows_the_file_name_and_an_old_server_still_works(self):
+        Fake.db["messages"][0].update(body="", attachment_path=f"{TH1}/x.pdf", attachment_name="plan.pdf")
+        got = self.svc.msg_thread(TH1)["messages"]
+        self.assertEqual((got[0]["body"], got[0]["attachment_name"]), ("", "plan.pdf"))           # the desktop can say there is a file (it opens on the phone)
+        Fake.nocol = True; self.addCleanup(setattr, Fake, "nocol", False)
+        hub = self.svc._hub(); hub.msgs.clear(); hub.file_col = True
+        self.assertEqual(self.svc.msg_thread(TH1)["messages"][0]["body"], "")                      # no column: the messages still come, without the file name
+        self.assertFalse(hub.file_col)
 
     def test_an_id_that_belongs_to_somebody_elses_message_is_refused_and_a_bad_id_is_not_sent(self):
         with self.assertRaises(AppError) as e:

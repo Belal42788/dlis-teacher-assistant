@@ -1,6 +1,7 @@
 "use strict";
 // Messages: the conversations of the child (parents' talk and the student's talk), a chat with fast refresh, new message, and the report button.
 import { h, clear, icon, t, api, me, fmtWhen, fmtShort, errText, toast, linkify, lsGet, lsSet, NetErr, newId } from "./core.js";
+import { attachPicker, sendFile, attachmentNode, withFile } from "./attach.js";
 import { S, kid, kidName, teachers, teachersCopy, threadsFor, threadsCopy, markRead, MY_KIND } from "./data.js";
 
 const kindLabel = (k) => (k === "parent_teacher" ? t("talkParent") : t("talkStudent"));
@@ -30,7 +31,7 @@ export async function viewMessages(box, ctx) {
         const last = data.last[th.id], un = data.unread[th.id];
         return h("button", { class: "thread" + (un ? " unread" : ""), "aria-current": sel === th.id ? "true" : "false", onclick: () => { sel = th.id; picking = false; drawSide(); drawPane(); } },
           h("span", { class: "avatar" }, initial(teacherName(th))), h("span", { class: "tx" }, h("b", {}, teacherName(th), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, th.kind === "parent_teacher" ? t("parent") : t("student"))),
-            h("small", { dir: "auto" }, last ? last.body : "—")), last ? h("span", { class: "when" }, fmtShort(last.created_at)) : null, un ? h("span", { class: "dot", title: `${data.unreadN[th.id]}` }, data.unreadN[th.id] > 99 ? "99+" : String(data.unreadN[th.id] || 1)) : null);
+            h("small", { dir: "auto" }, last ? (last.body || (last.attachment_path ? t("attachPreview") : "—")) : "—")), last ? h("span", { class: "when" }, fmtShort(last.created_at)) : null, un ? h("span", { class: "dot", title: `${data.unreadN[th.id]}` }, data.unreadN[th.id] > 99 ? "99+" : String(data.unreadN[th.id] || 1)) : null);
       }) : data.wait ? h("div", { class: "empty" }, t("loading")) : h("div", { class: "empty" }, icon("mail"), h("b", {}, t("noThreads")), h("span", {}, t("noThreadsText"))));
     if (offline) side.insertBefore(h("div", { class: "note lock-note" }, icon("info"), t("offlineCopy")), side.children[1] || null);
   };
@@ -64,7 +65,7 @@ export async function viewMessages(box, ctx) {
       const b = h("div", { class: "bubble" + (own ? " mine" : "") + (m.pending ? " pending" : "") + (m.failed ? " failed" : "") },
         // A label only where it tells something new: never on your own messages, and not on the teacher whose name is already at the top of the chat
         !own && (m.sender_role === "admin" || !mine) ? h("div", { class: "who" }, h("span", { class: "r " + (m.sender_role || "") }, rn || "—"), nm) : null,
-        h("p", {}, ...linkify(m.body)),
+        m.body ? h("p", {}, ...linkify(m.body)) : null, attachmentNode(m),
         h("div", { class: "meta" }, m.failed ? h("button", { onclick: () => retry(m) }, t("sendFailRetry")) : h("span", {}, m.pending ? t("sending") : fmtWhen(m.created_at)), own || m.pending || m.failed ? null : h("button", { onclick: () => { rep.hidden = !rep.hidden; } }, icon("flag"), t("report"))), rep);
       const why = h("input", { type: "text", maxlength: "200", placeholder: t("reportWhy") });
       rep.append(why, h("button", { class: "btn small", onclick: async () => {
@@ -100,19 +101,23 @@ export async function viewMessages(box, ctx) {
       try {
         // The message has its own id from the first try. If an earlier try did arrive (its answer was lost), the server says «already there» (409): the message is then asked for, not stored again.
         let r;
-        try { r = await api("POST", "/rest/v1/messages", { id: tmp.cid, thread_id: th.id, body: tmp.body }, { Prefer: "return=representation" }); }
+        if (tmp.att && !tmp.path) tmp.path = await sendFile(th.id, tmp.att);              // the file goes first; a second try of the same message does not send it again
+        const row = { id: tmp.cid, thread_id: th.id, body: tmp.body };
+        if (tmp.path) { row.attachment_path = tmp.path; row.attachment_name = tmp.att.name; }
+        try { r = await api("POST", "/rest/v1/messages", row, { Prefer: "return=representation" }); }
         catch (e) {
           if (e.status !== 409) throw e;
-          r = await api("GET", `/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&id=eq.${tmp.cid}&thread_id=eq.${th.id}&limit=1`);
+          r = await withFile(`/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&id=eq.${tmp.cid}&thread_id=eq.${th.id}&limit=1`);
           if (!r || !r.length || r[0].sender_id !== me().uid) throw e;
         }
         nodes.get(tmp.id)?.remove(); nodes.delete(tmp.id); add(r); remember();
         threadsFor(k).then((d) => { data = d; drawSide(); }).catch(() => {});
-      } catch (e) { tmp.pending = false; tmp.failed = true; showTmp(tmp); toast(e instanceof Error && e.status ? t("sendFail") : errText(e), true); }
+      } catch (e) { tmp.pending = false; tmp.failed = true; showTmp(tmp); toast(e.status === 413 ? t("attachBig") : e instanceof Error && e.status ? t("sendFail") : errText(e), true); }
     };
-    const sendBody = (body, cid) => { if (!seen.size && !nodes.size) log.replaceChildren(); const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), sender_id: me().uid, sender_role: S.role, body, created_at: new Date().toISOString(), pending: true }; showTmp(tmp); post(tmp); };
-    const retry = (m) => { nodes.get(m.id)?.remove(); nodes.delete(m.id); sendBody(m.body, m.cid); };
-    const send = () => { const body = text.value.trim(); if (!body) return; text.value = ""; grow(); sendBody(body); text.focus(); };
+    const picker = attachPicker();
+    const sendBody = (body, cid, att, path) => { if (!seen.size && !nodes.size) log.replaceChildren(); const tmp = { id: "tmp" + (++tmpN), cid: cid || newId(), sender_id: me().uid, sender_role: S.role, body, created_at: new Date().toISOString(), pending: true, att, path, attachment_path: att ? "pending" : "", attachment_name: att ? att.name : "" }; showTmp(tmp); post(tmp); };
+    const retry = (m) => { nodes.get(m.id)?.remove(); nodes.delete(m.id); sendBody(m.body, m.cid, m.att, m.path); };
+    const send = () => { const body = text.value.trim(), att = picker.get(); if (!body && !att) return; text.value = ""; picker.clear(); grow(); sendBody(body, undefined, att); text.focus(); };
     // the box grows with what is typed (up to 8rem), and the counter shows when the 1000-character limit is near
     const count = h("span", { class: "count", hidden: true, "aria-live": "polite" });
     const grow = () => { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight + 2, 128) + "px"; const n = text.value.length; count.hidden = n < 800; count.textContent = `${n} / 1000`; count.classList.toggle("full", n >= 1000); };
@@ -125,7 +130,7 @@ export async function viewMessages(box, ctx) {
         h("div", { class: "tx" }, h("b", {}, tn), h("small", {}, teacherOf(th).subjects.join("، "))), h("span", { class: "chip " + (th.kind === "parent_teacher" ? "" : "indigo") }, kindLabel(th.kind))),
       h("div", { class: "note lock-note kind-note" }, icon("info"), kindNote(th.kind)),      // explains who is in the conversation; it goes once there are messages
       log,
-      mine ? h("div", { class: "compose-wrap" }, h("div", { class: "compose" }, text, h("button", { class: "btn primary", onclick: send }, icon("send"), t("sendBtn"))), h("div", { class: "compose-hint" }, h("span", { class: "keys-hint" }, t("enterHint")), count)) : h("div", { class: "note lock-note" }, icon("lock"), t("readOnly").replace("{who}", who)),
+      mine ? h("div", { class: "compose-wrap" }, picker.chip, h("div", { class: "compose" }, picker.input, picker.button, text, h("button", { class: "btn primary", onclick: send }, icon("send"), t("sendBtn"))), h("div", { class: "compose-hint" }, h("span", { class: "keys-hint" }, t("enterHint")), count)) : h("div", { class: "note lock-note" }, icon("lock"), t("readOnly").replace("{who}", who)),
       h("div", { class: "foot-note" }, icon("info"), t("watched")));
     if (all.length) add(all.splice(0)); else log.append(data.last[th.id] ? h("div", { class: "empty" }, t("loading")) : emptyBox());   // the copy shows at once; an empty conversation has nothing to load
     // On a phone the conversation fills the screen under the top bar, so the writing box is in view at once and the keyboard pushes it up instead of covering it.
@@ -145,7 +150,7 @@ export async function viewMessages(box, ctx) {
       if (busy) return; busy = true;
       try {
         // the first time: everything (newest 300), so a message the administration hid is gone from the copy too; afterwards only the newer ones
-        let rows = await api("GET", `/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&thread_id=eq.${th.id}${!first && last ? "&created_at=gt." + encodeURIComponent(last) : ""}&order=created_at.${first ? "desc" : "asc"}&limit=300`);
+        let rows = await withFile(`/rest/v1/messages?select=id,sender_id,sender_role,sender_name,body,created_at&thread_id=eq.${th.id}${!first && last ? "&created_at=gt." + encodeURIComponent(last) : ""}&order=created_at.${first ? "desc" : "asc"}&limit=300`);
         if (first) { rows = rows.reverse(); const ids = new Set(rows.map((m) => m.id)); if ([...seen].some((id) => !ids.has(id))) { seen.clear(); all.length = 0; last = ""; log.replaceChildren(); } }
         if (first && !rows.length && !seen.size) log.replaceChildren(emptyBox());
         const incoming = add(rows); remember();

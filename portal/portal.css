@@ -351,3 +351,13 @@ table.tt-week td small.tt-tag { color: #a43a31; font-weight: 600; } table.tt-wee
 .days button b { font-size: 1.05rem; } .days button small { font-size: .7rem; color: inherit; opacity: .85; }
 .days button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .days button.today:not([aria-pressed="true"]) { border-color: var(--indigo); border-width: 2px; }
+
+/* a picture or a PDF in a message (js/attach.js) */
+.att-btn { flex: none; min-width: 44px; padding-inline: .5rem; }
+.att-chip { display: flex; align-items: center; gap: .4rem; margin: .4rem .6rem 0; padding: .3rem .5rem; border: 1px dashed var(--rule-strong); border-radius: 10px; background: #f7fbfd; font-size: .9rem; }
+.att-chip[hidden] { display: none; }
+.att-chip .att-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-file { display: flex; align-items: center; gap: .45rem; width: 100%; margin-top: .3rem; padding: .5rem .6rem; border: 1px solid var(--rule-strong); border-radius: 10px; background: #fff; color: inherit; text-align: start; font: inherit; min-height: 44px; }
+.att-file small { margin-inline-start: auto; color: var(--muted); }
+.att-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-pic { display: block; margin-top: .3rem; } .att-pic img { display: block; max-width: 100%; max-height: 16rem; border-radius: 10px; border: 1px solid var(--rule); }

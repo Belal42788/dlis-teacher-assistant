@@ -220,6 +220,15 @@ class MsgHub:
         finally:
             self.busy.discard(tid)
 
+    def _rows_with_file(self, c, q: str) -> list:
+        """The messages with the name of their picture or PDF. A school server that has not had the newest schema does not know that column: then without it."""
+        if getattr(self, "file_col", True):
+            try:
+                return c.select("messages", q.replace("body,", "body,attachment_name,", 1))
+            except AppError:
+                self.file_col = False
+        return c.select("messages", q)
+
     def _fetch(self, tid: str, full: bool) -> None:
         c = self.svc._cloud_client()
         cols = "select=id,sender_id,sender_role,sender_name,body,hidden,created_at"
@@ -227,7 +236,7 @@ class MsgHub:
             e = self.msgs.get(tid)
         last = e["rows"][-1]["created_at"] if (e and e["rows"] and not full) else ""
         q = f"{cols}&thread_id=eq.{tid}" + (f"&created_at=gt.{_enc(last)}" if last else "") + "&order=created_at.asc&limit=500"
-        rows = c.select("messages", q)
+        rows = self._rows_with_file(c, q)
         uid = self.uid
         for m in rows:
             m["mine"] = m["sender_id"] == uid

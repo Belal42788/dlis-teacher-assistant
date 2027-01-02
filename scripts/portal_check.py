@@ -1,6 +1,6 @@
 """Opens the family portal in a real browser against a fake Supabase and checks both kinds of account:
 a parent (sign up with a code, children, grades, files by week, week plan, announcements, messages) and a student (sees the same, talks as the student)."""
-import functools, http.server, json, os, threading, urllib.parse
+import functools, http.server, json, os, re, struct, tempfile, threading, urllib.parse, zlib
 from page_watch import T0, watch
 from playwright.sync_api import sync_playwright
 
@@ -42,8 +42,15 @@ DB.setdefault("applications", [])
 BUSY = {"v": False}
 LOSE = {"on": True}
 WEEK = {"old": False}
-TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": []}        # what a teacher adds from the phone
+NOCOLS = {"v": False}          # a school server that has not had the newest schema: it does not know the file columns of a message
+TDB = {"pubs": [], "links": [], "refuse": False, "refuse_thread": False, "uploads": [], "removed": [], "chat": {}}        # what a teacher adds from the phone
 seen = []
+def png_file(w, h_):          # a plain picture of the size asked for (a camera picture is large)
+    row = b"\x00" + b"\x40\x80\xc0" * w
+    chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h_, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(row * h_)) + chunk(b"IEND", b"")
+def temp_file(name, data):
+    d = tempfile.mkdtemp(); p = os.path.join(d, name); open(p, "wb").write(data); return p
 UID = lambda: {"parent": PARENT, "student": STUDENT}.get(ROLE["v"], TEACHER)
 
 class Fake(http.server.BaseHTTPRequestHandler):
@@ -57,8 +64,15 @@ class Fake(http.server.BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("PUT", self.path, body)); self._send({"id": UID()})
     def do_GET(self):
         seen.append(("GET", self.path)); url = urllib.parse.urlparse(self.path)
+        if "/storage/v1/object/authenticated/chat/" in url.path:          # a file of a conversation: only with the sign-in
+            got = TDB["chat"].get(urllib.parse.unquote(url.path.split("/object/authenticated/chat/")[1]))
+            if not got or not self.headers.get("Authorization"): return self._send({}, 404)
+            self.send_response(200)
+            for k, v in {"Access-Control-Allow-Origin": "*", "Content-Type": got[0], "Content-Length": str(len(got[1]))}.items(): self.send_header(k, v)
+            self.end_headers(); self.wfile.write(got[1]); return
         if "/rest/v1/" not in url.path: return self._send({}, 404)          # a picture from storage
         name = url.path.split("/rest/v1/")[1]; qs = urllib.parse.parse_qs(url.query)
+        if name == "messages" and NOCOLS["v"] and "attachment_path" in url.query: return self._send({"code": "42703", "message": "column messages.attachment_path does not exist"}, 400)
         if name == "public_news":
             return self._send([r for r in DB.get("public_news", [])][:3])
         if name == "profiles": return self._send([{"role": ROLE["v"]}])
@@ -73,6 +87,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if "created_at" in qs and qs["created_at"][0].startswith("gt."): rows = [r for r in rows if r["created_at"] > qs["created_at"][0][3:]]
         if "offset" in qs: rows = rows[int(qs["offset"][0]):int(qs["offset"][0]) + min(int(qs.get("limit", ["1000"])[0]), 1000)]       # the server answers 1000 rows at most
         if name == "messages": rows.sort(key=lambda r: r["created_at"], reverse="order=created_at.desc" in url.query)
+        if name == "messages" and NOCOLS["v"]: rows = [{k: v for k, v in r.items() if not k.startswith("attachment_")} for r in rows]       # an old server has no such columns
         self._send(rows)
     def do_PATCH(self):
         n = int(self.headers.get("Content-Length", 0)); body = json.loads(self.rfile.read(n) or b"{}"); seen.append(("PATCH", self.path, body))
@@ -94,6 +109,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
         rid = urllib.parse.parse_qs(url.query).get("id", [""])[0][3:]; TDB["pubs"][:] = [r for r in TDB["pubs"] if r["id"] != rid]; self._send([])
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0)); raw_body = self.rfile.read(n)
+        if "/storage/v1/object/chat/" in self.path:
+            seen.append(("UPLOAD", self.path, len(raw_body), self.headers.get("Content-Type")))
+            if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
+            TDB["chat"][urllib.parse.unquote(self.path.split("/object/chat/")[1])] = (self.headers.get("Content-Type"), raw_body); return self._send({"Key": "chat/x"})
         if "/storage/v1/object/files/" in self.path:
             seen.append(("UPLOAD", self.path, len(raw_body), self.headers.get("Content-Type")))
             if TDB["refuse"]: return self._send({"message": "new row violates row-level security policy"}, 403)
@@ -147,7 +166,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
             row = {"id": "th-new", "kind": body["kind"], "teacher_id": body["teacher_id"], "student_code": body["student_code"], "last_at": "2026-11-24T09:00:00Z"}; DB["threads"].append(row); return self._send([row], 201)
         if "/rest/v1/messages" in self.path:
             if body.get("id") and any(m["id"] == body["id"] for m in DB["messages"]): return self._send({"code": "23505", "message": "duplicate key"}, 409)      # the same message id twice
-            row = {"id": body.get("id") or f"m{len(DB['messages']) + 1}", "thread_id": body["thread_id"], "sender_id": UID(), "sender_role": ROLE["v"], "sender_name": "", "body": body["body"], "created_at": "2026-11-24T09:05:00Z"}; DB["messages"].append(row)
+            row = {"id": body.get("id") or f"m{len(DB['messages']) + 1}", "thread_id": body["thread_id"], "sender_id": UID(), "sender_role": ROLE["v"], "sender_name": "", "body": body["body"], "created_at": "2026-11-24T09:05:00Z"}
+            if not body["body"] and not body.get("attachment_path"): return self._send({"message": "violates check constraint"}, 400)
+            if body.get("attachment_path"): row.update(attachment_path=body["attachment_path"], attachment_name=body.get("attachment_name", ""))
+            DB["messages"].append(row)
             if body["body"] == "Lost answer" and LOSE["on"]: LOSE["on"] = False; return self._send({"message": "gateway"}, 500)       # it arrived, but the answer never did
             return self._send([row], 201)
         if "/rest/v1/thread_reads" in self.path and ROLE["v"] == "teacher":
@@ -264,6 +286,34 @@ with sync_playwright() as p:
     assert "dlis_c_tm_th1" in pg.evaluate("Object.keys(localStorage).join()"), "the conversation is kept on the phone for the next time"
     pg.click(".bubble:not(.mine) .meta button >> nth=0"); pg.fill(".report-box input >> visible=true", "rude"); pg.click("text=إرسال البلاغ")
     pg.wait_for_selector("text=وصل البلاغ للإدارة"); assert any(s[0] == "POST" and "message_reports" in s[1] for s in seen)
+    # a picture and a PDF in a message: chosen, made smaller, sent first, then the message; opened only when tapped, with the sign-in
+    big = temp_file("IMG_0001.png", png_file(3200, 2400)); pdf = temp_file("plan.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
+    fi = ".compose input[type=file]"
+    pg.set_input_files(fi, big); pg.wait_for_selector(".att-chip .att-name >> text=IMG_0001.jpg"); assert pg.is_enabled(".compose .btn.primary")
+    pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine .att-file >> text=IMG_0001.jpg"); pg.wait_for_selector(".bubble.mine:not(.pending) .att-file small")
+    assert pg.is_hidden(".att-chip"), "the chip goes after sending"
+    up = [x for x in seen if x[0] == "UPLOAD" and "/object/chat/" in x[1]][-1]; row = [m for m in DB["messages"] if m.get("attachment_name") == "IMG_0001.jpg"][0]
+    assert re.fullmatch(r"th1/[0-9a-f-]{36}\.jpg", row["attachment_path"]) and row["body"] == "" and up[3] == "image/jpeg", (row, up)
+    assert TDB["chat"][row["attachment_path"]][1][:2] == b"\xff\xd8" and up[2] < 200000, "a picture is sent as a small jpeg, not the camera file"
+    pg.click(".bubble.mine .att-file"); pg.wait_for_selector(".att-pic img"); pg.wait_for_function("document.querySelector('.att-pic img').naturalWidth > 0")
+    assert pg.evaluate("document.querySelector('.att-pic img').naturalWidth") == 1600, "the picture was made 1600 wide"
+    pg.set_input_files(fi, pdf); pg.fill(".compose textarea", "The plan"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine:not(.pending) .att-file >> text=plan.pdf")
+    assert [m["body"] for m in DB["messages"] if m.get("attachment_name") == "plan.pdf"] == ["The plan"] and TDB["chat"][[m for m in DB["messages"] if m.get("attachment_name") == "plan.pdf"][0]["attachment_path"]][0] == "application/pdf"
+    with pg.expect_popup() as pop: pg.click(".bubble.mine .att-file >> text=plan.pdf")
+    pop.value.wait_for_timeout(300); assert pop.value.url.startswith("blob:") or pop.value.url in ("about:blank", ""), "a PDF opens in its own tab"; pop.value.close()
+    pg.set_input_files(fi, temp_file("huge.pdf", b"%PDF" + b"0" * (5 * 1024 * 1024 + 10))); pg.wait_for_selector("text=الملف أكبر من 5 ميجا"); assert pg.is_hidden(".att-chip"), "too big: nothing is chosen"
+    pg.set_input_files(fi, temp_file("notes.txt", b"hello")); pg.wait_for_selector("text=اختار صورة أو ملف PDF بس"); assert pg.is_hidden(".att-chip"), "a text file is not taken"
+    pg.set_input_files(fi, temp_file("fake.png", b"this is not a picture")); pg.wait_for_selector("text=اختار صورة أو ملف PDF بس"); assert pg.is_hidden(".att-chip"), "a file that is not really a picture is not taken"
+    pg.set_input_files(fi, pdf); pg.click(".att-chip .btn"); assert pg.is_hidden(".att-chip"), "the chosen file can be removed"
+    pg.click(".compose .btn.primary"); assert len([m for m in DB["messages"] if m.get("attachment_name")]) == 2, "nothing chosen and nothing written: nothing is sent"
+    TDB["refuse"] = True; pg.set_input_files(fi, pdf); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.failed"); TDB["refuse"] = False
+    pg.click(".bubble.failed .meta button"); pg.wait_for_selector(".bubble.mine:not(.failed):not(.pending) .att-file >> text=plan.pdf >> nth=1")
+    assert len([m for m in DB["messages"] if m.get("attachment_name") == "plan.pdf"]) == 2 and len([x for x in seen if x[0] == "UPLOAD" and "/object/chat/" in x[1]]) == 4, "a refused file is tried again with its message"
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot(pg, "06a-chat-files")
+    pg.click(".thread-back, .chat-head button >> nth=0") if pg.is_visible(".thread-back") else None
+    NOCOLS["v"] = True; pg.reload(); nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector(".bubble >> text=Thank you, teacher")
+    assert any(x[0] == "GET" and "/rest/v1/messages" in x[1] and "attachment_path" not in x[1] for x in seen), "a server that does not know the file columns still shows the conversation"
+    NOCOLS["v"] = False; pg.reload(); nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector(".att-file >> nth=0")
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=Ms Mona"); shot(pg, "07-new-message")
     assert pg.eval_on_selector(".pick .row", "e => e.tagName") == "BUTTON", "the teacher rows must be real buttons (keyboard and screen reader)"; pg.focus(".pick .row"); assert pg.evaluate("document.activeElement.classList.contains('row')"), "a teacher row must take focus"; pg.click(".pick .row >> text=Ms Mona"); pg.wait_for_selector(".compose")
     assert any(s[0] == "POST" and s[1].startswith("/rest/v1/threads") and s[2]["kind"] == "parent_teacher" and s[2]["teacher_id"] == "u-t2" for s in seen), "a parent talk must be the parents' kind"
@@ -400,6 +450,10 @@ with sync_playwright() as p:
     pg.fill(".compose textarea", "The quiz is on Sunday"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=The quiz is on Sunday")
     sent = [s[2] for s in seen if s[0] == "POST" and s[1].startswith("/rest/v1/messages")]; assert len(sent) == 1 and sent[0]["thread_id"] == "th1" and len(sent[0]["id"]) == 36, sent
     shot(pg, "17-teacher-chat")
+    tpdf = temp_file("homework.pdf", b"%PDF-1.4 homework"); pg.set_input_files(".compose input[type=file]", tpdf); pg.wait_for_selector(".att-chip >> text=homework.pdf"); pg.click(".compose .btn.primary")
+    pg.wait_for_selector(".bubble.mine:not(.pending) .att-file >> text=homework.pdf")
+    mine = [m for m in DB["messages"] if m.get("attachment_name") == "homework.pdf"]; assert len(mine) == 1 and mine[0]["body"] == "" and re.fullmatch(r"th1/[0-9a-f-]{36}\.pdf", mine[0]["attachment_path"]), "a teacher sends a file from the phone: a file alone is a message"
+    DB["messages"][:] = [m for m in DB["messages"] if not m.get("attachment_name")]
     pg.click(".chat-head button"); pg.wait_for_selector(".thread"); assert pg.locator(".thread .dot").count() == 0, "what he opened is read"
     pg.click("text=رسالة جديدة"); pg.wait_for_selector("text=اختار الفصل"); assert pg.locator(".pick .row").count() == 3, "the classes of his week"
     pg.click(".pick .row >> text=الصف 4 A"); pg.wait_for_selector(".pick .row >> text=سارة أحمد")

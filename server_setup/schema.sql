@@ -37,6 +37,7 @@
 --   33. announcements a teacher writes from the phone
 --   34. leave requests
 --   35. applications (school website)
+--   36. a picture or a PDF in a message
 --
 -- Running it again is safe: every part can be run any number of times and changes nothing the second time (tests/test_rls.py proves it on a real PostgreSQL).
 
@@ -1565,3 +1566,39 @@ $$ begin
 end $$;
 revoke all on function set_application(uuid, text) from public, anon;
 grant execute on function set_application(uuid, text) to authenticated;
+
+-- ============================================================ a picture or a PDF in a message
+-- A message may carry one picture (png, jpg) or one PDF, up to 5 MB, in the private bucket «chat». The file's name is <thread id>/<new id>.<png|jpg|jpeg|pdf>: only somebody who may WRITE in that
+-- conversation can add it, and only somebody who may READ the message (so not a family after the administration hid it) can open it. Nobody changes or replaces a file; the one who added
+-- it may remove it while no message uses it yet (a send that failed). The message keeps its 1000-character text, which may now be empty when there is a file.
+alter table messages add column if not exists attachment_path text not null default '';
+alter table messages add column if not exists attachment_name text not null default '';
+alter table messages drop constraint if exists messages_body_check;
+alter table messages add constraint messages_body_check check (char_length(btrim(body)) between 1 and 1000 or (attachment_path <> '' and char_length(body) <= 1000));
+alter table messages drop constraint if exists messages_attachment_ok;
+alter table messages add constraint messages_attachment_ok check (attachment_path = '' or (
+  attachment_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|pdf)$'
+  and split_part(attachment_path, '/', 1) = thread_id::text and char_length(btrim(attachment_name)) between 1 and 100));
+insert into storage.buckets (id, name, public) values ('chat', 'chat', false) on conflict do nothing;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'file_size_limit') then
+    update storage.buckets set file_size_limit = 5 * 1024 * 1024 where id = 'chat';
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'allowed_mime_types') then
+    update storage.buckets set allowed_mime_types = array['image/png', 'image/jpeg', 'application/pdf'] where id = 'chat';
+  end if;
+end $$;
+create or replace function chat_file_used(p_name text) returns boolean language sql stable security definer set search_path = public as
+$$ select exists (select 1 from messages m where m.attachment_path = p_name) $$;
+revoke all on function chat_file_used(text) from public, anon;
+grant execute on function chat_file_used(text) to authenticated;
+drop policy if exists p_chat_add on storage.objects;
+create policy p_chat_add on storage.objects for insert to authenticated with check (bucket_id = 'chat' and case
+  when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|pdf)$'
+  then thread_writable(split_part(name, '/', 1)::uuid) else false end);
+drop policy if exists p_chat_read on storage.objects;
+create policy p_chat_read on storage.objects for select to authenticated using (bucket_id = 'chat' and (
+  name in (select attachment_path from messages)                                                                                  -- the messages the caller may read (p_msg_read)
+  or ((owner = (select auth.uid()) or owner_id = (select auth.uid())::text) and not chat_file_used(name))));                       -- or a file he added that no message uses yet (he must see it to remove it)
+drop policy if exists p_chat_del on storage.objects;
+create policy p_chat_del on storage.objects for delete to authenticated using (bucket_id = 'chat' and (owner = (select auth.uid()) or owner_id = (select auth.uid())::text) and not chat_file_used(name));
