@@ -221,6 +221,19 @@ class TestAi(AiCase):
         self.assertIn("Saraya", out)
         self.assertIn("[student] Baba", out)
 
+    def test_an_arabic_name_is_hidden_however_it_is_written(self):
+        """«أحمد» = «احمد» = «أَحْمَد», «سارة» = «ساره», and the small words stuck in front of a name («لأحمد», «وسارة», «بالأستاذ») do not hide it."""
+        from app.server.ai_service import redact
+        names = ["أحمد علي", "سارة محمد"]
+        for said in ("لأحمد درجة ممتازة", "وسارة جاءت", "احمد غايب", "ساره حضرت", "بأحمد", "ولسارة", "أَحْمَد", "فاحمد", "للأستاذ احمد علي", "الاحمد", "أحمد علي"):
+            out = redact(said, names)
+            self.assertIn("[student]", out, said)
+            for leaked in ("حمد", "سار", "علي"):
+                self.assertNotIn(leaked, out, said)
+        self.assertEqual(redact("احمد", ["Omar"]), "احمد")                                   # not a student: left alone
+        self.assertEqual(redact("الحمد لله", names), "الحمد لله")                              # another word that only looks alike: left alone
+        self.assertEqual(redact("سارة جاءت مع ساره", ["سارة"]), "[student] جاءت مع [student]")
+
     def test_lesson_and_trimester(self):
         self.svc.ai_save({"provider": "gemini", "api_key": "k"})
         self.reply = '```json\n{"topic":"Hardware","objectives":["a","b"],"sunday":"x","monday":"y","friday":"no"}\n```'

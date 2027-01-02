@@ -338,6 +338,13 @@ with sync_playwright() as p:
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (home)"; shot(pg, "10-phone-home")
     small = pg.evaluate("[...document.querySelectorAll('.tab, .sub button, .pill')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height))"); assert not small, f"touch targets under 44px on the phone: {small}"
     pg.evaluate("window.scrollTo(0, 400)"); assert pg.evaluate("document.querySelector('.sticky').getBoundingClientRect().top") == 0, "the top bar must stay put when the page scrolls"; pg.evaluate("window.scrollTo(0, 0)")
+    # a long chat on the phone: it opens on the newest message and the writing box is on the screen, not far below
+    for i in range(40): DB["messages"].append({"id": f"long{i}", "thread_id": "th1", "sender_id": TEACHER, "sender_role": "teacher", "sender_name": "Mr Ahmed", "body": f"Long chat line {i} " + "word " * 12, "created_at": f"2026-11-25T{9 + i // 6:02d}:{i % 6 * 10:02d}:00Z"})
+    nav(pg, "التواصل"); pg.wait_for_selector(".thread"); pg.click(".thread"); pg.wait_for_selector(".compose textarea"); pg.wait_for_timeout(600); shot(pg, "10a-phone-long-chat")
+    box = pg.evaluate("""() => { const c = document.querySelector('.compose').getBoundingClientRect(), l = document.querySelector('.log');
+        return { compose: Math.round(c.bottom), win: innerHeight, page: Math.round(scrollY), atEnd: l.scrollHeight - l.scrollTop - l.clientHeight < 30, last: [...document.querySelectorAll('.bubble')].pop().textContent.includes('See you tomorrow') || [...document.querySelectorAll('.bubble')].pop().textContent.includes('Long chat line 39') }; }""")
+    assert box["compose"] <= box["win"] and box["atEnd"], f"the writing box must be on the screen and the chat open on the newest message: {box}"
+    DB["messages"][:] = [m for m in DB["messages"] if not m["id"].startswith("long")]
     nav(pg, "الدراسة"); sub(pg, "الملفات"); pg.wait_for_selector("text=Video lesson"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "overflow on the phone (files)"; shot(pg, "11-phone-files")
     def files_fit(lang):   # the week chips: badges side by side inside their chip; the files card as wide as the weeks box; no green arc
         r = pg.evaluate("""() => { const box = (e) => e.getBoundingClientRect(), tree = box(document.querySelector('.tree')), main = box(document.querySelector('.lay > .main'));
@@ -450,6 +457,7 @@ with sync_playwright() as p:
     pg.fill(".compose textarea", "The quiz is on Sunday"); pg.click(".compose .btn.primary"); pg.wait_for_selector(".bubble.mine >> text=The quiz is on Sunday")
     sent = [s[2] for s in seen if s[0] == "POST" and s[1].startswith("/rest/v1/messages")]; assert len(sent) == 1 and sent[0]["thread_id"] == "th1" and len(sent[0]["id"]) == 36, sent
     shot(pg, "17-teacher-chat")
+    assert pg.evaluate("document.querySelector('.compose').getBoundingClientRect().bottom <= innerHeight"), "the teacher's writing box is on the phone screen when a chat opens"
     tpdf = temp_file("homework.pdf", b"%PDF-1.4 homework"); pg.set_input_files(".compose input[type=file]", tpdf); pg.wait_for_selector(".att-chip >> text=homework.pdf"); pg.click(".compose .btn.primary")
     pg.wait_for_selector(".bubble.mine:not(.pending) .att-file >> text=homework.pdf")
     mine = [m for m in DB["messages"] if m.get("attachment_name") == "homework.pdf"]; assert len(mine) == 1 and mine[0]["body"] == "" and re.fullmatch(r"th1/[0-9a-f-]{36}\.pdf", mine[0]["attachment_path"]), "a teacher sends a file from the phone: a file alone is a message"

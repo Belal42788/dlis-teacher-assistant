@@ -56,17 +56,49 @@ def rank_models(ids: list[str], provider_id: str = "") -> list[str]:
     return sorted(ordered, key=lambda m: (score(m)[0], ver(m)))
 
 
+_MARKS = set("\u0640\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0653\u0654\u0655\u0670")          # tatweel and the small marks above and below the letters
+_FOLD = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي"})
+_LETTER = r"A-Za-z0-9_\u0621-\u064a\u0671-\u06d3"
+# the small words Arabic sticks to the front of a name: «و» «ف» then «ب» «ل» «ك» «ال» («لأحمد», «وسارة», «بالأستاذ»)
+_PREFIX = r"(?:[وف])?(?:بال|كال|ال|[بلك])?"
+
+
+def _fold(text: str) -> tuple[str, list[int]]:
+    """The text as a name is compared: one shape for the alef, for ya, for ta marbuta; no marks. Lower case. Plus, for each kept letter, where it was in the original text."""
+    chars, where = [], []
+    for i, c in enumerate(text):
+        if c in _MARKS:
+            continue
+        chars.append(c.translate(_FOLD).lower()); where.append(i)
+    return "".join(chars), where
+
+
 def redact(text: str, names: list[str]) -> str:
     """Replace every known student name, then every part of one (a first name alone, a family name alone).
-    Longest first so 'Ali Omar Hassan' goes before 'Ali Omar'. A part is replaced only as a whole word (so 'Ali' does not touch 'Alibaba')."""
-    out = text
+    A name is found however it is spelled: «أحمد» = «احمد» = «أَحْمَد», «سارة» = «ساره», with «و» «ب» «ل» «ال» stuck in front of it («لأحمد», «وسارة»).
+    A part is replaced only as a whole word (so 'Ali' does not touch 'Alibaba')."""
     clean = {" ".join(n.split()) for n in names if n and len(n.strip()) >= 3}
-    for n in sorted(clean, key=len, reverse=True):
-        pattern = r"\s+".join(re.escape(p) for p in n.split())
-        out = re.sub(pattern, "[student]", out, flags=re.I)
     parts = {p for n in clean for p in n.split() if len(p) >= 3}
-    for p in sorted(parts, key=len, reverse=True):
-        out = re.sub(r"(?<!\w)" + re.escape(p) + r"(?!\w)", "[student]", out, flags=re.I)
+    folded, where = _fold(text)
+    spans = []
+    for needle in sorted(clean | parts, key=len, reverse=True):
+        words = [_fold(w)[0] for w in needle.split()]
+        pat = re.compile(rf"(?<![{_LETTER}])({_PREFIX})(" + r"\s+".join(re.escape(w) for w in words) + rf")(?![{_LETTER}])")
+        for m in pat.finditer(folded):
+            start, last = where[m.start(2)], where[m.end(2) - 1]
+            end = last + 1
+            while end < len(text) and text[end] in _MARKS:
+                end += 1
+            spans.append((start, end))
+    merged: list[list[int]] = []
+    for a, b in sorted(spans):
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    out = text
+    for a, b in reversed(merged):
+        out = out[:a] + "[student]" + out[b:]
     return out
 
 
