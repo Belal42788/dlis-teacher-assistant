@@ -110,6 +110,7 @@ export async function renderDocs(root) {
       h("div", { class: "opts kinds" }, panelList.map(([id, , key]) =>
         h("button", { class: "opt", "data-kind-opt": id, onClick: () => { showTab(id); go(2); } }, icon(KIND_ICON[id] || "file"), h("b", {}, t(key)), h("small", {}, t(`dz_hint_${id}`)))))),
     h("section", {}, h("h2", {}, t("cr_tools")), h("p", { class: "muted" }, t("cr_tools_hint")),
+      h("div", { class: "opts tiles" }, h("a", { class: "opt", href: "#/chat", "data-chat-opt": "" }, icon("spark"), h("b", {}, t("nav_chat")), h("small", {}, t("dz_hint_chat")))),
       catalog.groups.map((g) => h("div", { class: "cr-group" }, h("h3", {}, L(g.name)),
         h("div", { class: "opts tiles" }, catalog.tools.filter((x) => x.group === g.id).map((x) =>
           h("a", { class: "opt", href: `#/tools?tool=${x.id}`, "data-tool-opt": x.id }, icon("spark"), h("b", {}, L(x.name)), h("small", {}, L(x.desc)))))))));

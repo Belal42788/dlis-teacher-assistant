@@ -154,6 +154,7 @@ export async function renderChat(root) {
   const composer = h("div", { class: "chat-composer" }, tools, trayBox, h("div", { class: "chat-box" }, input, sendBtn));
 
   root.replaceChildren(h("div", { class: "page chat-page" },
+    h("a", { class: "btn small", href: "#/docs", "data-back-hub": "" }, icon("back"), " ", t("cr_back")),
     ai.ready ? null : h("div", { class: "banner" }, icon("info"), h("div", {}, h("a", { href: "#/settings" }, t("ai_setup_link")))),
     h("div", { class: "chat-app" },
       h("aside", { class: "chat-side" }, h("button", { class: "btn primary chat-new", onClick: newChat }, icon("plus"), t("chat_new")), histBox),

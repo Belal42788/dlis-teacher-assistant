@@ -23,6 +23,14 @@ errors = []
 inflight = {}   # requests the browser has sent and not heard back from yet: shown when a screen does not appear
 
 
+def to_chat(pg):
+    """The AI chat is a tile on the Create page (no tab of its own)."""
+    pg.evaluate("location.hash='#/docs'; 0")
+    pg.wait_for_selector(".cr-hub:visible, .cr-work:visible")
+    if not pg.is_visible("[data-chat-opt]"): pg.click("[data-back-hub]")         # the page was left in a work view
+    pg.click("[data-chat-opt]"); pg.wait_for_selector(".chat-log")
+
+
 def track(pg):
     pg.on("request", lambda r: inflight.__setitem__(r, time.time()))
     pg.on("requestfinished", lambda r: inflight.pop(r, None))
@@ -258,7 +266,7 @@ try:
         page.wait_for_function("[...document.querySelectorAll('.main .panel textarea')].some((x) => x.offsetParent && x.value === 'مسودة مهمة')")
         assert page.input_value(".main .panel textarea >> visible=true >> nth=0") == "مسودة مهمة" and page.input_value(".panel:not(.sticky-pick):visible input[type=text] >> nth=0") == "Topic X"
         # AI chat: prompt helper fills the box, send, answer shows, history survives a tab change; prompts editable
-        page.click(".nav a[data-page=chat]"); page.wait_for_selector(".chat-log"); 
+        to_chat(page); page.wait_for_selector(".chat-log"); 
         chats0 = page.locator(".chat-item").count()
         # a slow computer: saving a chat takes a while, and the chat must still end up as ONE chat with every message, and opening it must wait for the save
         page.evaluate("const f = window.fetch; window.fetch = (u, o) => (o && /^(POST|PUT)$/.test(o.method) && /\\/api\\/chats(\\/|$)/.test(String(u)) && !/delete/.test(String(u)) ? new Promise((r) => setTimeout(r, 700)).then(() => f(u, o)) : f(u, o))")
@@ -274,7 +282,7 @@ try:
         page.click("text=اكتب الرسالة"); page.wait_for_function(f"document.querySelectorAll('.bubble.user').length > {n0}")
         page.wait_for_selector("text=حط الاسم وانسخ")
         sent_ok = page.evaluate("[...document.querySelectorAll('.bubble.user')].pop().textContent.includes('[student]')"); assert sent_ok
-        page.click(".nav a[data-page=today]"); page.wait_for_selector(".today-tasks"); page.click(".nav a[data-page=chat]")
+        page.click(".nav a[data-page=today]"); page.wait_for_selector(".today-tasks"); to_chat(page)
         page.wait_for_selector(".bubble.user"); assert page.locator(".bubble").count() == 4
         # history: the chat was saved; a new chat starts empty, the old one opens again from the list
         page.wait_for_selector(".chat-item.on"); page.click(".chat-new"); assert page.locator(".bubble").count() == 0
@@ -364,7 +372,7 @@ try:
         page.wait_for_function("document.querySelector(\"select[aria-label='اختار الأداة']\") && document.querySelector(\"select[aria-label='اختار الأداة']\").value === 'exit_ticket'", timeout=10000 * SLOW)
         assert page.locator(".quick-input").count() == 0
         page.click(".quick-btn"); page.wait_for_selector(".quick-input"); page.keyboard.press("Escape"); assert page.locator(".quick-input").count() == 0
-        page.click(".nav a[data-page=chat]"); page.wait_for_selector(".chat-log"); page.click(".chat-tool[data-tray=source]"); page.wait_for_selector(".chat-tray .src-pick select >> visible=true")
+        to_chat(page); page.wait_for_selector(".chat-log"); page.click(".chat-tool[data-tray=source]"); page.wait_for_selector(".chat-tray .src-pick select >> visible=true")
         page.select_option(".chat-tray .src-pick select", index=1); page.wait_for_selector(".chat-tool.has")
         # marks: full mark for everyone except the absent, saved by itself, kept after a reload; no server login -> a hint instead of the upload button
         page.click(".nav a[data-page=classes]"); page.wait_for_selector(".split"); page.click("a.seg-btn[href='#/grades']"); page.wait_for_selector(".gr-table tbody tr")
@@ -427,7 +435,7 @@ try:
         assert page.locator("text=غايب 1 أسابيع").count() == 0 and page.locator(".bar-col").count() >= 1
         # layout: sidebar fills the window height, and every page scrolls inside itself
         page.set_viewport_size({"width": 1280, "height": 500})
-        for name in ("today", "classes", "docs", "scheme", "library", "chat", "tasks", "settings"):
+        for name in ("today", "classes", "docs", "scheme", "library", "tasks", "settings"):
             page.click(f".nav a[data-page={name}]"); page.wait_for_timeout(500)
             m = page.evaluate("(() => { const m = document.querySelector('.main'), s = document.querySelector('.shell'); m.scrollTop = 0; return {side: s.getBoundingClientRect().height, win: innerHeight, sh: m.scrollHeight, ch: m.clientHeight, doc: document.documentElement.scrollHeight} })()")
             assert abs(m["side"] - m["win"]) < 2, (name, m)

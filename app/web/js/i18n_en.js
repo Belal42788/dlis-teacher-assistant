@@ -607,4 +607,5 @@ err_ai_no_vision: "This AI service cannot read pictures. Use Gemini (free) in Se
   apy_none: "No applications.", apy_no_table: "The school server has not received the applications part of schema.sql yet. Run it first.",
   ms_file: "Attachment", ms_file_note: "open it on the phone or in the family portal",
   upd_now: "Update now", upd_safe: "Your data and files are not touched. The program closes and opens again by itself.",
+  dz_hint_chat: "Ask the AI and write anything with it, from your own sources",
 };

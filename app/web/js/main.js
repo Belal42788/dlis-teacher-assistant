@@ -50,7 +50,7 @@ const PAGES = [
   { id: "tools", nav: "docs", load: () => import("./pages/tools.js").then((m) => m.renderTools) },
   { id: "library", icon: "folder", group: "prepare", load: () => import("./pages/library.js").then((m) => m.renderLibrary) },
   { id: "bank", nav: "library", load: () => import("./pages/bank.js").then((m) => m.renderBank) },
-  { id: "chat", icon: "spark", group: "prepare", load: () => import("./pages/chat.js").then((m) => m.renderChat) },
+  { id: "chat", nav: "docs", load: () => import("./pages/chat.js").then((m) => m.renderChat) },
   { id: "classes", icon: "classes", group: "classes", load: () => import("./pages/classes.js").then((m) => m.renderClasses) },
   { id: "log", nav: "classes", load: () => import("./pages/log.js").then((m) => m.renderLog) },
   { id: "progress", nav: "classes", load: () => import("./pages/progress.js").then((m) => m.renderProgress) },
